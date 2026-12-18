@@ -299,6 +299,8 @@
             .map-background::after { background: rgba(12, 16, 18, 0.2); }
             #background-map {
                 opacity: 0.78 !important;
+            }
+            #background-map .leaflet-tile {
                 filter: invert(1) hue-rotate(180deg) grayscale(0.28) brightness(0.72) contrast(0.9) !important;
             }
             header { 
@@ -347,6 +349,10 @@
             width: 116%;
             height: 116%;
             opacity: 0.78;
+        }
+
+        /* 滤镜放在瓦片上：Safari 中容器 filter 与 Leaflet 的 3D 变换叠加会在移动/缩放后整片空白 */
+        #background-map .leaflet-tile {
             filter: saturate(0.72) sepia(0.05);
         }
 
