@@ -1,0 +1,13 @@
+{
+  "locale": "es-ES",
+  "name": "Placelog",
+  "subtitle": "Diario automático de lugares",
+  "promotionalText": "Sigue tu día en el mapa, revive un viaje con tus fotos y organiza la próxima salida. Placelog reúne tus visitas y actividades en una cronología.",
+  "description": "Cada lugar cuenta parte de tu historia.\n\nTu día en el mapa\nRegistra tus visitas de forma automática o añádelas a mano. Consulta el mapa y la cronología. Asigna actividades como trabajo, comida o desplazamientos y crea tus propias categorías.\n\nRecupera tus recuerdos\nVincula fotos a tus visitas o completa tu historial con imágenes. Busca entre los lugares y las ciudades que visitaste para volver a esos momentos.\n\nOrganiza tu viaje por días\nConsulta los viajes agrupados automáticamente, añade uno anterior o prepara el siguiente. Ordena las paradas de cada día y consulta el itinerario completo en el mapa.\n\nConoce tus rutinas\nCompara las distancias diarias y el tiempo que pasas en cada lugar. Comparte una tarjeta de recuerdo y sigue tu viaje en el Apple Watch o la pantalla de bloqueo.\n\nTú decides qué registrar y compartir. Gestiona el registro de ubicación y la sincronización con iCloud en Ajustes.",
+  "keywords": "viajes,diario,mapa,lugares,rutas,ubicación,fotos,recuerdos,historial,itinerario,visitas",
+  "supportURL": "https://github.com/chentao1006/Placelog",
+  "marketingURL": "https://difangke.cn",
+  "privacyPolicyURL": "https://difangke.cn/privacy.html",
+  "copyright": "2026 网遐",
+  "media": "en"
+}

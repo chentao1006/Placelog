@@ -1,0 +1,13 @@
+{
+  "locale": "de-DE",
+  "name": "Placelog",
+  "subtitle": "Dein Ortstagebuch",
+  "promotionalText": "Sieh deinen Tag auf der Karte, finde Reisen anhand deiner Fotos wieder und plane die nächste Etappe. Placelog verbindet Orte und Aktivitäten in einer Zeitleiste.",
+  "description": "Jeder Ort erzählt von deinem Tag.\n\nDein Tag auf der Karte\nLass Besuche automatisch erfassen oder trage sie selbst ein. Ordne ihnen Arbeit, Essen oder Pendeln zu und erstelle eigene Aktivitäten. Karte und Zeitleiste zeigen deinen Tagesablauf.\n\nMomente wiederfinden\nVerknüpfe Fotos mit Besuchen oder ergänze frühere Einträge anhand deiner Bilder. Über Orte und Städte findest du besondere Momente wieder.\n\nReisen Tag für Tag planen\nBlättere durch automatisch zusammengestellte Reisen, trage frühere Ausflüge nach oder plane neue. Lege für jeden Tag Stationen fest und sieh dir die ganze Route auf der Karte an.\n\nDein Alltag in Zahlen\nVergleiche tägliche Strecken und Aufenthaltszeiten. Teile Erinnerungen als Karte und verfolge deine Reise auf der Apple Watch oder dem Sperrbildschirm.\n\nDu entscheidest, was du festhältst und teilst. Standortaufzeichnung und iCloud-Synchronisierung lassen sich in den Einstellungen verwalten.",
+  "keywords": "Reise,Tagebuch,Karte,Standort,Verlauf,Route,Planer,Erinnerungen,Fotos,Orte,Statistik",
+  "supportURL": "https://github.com/chentao1006/Placelog",
+  "marketingURL": "https://difangke.cn",
+  "privacyPolicyURL": "https://difangke.cn/privacy.html",
+  "copyright": "2026 网遐",
+  "media": "en"
+}
