@@ -1,0 +1,11 @@
+"CFBundleDisplayName" = "Placelog";
+"CFBundleName" = "Placelog";
+"NSCameraUsageDescription" = "Die Kamera wird für Reisefotos verwendet.";
+"NSHealthShareUsageDescription" = "Schritte und Entfernungen helfen, Gehen von langsamen Fahrten zu unterscheiden und Tagesstatistiken zu erstellen.";
+"NSHealthUpdateUsageDescription" = "Aktivitätsdaten für genaue Schrittzahlen synchronisieren.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Der Standort wird im Hintergrund verwendet, um Wege und Stopps automatisch aufzuzeichnen.";
+"NSLocationWhenInUseUsageDescription" = "Standort auf der Karte anzeigen und Route aufzeichnen.";
+"NSMotionUsageDescription" = "Gehen und Radfahren erkennen und die GPS-Frequenz für genaue, stromsparende Aufzeichnungen anpassen.";
+"NSPhotoLibraryAddUsageDescription" = "Reiseerinnerungen in der Fotomediathek sichern.";
+"NSPhotoLibraryUsageDescription" = "Auf die Fotomediathek zugreifen, um Reisefotos automatisch mit Besuchen zu verknüpfen.";
+"NSLocationAlwaysUsageDescription" = "Der Standort wird im Hintergrund verwendet, um Wege und Stopps automatisch aufzuzeichnen.";

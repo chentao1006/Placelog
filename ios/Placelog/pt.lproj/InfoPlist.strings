@@ -1,0 +1,11 @@
+"CFBundleDisplayName" = "Placelog";
+"CFBundleName" = "Placelog";
+"NSCameraUsageDescription" = "A câmera permite registrar momentos das viagens.";
+"NSHealthShareUsageDescription" = "Os passos e a distância ajudam a distinguir caminhadas de trajetos lentos e calcular estatísticas diárias.";
+"NSHealthUpdateUsageDescription" = "Sincronizar estatísticas de atividade para manter a contagem de passos precisa.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "A localização em segundo plano permite registrar rotas e paradas automaticamente.";
+"NSLocationWhenInUseUsageDescription" = "Mostrar sua localização no mapa e registrar a rota.";
+"NSMotionUsageDescription" = "Detectar caminhadas e pedaladas para ajustar a frequência do GPS, manter a precisão e economizar bateria.";
+"NSPhotoLibraryAddUsageDescription" = "Salvar lembranças de viagem na fototeca.";
+"NSPhotoLibraryUsageDescription" = "Acessar a fototeca para vincular automaticamente fotos de viagem às visitas.";
+"NSLocationAlwaysUsageDescription" = "A localização em segundo plano permite registrar rotas e paradas automaticamente.";

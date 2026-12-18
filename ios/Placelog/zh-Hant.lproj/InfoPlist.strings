@@ -1,0 +1,11 @@
+"CFBundleDisplayName" = "地方客";
+"CFBundleName" = "地方客";
+"NSCameraUsageDescription" = "地方客需要使用相機拍攝旅途中的精彩瞬間。";
+"NSHealthShareUsageDescription" = "讀取步數和距離，協助區分步行與低速交通並統計每日出行。";
+"NSHealthUpdateUsageDescription" = "同步運動統計資料以確保步數記錄準確。";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "在背景使用定位，自動記錄足跡和停留地點。";
+"NSLocationWhenInUseUsageDescription" = "使用定位在地圖上顯示目前位置並記錄足跡。";
+"NSMotionUsageDescription" = "辨識步行或騎車等活動，調整 GPS 取樣頻率以兼顧精確度與電量。";
+"NSPhotoLibraryAddUsageDescription" = "將旅途中的精彩瞬間儲存到相簿。";
+"NSPhotoLibraryUsageDescription" = "存取相簿以自動連結旅途中拍攝的照片。";
+"NSLocationAlwaysUsageDescription" = "在背景使用定位，自動記錄足跡和停留地點。";

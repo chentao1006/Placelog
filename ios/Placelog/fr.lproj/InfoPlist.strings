@@ -1,0 +1,11 @@
+"CFBundleDisplayName" = "Placelog";
+"CFBundleName" = "Placelog";
+"NSCameraUsageDescription" = "L’app utilise l’appareil photo pour immortaliser vos voyages.";
+"NSHealthShareUsageDescription" = "Les pas et distances permettent de distinguer la marche des trajets lents et de calculer vos statistiques quotidiennes.";
+"NSHealthUpdateUsageDescription" = "Synchroniser les statistiques d’activité pour compter les pas avec précision.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "La localisation en arrière-plan enregistre automatiquement vos trajets et arrêts.";
+"NSLocationWhenInUseUsageDescription" = "Afficher votre position sur la carte et enregistrer votre trajet.";
+"NSMotionUsageDescription" = "Détecter la marche ou le vélo pour régler la fréquence GPS et préserver la batterie et la précision.";
+"NSPhotoLibraryAddUsageDescription" = "Enregistrer vos souvenirs de voyage dans la photothèque.";
+"NSPhotoLibraryUsageDescription" = "Accéder à la photothèque pour associer automatiquement vos photos de voyage aux visites.";
+"NSLocationAlwaysUsageDescription" = "La localisation en arrière-plan enregistre automatiquement vos trajets et arrêts.";

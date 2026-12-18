@@ -67,7 +67,7 @@ fastlane/test_output
 .DS_Store
 
 # --- iOS Secrets ---
-ios/DiFangKe/Secrets.plist
+ios/Placelog/Secrets.plist
 
 # --- Android / Gradle ---
 android/.gradle/
