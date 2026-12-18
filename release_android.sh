@@ -7,8 +7,8 @@ GRADLE_FILE="$ROOT_DIR/android/app/build.gradle.kts"
 APK_SOURCE="$ROOT_DIR/android/app/build/outputs/apk/direct/release/app-direct-release.apk"
 AAB_SOURCE="$ROOT_DIR/android/app/build/outputs/bundle/playRelease/app-play-release.aab"
 DEPLOY_DIR="$ROOT_DIR/download"
-APK_DEST="$DEPLOY_DIR/difangke.apk"
-AAB_DEST="$DEPLOY_DIR/difangke.aab"
+APK_DEST="$DEPLOY_DIR/placelog.apk"
+AAB_DEST="$DEPLOY_DIR/placelog.aab"
 JSON_DEST="$DEPLOY_DIR/update_android.json"
 
 # --- 参数解析 ---
@@ -118,7 +118,7 @@ cat <<EOF > "$JSON_DEST"
 {
   "versionCode": $VERSION_CODE,
   "versionName": "$VERSION_NAME",
-  "downloadUrl": "https://difangke.cn/download/difangke.apk",
+  "downloadUrl": "https://difangke.cn/download/placelog.apk",
   "releaseNotes": "1. 自动打包发布版本 $VERSION_NAME\n2. 修复已知问题并提升稳定性"
 }
 EOF
@@ -130,7 +130,7 @@ INDEX_FILE="$ROOT_DIR/index.html"
 if [ -f "$INDEX_FILE" ]; then
     echo "🌐 正在更新 index.html 中的下载链接版本号..."
     # 使用 VERSION_CODE 作为 query 参数，适配 macOS 的 sed
-    sed -i '' "s|download/difangke.apk[^\"']*|download/difangke.apk?v=$VERSION_CODE|g" "$INDEX_FILE"
+    sed -i '' "s|download/placelog.apk[^\"']*|download/placelog.apk?v=$VERSION_CODE|g" "$INDEX_FILE"
     echo "✅ index.html 已更新"
 fi
 echo ""

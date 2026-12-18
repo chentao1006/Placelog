@@ -236,26 +236,27 @@
     <meta property="og:url" content="https://difangke.cn/">
     <meta property="og:title" content="地方客｜走过的地方，就是你的生活">
     <meta property="og:description" content="记录每天的足迹，整理走过的行程，也规划下一次出发。">
-    <meta property="og:image" content="https://difangke.cn/assets/1024x1024bb.png?v=20260724">
-    <meta property="og:image:secure_url" content="https://difangke.cn/assets/1024x1024bb.png?v=20260724">
-    <meta property="og:image:width" content="1024">
-    <meta property="og:image:height" content="1024">
+    <meta property="og:image" content="https://difangke.cn/assets/share.png">
+    <meta property="og:image:secure_url" content="https://difangke.cn/assets/share.png">
+    <meta property="og:image:width" content="3840">
+    <meta property="og:image:height" content="2560">
     <meta property="og:image:type" content="image/png">
-    <meta property="og:image:alt" content="地方客 Placelog 应用图标">
+    <meta property="og:image:alt" content="地方客 · 记录走过的每一程">
 
     <!-- Twitter -->
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="地方客｜走过的地方，就是你的生活">
     <meta name="twitter:description" content="记录每天的足迹，整理走过的行程，也规划下一次出发。">
-    <meta name="twitter:image" content="https://difangke.cn/assets/1024x1024bb.png?v=20260724">
-    <meta name="twitter:image:alt" content="地方客 Placelog 应用图标">
+    <meta name="twitter:image" content="https://difangke.cn/assets/share.png">
+    <meta name="twitter:image:alt" content="地方客 · 记录走过的每一程">
 
     <!-- Favicon & Icons -->
-    <link rel="icon" type="image/x-icon" href="./assets/favicon.ico">
-    <link rel="apple-touch-icon" href="/assets/1024x1024bb.png">
+    <link rel="icon" href="favicon.ico" sizes="any">
+    <link rel="icon" type="image/svg+xml" href="./assets/brand/placelog.svg">
+    <link rel="apple-touch-icon" href="/assets/brand/placelog-icon.png">
     <meta itemprop="name" content="地方客 Placelog">
     <meta itemprop="description" content="记录足迹、整理行程与回顾生活的应用">
-    <meta itemprop="image" content="https://difangke.cn/assets/1024x1024bb.png?v=20260724">
+    <meta itemprop="image" content="https://difangke.cn/assets/share.png">
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -265,8 +266,8 @@
       "operatingSystem": "iOS, Android",
       "url": "https://difangke.cn/",
       "description": "iOS 版自动记录每日足迹与交通，整理和规划行程，并通过生活地图、照片与统计回顾生活。",
-      "image": "https://difangke.cn/assets/1024x1024bb.png",
-      "downloadUrl": "https://difangke.cn/download/difangke.apk?v=45",
+      "image": "https://difangke.cn/assets/brand/placelog-icon.png",
+      "downloadUrl": "https://difangke.cn/download/placelog.apk?v=45",
       "sameAs": [
         "https://apps.apple.com/cn/app/%E5%9C%B0%E6%96%B9%E5%AE%A2/id6761982162",
         "https://play.google.com/store/apps/details?id=com.ct106.difangke",
@@ -507,12 +508,15 @@
             width: 100%;
             height: 100%;
             object-fit: contain;
-            opacity: 0;
-            transition: opacity 0.8s ease;
+            transform: translateX(100%);
+            visibility: hidden;
+            transition: transform 0.6s cubic-bezier(0.22, 0.8, 0.24, 1), visibility 0s linear 0.6s;
         }
 
         .phone-screen img.active {
-            opacity: 1;
+            transform: none;
+            visibility: visible;
+            transition: transform 0.6s cubic-bezier(0.22, 0.8, 0.24, 1);
         }
 
         /* Slider Arrows */
@@ -685,6 +689,19 @@
             transform: translateX(-50%) translateY(0);
         }
     </style>
+    <style>
+        #locale { color: inherit; font: inherit; background: transparent; border: 0; max-width: 8em; cursor: pointer; }
+        #locale option { color: #14292b; background: white; }
+        nav { align-items: center; gap: clamp(10px,2.1vw,30px); }
+        .hero { height:auto; min-height:100svh; padding-block:108px 54px; }
+        .hero-title { text-wrap:balance; overflow-wrap:anywhere; }
+        .hero-subtitle { text-wrap:pretty; }
+        .logo { white-space:nowrap; }
+        .feature-art { width:100%; display:block; margin:0 auto 22px; border-radius:16px; }
+        @media(max-width:980px) { header { padding-inline:4%; } nav a:not(.btn-download-nav) {display:none} }
+        @media(max-width:540px) { header {height:64px} nav {gap:6px} #locale {max-width:6.3em;font-size:14px} .btn-download-nav {padding:8px 10px;font-size:13px} .logo {gap:5px;font-size:17px} .hero {padding-top:94px} }
+        @media(max-width:380px) { .logo span {display:none} }
+    </style>
 </head>
 <body>
     <div class="map-background" aria-hidden="true">
@@ -711,20 +728,19 @@
             <div class="modal-actions">
                 <a class="modal-btn" href="https://apps.apple.com/cn/app/%E5%9C%B0%E6%96%B9%E5%AE%A2/id6761982162" rel="noopener noreferrer">App Store</a>
                 <a class="modal-btn" href="https://play.google.com/store/apps/details?id=com.ct106.difangke" target="_blank" rel="noopener noreferrer">Google Play</a>
-                <a class="modal-btn" href="download/difangke.apk?v=45" target="_blank" rel="noopener noreferrer">下载 APK</a>
+                <a class="modal-btn" href="download/placelog.apk?v=45" target="_blank" rel="noopener noreferrer">下载 APK</a>
             </div>
         </div>
     </div>
 
     <header>
         <a href="#" class="logo">
-            <img src="./assets/1024x1024bb.png" alt="地方客应用图标">
-            地方客
+            <img src="./assets/brand/placelog-icon.png" alt="地方客应用图标">
+            <span data-copy="name">地方客</span>
         </a>
         <nav>
             <a href="#features">功能</a>
-            <a href="#philosophy">理念</a>
-            <a href="#people">人群</a>
+            <select id="locale" aria-label="语言"></select>
             <a href="privacy.html">隐私</a>
             <a href="#" class="btn-download-nav dynamic-download">下载应用</a>
         </nav>
@@ -742,16 +758,16 @@
                 <div style="display: flex; align-items: center; gap: 24px; flex-wrap: wrap;">
                     <div style="display: flex; flex-direction: column; gap: 12px;">
                         <a href="https://apps.apple.com/cn/app/%E5%9C%B0%E6%96%B9%E5%AE%A2/id6761982162">
-                            <img src="assets/app_store.png" 
+                            <img src="assets/badges/app-store.png"
                                 alt="Download on the App Store" 
                                 style="height: 48px; cursor: pointer; display: block;">
                         </a>
                         <a href="https://play.google.com/store/apps/details?id=com.ct106.difangke" target="_blank">
-                            <img src="assets/en-play-badge.png" 
+                            <img src="assets/badges/google-play.png"
                                 alt="Get it on Google Play" 
                                 style="height: 48px; cursor: pointer; display: block;">
                         </a>
-                        <a href="download/difangke.apk?v=45" target="_blank" class="btn-android-download">
+                        <a href="download/placelog.apk?v=45" target="_blank" class="btn-android-download">
                             <svg viewBox="0 0 24 24"><path d="M17.523 15.3414C17.0609 15.3414 16.6865 14.9658 16.6865 14.5024C16.6865 14.0389 17.0609 13.6633 17.523 13.6633C17.985 13.6633 18.3594 14.0389 18.3594 14.5024C18.3594 14.9658 17.985 15.3414 17.523 15.3414ZM6.47703 15.3414C6.01497 15.3414 5.64057 14.9658 5.64057 14.5024C5.64057 14.0389 6.01497 13.6633 6.47703 13.6633C6.93909 13.6633 7.31349 14.0389 7.31349 14.5024C7.31349 14.9658 6.93909 15.3414 6.47703 15.3414ZM17.887 10.3341L19.4932 7.54583C19.6106 7.3418 19.5401 7.08115 19.3361 6.96373C19.132 6.84632 18.8714 6.9168 18.754 7.12083L17.1278 9.94435C15.6836 9.28472 14.0857 8.91421 12.4 8.91421C10.7143 8.91421 9.11641 9.28472 7.67222 9.94435L6.04604 7.12083C5.92862 6.9168 5.66798 6.84632 5.46394 6.96373C5.25991 7.08115 5.18943 7.3418 5.30685 7.54583L6.91302 10.3341C3.65963 12.0673 1.45898 15.4298 1.45898 19.3516H23.341C23.341 15.4298 21.1404 12.0673 17.887 10.3341Z"/></svg>
                             <div class="btn-text">
                                 <span class="small">下载 Android 版</span>
@@ -767,15 +783,12 @@
             <div class="slider-arrow arrow-left" onclick="changeSlide(-1)">&#10094;</div>
             <div class="phone-container">
                 <div class="phone-screen" id="screenshot-slider">
-                    <img src="./assets/iPhone-宣传截图/01-每一步，都有迹可循.png" alt="地方客时间线与足迹地图" class="active">
-                    <img src="./assets/iPhone-宣传截图/02-让旅程，自己成册.png" alt="地方客自动整理的行程列表">
-                    <img src="./assets/iPhone-宣传截图/03-规划路线，一目了然.png" alt="地方客逐日行程路线规划">
-                    <img src="./assets/iPhone-宣传截图/04-旅行回忆，不止于地图.png" alt="地方客行程详情与旅行照片">
-                    <img src="./assets/iPhone-宣传截图/05-回看走过的世界.png" alt="地方客生活地图与回顾照片">
-                    <img src="./assets/iPhone-宣传截图/06-看见时间的去处.png" alt="地方客时间分布与出行节奏回顾">
-                    <img src="./assets/iPhone-宣传截图/07-每个地方，都有故事.png" alt="地方客地点详情与历史照片">
-                    <img src="./assets/iPhone-宣传截图/08-珍藏特别的瞬间.png" alt="地方客足迹详情、备注与照片">
-                    <img src="./assets/iPhone-宣传截图/09-重访快乐的现场.png" alt="地方客地图足迹与同日回忆">
+                    <img data-scene="01" alt="" class="active">
+                    <img data-scene="02" alt="">
+                    <img data-scene="03" alt="">
+                    <img data-scene="04" alt="">
+                    <img data-scene="05" alt="">
+                    <img data-scene="06" alt="">
                 </div>
             </div>
             <div class="slider-arrow arrow-right" onclick="changeSlide(1)">&#10095;</div>
@@ -804,48 +817,22 @@
         </div>
     </section>
 
-    <section class="philosophy" id="philosophy">
-        <h2 class="section-title">设计理念</h2>
-        <div class="philosophy-item">
-            <h4>尽量减少操作成本</h4>
-            <p>记录应该是顺手的，而不是负担。</p>
-        </div>
-        <div class="philosophy-item">
-            <h4>信息有意义，而不是堆积数据</h4>
-            <p>比起“去了哪里”，更重要的是“在那里做了什么”。</p>
-        </div>
-        <div class="philosophy-item" style="margin-bottom: 0;">
-            <h4>让回看变得有价值</h4>
-            <p>一天、一周、一个月，都可以被重新理解。</p>
-        </div>
-    </section>
-
-    <section class="section" style="background: transparent;" id="people">
-        <h2 class="section-title">适合什么人</h2>
-        <div class="tag-container">
-            <div class="tag">想记录生活但不写长日记</div>
-            <div class="tag">希望更清晰了解时间使用</div>
-            <div class="tag">想了解自己日常节奏</div>
-            <div class="tag">觉得每天忙碌却又说不清做了什么</div>
-        </div>
-    </section>
-
     <section class="section" style="text-align: center; padding: 80px 10%; background: rgba(79, 179, 165, 0.05);">
         <h2 style="margin-bottom: 20px;">开始你的足迹之旅</h2>
         <p style="color: var(--text-sub); margin-bottom: 40px;">记录生活，发现节奏，理解每一个走过的地方。</p>
                 <div style="display: flex; justify-content: center; align-items: center; gap: 24px; flex-wrap: wrap;">
                     <div style="display: flex; flex-direction: column; gap: 12px; align-items: flex-start;">
                         <a href="https://apps.apple.com/cn/app/%E5%9C%B0%E6%96%B9%E5%AE%A2/id6761982162">
-                            <img src="assets/app_store.png" 
+                            <img src="assets/badges/app-store.png"
                                 alt="Download on the App Store" 
                                 style="height: 48px; cursor: pointer; display: block;">
                         </a>
                         <a href="https://play.google.com/store/apps/details?id=com.ct106.difangke" target="_blank">
-                            <img src="assets/en-play-badge.png" 
+                            <img src="assets/badges/google-play.png"
                                 alt="Get it on Google Play" 
                                 style="height: 48px; cursor: pointer; display: block;">
                         </a>
-                        <a href="download/difangke.apk?v=45" target="_blank" class="btn-android-download">
+                        <a href="download/placelog.apk?v=45" target="_blank" class="btn-android-download">
                             <svg viewBox="0 0 24 24"><path d="M17.523 15.3414C17.0609 15.3414 16.6865 14.9658 16.6865 14.5024C16.6865 14.0389 17.0609 13.6633 17.523 13.6633C17.985 13.6633 18.3594 14.0389 18.3594 14.5024C18.3594 14.9658 17.985 15.3414 17.523 15.3414ZM6.47703 15.3414C6.01497 15.3414 5.64057 14.9658 5.64057 14.5024C5.64057 14.0389 6.01497 13.6633 6.47703 13.6633C6.93909 13.6633 7.31349 14.0389 7.31349 14.5024C7.31349 14.9658 6.93909 15.3414 6.47703 15.3414ZM17.887 10.3341L19.4932 7.54583C19.6106 7.3418 19.5401 7.08115 19.3361 6.96373C19.132 6.84632 18.8714 6.9168 18.754 7.12083L17.1278 9.94435C15.6836 9.28472 14.0857 8.91421 12.4 8.91421C10.7143 8.91421 9.11641 9.28472 7.67222 9.94435L6.04604 7.12083C5.92862 6.9168 5.66798 6.84632 5.46394 6.96373C5.25991 7.08115 5.18943 7.3418 5.30685 7.54583L6.91302 10.3341C3.65963 12.0673 1.45898 15.4298 1.45898 19.3516H23.341C23.341 15.4298 21.1404 12.0673 17.887 10.3341Z"/></svg>
                             <div class="btn-text">
                                 <span class="small">下载 Android 版</span>
@@ -866,9 +853,207 @@
             <a href="privacy.html">隐私政策</a>
             <a href="https://github.com/chentao1006/Placelog">GitHub / 联系支持</a>
         </div>
-        <p style="margin-top: 40px; font-size: 0.8rem; color: #444;">&copy; 2026 地方客开发团队. All rights reserved.</p>
+        <p style="margin-top: 40px; font-size: 0.8rem; color: #444;">&copy; 2026 Placelog.</p>
     </footer>
 
+    <script src="assets/js/placelog-locales.js"></script>
+    <script src="assets/js/placelog-site.js"></script>
+    <script>
+        // Slider logic
+        let currentSlide = 0;
+        const slides = document.querySelectorAll('#screenshot-slider img');
+        const totalSlides = slides.length;
+        let slideInterval;
+
+        function showSlide(index, direction = 1) {
+            const next = (index + totalSlides) % totalSlides;
+            if (next === currentSlide) return;
+            const leaving = slides[currentSlide];
+            const entering = slides[next];
+
+            // 新图先放到滑入方向的一侧，再滑到中间；旧图向反方向滑出
+            entering.style.transition = 'none';
+            entering.style.transform = `translateX(${direction * 100}%)`;
+            entering.style.visibility = 'visible';
+            entering.offsetWidth;
+            entering.style.transition = '';
+            entering.style.transform = '';
+            entering.style.visibility = '';
+            entering.classList.add('active');
+
+            leaving.classList.remove('active');
+            leaving.style.transform = `translateX(${-direction * 100}%)`;
+            currentSlide = next;
+        }
+
+        function changeSlide(direction) {
+            clearInterval(slideInterval); // 手动点击时停止自动轮播或重置
+            showSlide(currentSlide + direction, direction);
+            startAutoSlide();
+        }
+
+        function startAutoSlide() {
+            clearInterval(slideInterval);
+            slideInterval = setInterval(() => {
+                showSlide(currentSlide + 1);
+            }, 3500);
+        }
+
+        // Device detection and download link adjustment
+        function setupDynamicLinks() {
+            const userAgent = navigator.userAgent || navigator.vendor || window.opera;
+            const iosLink = "https://apps.apple.com/cn/app/%E5%9C%B0%E6%96%B9%E5%AE%A2/id6761982162";
+            const androidLink = "download/placelog.apk?v=45";
+
+            const isAndroid = /android/i.test(userAgent);
+            const isIOS = /iPad|iPhone|iPod/.test(userAgent) && !window.MSStream;
+            const isWeChat = /MicroMessenger/i.test(userAgent);
+            const isMobile = isAndroid || isIOS;
+
+            const tipEl = document.getElementById('wechat-open-browser-tip');
+            function showWeChatTip() {
+                if (!tipEl) return;
+                tipEl.style.display = 'block';
+                tipEl.setAttribute('aria-hidden', 'false');
+            }
+            function hideWeChatTip() {
+                if (!tipEl) return;
+                tipEl.style.display = 'none';
+                tipEl.setAttribute('aria-hidden', 'true');
+            }
+            if (tipEl) {
+                tipEl.addEventListener('click', hideWeChatTip);
+            }
+
+            const desktopModalEl = document.getElementById('desktop-qr-modal');
+            function showDesktopQRModal() {
+                if (!desktopModalEl) return;
+                desktopModalEl.style.display = 'block';
+                desktopModalEl.setAttribute('aria-hidden', 'false');
+            }
+            function hideDesktopQRModal() {
+                if (!desktopModalEl) return;
+                desktopModalEl.style.display = 'none';
+                desktopModalEl.setAttribute('aria-hidden', 'true');
+            }
+            if (desktopModalEl) {
+                desktopModalEl.addEventListener('click', (e) => {
+                    if (e.target === desktopModalEl) hideDesktopQRModal();
+                });
+                const closeBtn = desktopModalEl.querySelector('.modal-close');
+                if (closeBtn) closeBtn.addEventListener('click', hideDesktopQRModal);
+                document.addEventListener('keydown', (e) => {
+                    if (e.key === 'Escape') hideDesktopQRModal();
+                });
+            }
+
+            // In iOS WeChat, target=_blank (new window) is often blocked.
+            // Normalize ALL App Store links to same-tab navigation.
+            if (isIOS && isWeChat) {
+                document.querySelectorAll('a[href*="apps.apple.com"]').forEach((a) => {
+                    if (a.__placelogAppStoreHandler) {
+                        a.removeEventListener('click', a.__placelogAppStoreHandler);
+                        a.__placelogAppStoreHandler = null;
+                    }
+                    a.target = "";
+                    const handler = (e) => {
+                        e.preventDefault();
+                        window.location.href = a.href || iosLink;
+                    };
+                    a.__placelogAppStoreHandler = handler;
+                    a.addEventListener('click', handler);
+                });
+            }
+
+            document.querySelectorAll('.dynamic-download').forEach(link => {
+                if (link.__placelogDownloadHandler) {
+                    link.removeEventListener('click', link.__placelogDownloadHandler);
+                    link.__placelogDownloadHandler = null;
+                }
+
+                // Desktop: show QR modal
+                if (!isMobile) {
+                    link.href = "#";
+                    link.target = "";
+                    const handler = (e) => {
+                        e.preventDefault();
+                        showDesktopQRModal();
+                    };
+                    link.__placelogDownloadHandler = handler;
+                    link.addEventListener('click', handler);
+                    return;
+                }
+
+                // iOS WeChat: use same-tab navigation (target=_blank may be blocked)
+                if (isIOS && isWeChat) {
+                    link.href = iosLink;
+                    link.target = "";
+                    const handler = (e) => {
+                        e.preventDefault();
+                        window.location.href = iosLink;
+                    };
+                    link.__placelogDownloadHandler = handler;
+                    link.addEventListener('click', handler);
+                    return;
+                }
+
+                // 1) iOS: go to App Store
+                if (isIOS) {
+                    link.href = iosLink;
+                    link.target = "";
+                    return;
+                }
+
+                // 2) Android WeChat in-app: show tip overlay
+                if (isAndroid && isWeChat) {
+                    link.href = "#";
+                    link.target = "";
+                    const handler = (e) => {
+                        e.preventDefault();
+                        showWeChatTip();
+                    };
+                    link.__placelogDownloadHandler = handler;
+                    link.addEventListener('click', handler);
+                    return;
+                }
+
+                // 3) Android browser: direct apk
+                if (isAndroid) {
+                    link.href = androidLink;
+                    link.target = "_blank";
+                    return;
+                }
+
+                // Fallback: App Store
+                link.href = iosLink;
+                link.target = "_blank";
+            });
+
+            document.querySelectorAll('.btn-android-download').forEach(link => {
+                if (link.__placelogAndroidHandler) {
+                    link.removeEventListener('click', link.__placelogAndroidHandler);
+                    link.__placelogAndroidHandler = null;
+                }
+
+                link.href = androidLink;
+                link.target = "_blank";
+
+                if (isWeChat) {
+                    link.target = "";
+                    const handler = (e) => {
+                        e.preventDefault();
+                        showWeChatTip();
+                    };
+                    link.__placelogAndroidHandler = handler;
+                    link.addEventListener('click', handler);
+                }
+            });
+        }
+
+        // Initialize
+        if (typeof startAutoSlide === 'function') startAutoSlide();
+        setupDynamicLinks();
+    </script>
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
     <script>
 
@@ -942,11 +1127,23 @@
                 markerZoomAnimation: false
             });
 
-            L.tileLayer('https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}', {
+            const tileLanguage = () => /^zh/i.test(document.documentElement.lang) ? 'zh_cn' : 'en';
+            const tileAttribution = language => '&copy; <a href="https://www.amap.com/">' + (language === 'zh_cn' ? '高德地图' : 'Amap') + '</a>';
+            const tileUrl = language => 'https://webrd0{s}.is.autonavi.com/appmaptile?lang=' + language + '&size=1&scale=1&style=8&x={x}&y={y}&z={z}';
+            let currentTileLanguage = tileLanguage();
+            const tiles = L.tileLayer(tileUrl(currentTileLanguage), {
                 subdomains: ['1', '2', '3', '4'],
                 maxZoom: 19,
-                attribution: '&copy; <a href="https://www.amap.com/">高德地图</a>'
+                attribution: tileAttribution(currentTileLanguage)
             }).addTo(map);
+            document.querySelector('#locale').addEventListener('change', () => {
+                const language = tileLanguage();
+                if (language === currentTileLanguage) return;
+                map.attributionControl.removeAttribution(tileAttribution(currentTileLanguage));
+                map.attributionControl.addAttribution(tileAttribution(language));
+                currentTileLanguage = language;
+                tiles.setUrl(tileUrl(language));
+            });
 
             const pickCity = (previousName) => {
                 const pool = Math.random() < 0.8 ? chinaCities : internationalCities;
@@ -993,185 +1190,6 @@
 
         setupBackgroundMap();
 
-        // Slider logic
-        let currentSlide = 0;
-        const slides = document.querySelectorAll('#screenshot-slider img');
-        const totalSlides = slides.length;
-        let slideInterval;
-
-        function showSlide(index) {
-            slides.forEach(slide => slide.classList.remove('active'));
-            currentSlide = (index + totalSlides) % totalSlides;
-            slides[currentSlide].classList.add('active');
-        }
-
-        function changeSlide(direction) {
-            clearInterval(slideInterval); // 手动点击时停止自动轮播或重置
-            showSlide(currentSlide + direction);
-            startAutoSlide();
-        }
-
-        function startAutoSlide() {
-            clearInterval(slideInterval);
-            slideInterval = setInterval(() => {
-                showSlide(currentSlide + 1);
-            }, 3500);
-        }
-
-        // Device detection and download link adjustment
-        function setupDynamicLinks() {
-            const userAgent = navigator.userAgent || navigator.vendor || window.opera;
-            const iosLink = "https://apps.apple.com/cn/app/%E5%9C%B0%E6%96%B9%E5%AE%A2/id6761982162";
-            const androidLink = "download/difangke.apk?v=45";
-
-            const isAndroid = /android/i.test(userAgent);
-            const isIOS = /iPad|iPhone|iPod/.test(userAgent) && !window.MSStream;
-            const isWeChat = /MicroMessenger/i.test(userAgent);
-            const isMobile = isAndroid || isIOS;
-
-            const tipEl = document.getElementById('wechat-open-browser-tip');
-            function showWeChatTip() {
-                if (!tipEl) return;
-                tipEl.style.display = 'block';
-                tipEl.setAttribute('aria-hidden', 'false');
-            }
-            function hideWeChatTip() {
-                if (!tipEl) return;
-                tipEl.style.display = 'none';
-                tipEl.setAttribute('aria-hidden', 'true');
-            }
-            if (tipEl) {
-                tipEl.addEventListener('click', hideWeChatTip);
-            }
-
-            const desktopModalEl = document.getElementById('desktop-qr-modal');
-            function showDesktopQRModal() {
-                if (!desktopModalEl) return;
-                desktopModalEl.style.display = 'block';
-                desktopModalEl.setAttribute('aria-hidden', 'false');
-            }
-            function hideDesktopQRModal() {
-                if (!desktopModalEl) return;
-                desktopModalEl.style.display = 'none';
-                desktopModalEl.setAttribute('aria-hidden', 'true');
-            }
-            if (desktopModalEl) {
-                desktopModalEl.addEventListener('click', (e) => {
-                    if (e.target === desktopModalEl) hideDesktopQRModal();
-                });
-                const closeBtn = desktopModalEl.querySelector('.modal-close');
-                if (closeBtn) closeBtn.addEventListener('click', hideDesktopQRModal);
-                document.addEventListener('keydown', (e) => {
-                    if (e.key === 'Escape') hideDesktopQRModal();
-                });
-            }
-
-            // In iOS WeChat, target=_blank (new window) is often blocked.
-            // Normalize ALL App Store links to same-tab navigation.
-            if (isIOS && isWeChat) {
-                document.querySelectorAll('a[href*="apps.apple.com"]').forEach((a) => {
-                    if (a.__difangkeAppStoreHandler) {
-                        a.removeEventListener('click', a.__difangkeAppStoreHandler);
-                        a.__difangkeAppStoreHandler = null;
-                    }
-                    a.target = "";
-                    const handler = (e) => {
-                        e.preventDefault();
-                        window.location.href = a.href || iosLink;
-                    };
-                    a.__difangkeAppStoreHandler = handler;
-                    a.addEventListener('click', handler);
-                });
-            }
-
-            document.querySelectorAll('.dynamic-download').forEach(link => {
-                if (link.__difangkeDownloadHandler) {
-                    link.removeEventListener('click', link.__difangkeDownloadHandler);
-                    link.__difangkeDownloadHandler = null;
-                }
-
-                // Desktop: show QR modal
-                if (!isMobile) {
-                    link.href = "#";
-                    link.target = "";
-                    const handler = (e) => {
-                        e.preventDefault();
-                        showDesktopQRModal();
-                    };
-                    link.__difangkeDownloadHandler = handler;
-                    link.addEventListener('click', handler);
-                    return;
-                }
-
-                // iOS WeChat: use same-tab navigation (target=_blank may be blocked)
-                if (isIOS && isWeChat) {
-                    link.href = iosLink;
-                    link.target = "";
-                    const handler = (e) => {
-                        e.preventDefault();
-                        window.location.href = iosLink;
-                    };
-                    link.__difangkeDownloadHandler = handler;
-                    link.addEventListener('click', handler);
-                    return;
-                }
-
-                // 1) iOS: go to App Store
-                if (isIOS) {
-                    link.href = iosLink;
-                    link.target = "";
-                    return;
-                }
-
-                // 2) Android WeChat in-app: show tip overlay
-                if (isAndroid && isWeChat) {
-                    link.href = "#";
-                    link.target = "";
-                    const handler = (e) => {
-                        e.preventDefault();
-                        showWeChatTip();
-                    };
-                    link.__difangkeDownloadHandler = handler;
-                    link.addEventListener('click', handler);
-                    return;
-                }
-
-                // 3) Android browser: direct apk
-                if (isAndroid) {
-                    link.href = androidLink;
-                    link.target = "_blank";
-                    return;
-                }
-
-                // Fallback: App Store
-                link.href = iosLink;
-                link.target = "_blank";
-            });
-
-            document.querySelectorAll('.btn-android-download').forEach(link => {
-                if (link.__difangkeAndroidHandler) {
-                    link.removeEventListener('click', link.__difangkeAndroidHandler);
-                    link.__difangkeAndroidHandler = null;
-                }
-
-                link.href = androidLink;
-                link.target = "_blank";
-
-                if (isWeChat) {
-                    link.target = "";
-                    const handler = (e) => {
-                        e.preventDefault();
-                        showWeChatTip();
-                    };
-                    link.__difangkeAndroidHandler = handler;
-                    link.addEventListener('click', handler);
-                }
-            });
-        }
-
-        // Initialize
-        if (typeof startAutoSlide === 'function') startAutoSlide();
-        setupDynamicLinks();
     </script>
 
 </body>

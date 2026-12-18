@@ -8,6 +8,9 @@
     <meta name="author" content="地方客团队">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="https://difangke.cn/privacy.html">
+    <link rel="icon" href="favicon.ico" sizes="any">
+    <link rel="icon" type="image/svg+xml" href="./assets/brand/placelog.svg">
+    <link rel="apple-touch-icon" href="assets/brand/placelog-icon.png">
 
     <style>
         :root {
@@ -32,9 +35,22 @@
             border-radius: 30px;
             box-shadow: 0 20px 40px rgba(0,0,0,0.05);
         }
+        .top-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 16px;
+            margin-bottom: 30px;
+        }
+        #locale {
+            color: var(--text-color);
+            font: inherit;
+            background: transparent;
+            border: 0;
+            cursor: pointer;
+        }
         .back-link {
             display: inline-block;
-            margin-bottom: 30px;
             color: var(--primary-color);
             text-decoration: none;
             font-weight: 600;
@@ -88,39 +104,14 @@
 </head>
 <body>
     <div class="container">
-        <a href="index.html" class="back-link">← 返回首页</a>
-        <h1>隐私政策</h1>
-        <p>更新日期：2026年4月10日</p>
-        
-        <p>“地方客 (Placelog)”（以下简称“我们”）非常重视用户的隐私保护。本政策旨在说明我们如何收集、使用和保护您的地理位置及相关数据。</p>
-
-        <h2>1. 信息收集</h2>
-        <p>为了核心功能——记录您的足迹和生成活动摘要，我们需要收集：</p>
-        <ul>
-            <li><strong>地理位置信息：</strong> 我们在后台收集您的位置坐标，以便准确绘制您的轨迹。</li>
-            <li><strong>活动数据：</strong> 结合传感器数据判断您的运动状态（如：步行、运行、停留）。</li>
-        </ul>
-
-        <h2>2. 信息使用</h2>
-        <p>收集的数据仅用于：</p>
-        <ul>
-            <li>在应用内为您展示足迹地图和时间轴。</li>
-            <li>通过 AI 技术为您生成每日活动总结。</li>
-        </ul>
-
-        <h2>3. 数据存储与安全</h2>
-        <p>您的位置数据默认存储在您的本地设备及您的私人 iCloud 空间中。我们不会将您的敏感原始轨迹上传至我们的私有服务器，除非是为了必要的 AI 逻辑处理（且处理后不予保留）。</p>
-
-        <h2>4. 权限说明</h2>
-        <p>应用会请求“始终允许”访问位置权限，这是为了确保在屏幕关闭或应用后台运行期间，依然能为您持续记录足迹。</p>
-
-        <h2>5. 第三方服务</h2>
-        <p>本应用可能接入第三方地图服务（如高德地图或 Apple Maps）以显示地图背景。这些服务可能会根据其自身的隐私政策收集必要的非标识性信息。</p>
-
-        <div class="footer">
-            &copy; 2026 地方客 Placelog 开发团队<br>
-            理解自己生活的记录方式。
+        <div class="top-bar">
+            <a href="index.html" class="back-link" data-privacy="back">← 返回首页</a>
+            <select id="locale" aria-label="语言"></select>
         </div>
+        <article id="policy"></article>
+        <div class="footer"></div>
     </div>
+    <script src="assets/js/placelog-locales.js"></script>
+    <script src="assets/js/placelog-privacy.js"></script>
 </body>
 </html>
