@@ -2,9 +2,9 @@ const placelogLocales = {
   "en": {
     "label": "English",
     "name": "Placelog",
-    "subtitle": "Daily routes, stops, and photos",
-    "headline": "Automatically track your daily routes",
-    "promo": "Placelog logs where you stop and how long you stay. Choose a date to see your route on the map and browse photos from each stop.",
+    "subtitle": "Daily routes and activity summaries",
+    "headline": "Explore your daily routes and activities",
+    "promo": "Placelog automatically maps your daily routes and stops. Pick a day to see how long you stayed at each stop and how much time you spent commuting, exercising, and relaxing.",
     "f": [
       [
         "Follow your day",
@@ -39,9 +39,9 @@ const placelogLocales = {
   "zh-Hans": {
     "label": "简体中文",
     "name": "地方客",
-    "subtitle": "在地图上回看每天的路线，用照片找回去过的地方",
-    "headline": "自动记录每天的出行轨迹",
-    "promo": "地方客会记录你去过的地点和每次停留的时长。选择日期，就能在地图上回看当天的路线，点开任一站，还能查看当时拍的照片。",
+    "subtitle": "每日路线与活动统计",
+    "headline": "回看每天的路线与活动",
+    "promo": "地方客会自动整理每天的路线和停留地点。选一天，就能在地图上查看每一站停留了多久，也能看到通勤、运动和休闲各花了多少时间。",
     "f": [
       [
         "回看一天怎么走过",
@@ -76,9 +76,9 @@ const placelogLocales = {
   "zh-Hant": {
     "label": "繁體中文",
     "name": "地方客",
-    "subtitle": "用地圖回顧每日路線，從相片找回旅途中的每一站",
-    "headline": "自動記錄每天的移動路線",
-    "promo": "地方客會記錄你去過的地點和每次停留的時間。選擇日期，就能在地圖上回顧當天的路線。點選任一地點，還能查看當時拍的相片。",
+    "subtitle": "每日路線與活動統計",
+    "headline": "回顧每天的路線與活動",
+    "promo": "地方客會自動整理每天的路線和停留地點。選一天，就能在地圖上查看每一站停留了多久，也能看到通勤、運動和休閒各花了多少時間。",
     "f": [
       [
         "沿著時間軸回顧一天",
@@ -113,9 +113,9 @@ const placelogLocales = {
   "ja": {
     "label": "日本語",
     "name": "Placelog",
-    "subtitle": "訪れた場所を自動で記録。写真と地図で旅を振り返る",
-    "headline": "毎日の移動ルートを自動で記録",
-    "promo": "Placelogは訪れた場所と滞在時間を記録します。日付を選ぶと、その日のルートを地図で確認できます。訪れた場所をタップすると、そこで撮った写真も見られます。",
+    "subtitle": "毎日の移動ルートと活動時間",
+    "headline": "毎日の移動と活動を振り返る",
+    "promo": "Placelogは毎日のルートと立ち寄った場所を自動で地図にまとめます。日付を選ぶと、各地点での滞在時間や、通勤、運動、余暇に使った時間を確認できます。",
     "f": [
       [
         "一日の足取りをたどる",
@@ -150,9 +150,9 @@ const placelogLocales = {
   "ko": {
     "label": "한국어",
     "name": "Placelog",
-    "subtitle": "방문한 곳을 자동으로 기록하고 사진으로 돌아보세요",
-    "headline": "매일 이동한 경로를 자동으로 기록하세요",
-    "promo": "Placelog는 방문한 장소와 각 장소에 머문 시간을 기록합니다. 날짜를 선택하면 그날의 이동 경로를 지도에서 확인할 수 있습니다. 방문한 장소를 누르면 그곳에서 찍은 사진도 볼 수 있습니다.",
+    "subtitle": "일별 이동 경로와 활동 시간",
+    "headline": "하루의 이동 경로와 활동 돌아보기",
+    "promo": "Placelog가 매일 이동한 경로와 들른 장소를 지도에 자동으로 표시합니다. 날짜를 선택하면 각 장소에 머문 시간과 출퇴근, 운동, 여가에 쓴 시간을 확인할 수 있습니다.",
     "f": [
       [
         "하루를 지도에서 돌아보기",
@@ -187,9 +187,9 @@ const placelogLocales = {
   "de": {
     "label": "Deutsch",
     "name": "Placelog",
-    "subtitle": "Orte automatisch festhalten",
-    "headline": "Deine täglichen Wege automatisch aufzeichnen",
-    "promo": "Placelog hält fest, wo du anhältst und wie lange du bleibst. Wähle ein Datum, um deine Route für diesen Tag auf der Karte zu sehen. Tippe auf einen Ort, um die Fotos anzusehen, die du dort aufgenommen hast.",
+    "subtitle": "Tägliche Wege und Aktivitäten",
+    "headline": "Deine Wege und Aktivitäten im Tagesüberblick",
+    "promo": "Placelog zeigt deine täglichen Wege und Stationen automatisch auf der Karte an. Wähle einen Tag aus, um zu sehen, wie lange du an jedem Ort warst und wie viel Zeit du für Arbeitsweg, Sport und Freizeit aufgewendet hast.",
     "f": [
       [
         "Dein Tag auf der Karte",
@@ -224,9 +224,9 @@ const placelogLocales = {
   "fr": {
     "label": "Français",
     "name": "Placelog",
-    "subtitle": "Vos étapes sur la carte",
-    "headline": "Enregistrement automatique de vos trajets quotidiens",
-    "promo": "Placelog enregistre vos arrêts et leur durée. Choisissez une date pour voir votre trajet du jour sur la carte. Touchez un lieu pour retrouver les photos prises sur place.",
+    "subtitle": "Trajets et activités du jour",
+    "headline": "Vos trajets et activités au fil des jours",
+    "promo": "Placelog affiche automatiquement vos trajets et vos arrêts sur la carte. Choisissez une date pour voir la durée de chaque arrêt et le temps consacré aux trajets domicile-travail, au sport et aux loisirs.",
     "f": [
       [
         "Votre journée sur la carte",
@@ -261,9 +261,9 @@ const placelogLocales = {
   "es": {
     "label": "Español",
     "name": "Placelog",
-    "subtitle": "Tus rutas y fotos en el mapa",
-    "headline": "Registro automático de tus recorridos diarios",
-    "promo": "Placelog registra dónde paras y cuánto tiempo pasas en cada lugar. Elige una fecha para ver el recorrido de ese día en el mapa. Toca una parada para ver las fotos que tomaste allí.",
+    "subtitle": "Rutas y actividades diarias",
+    "headline": "Tus recorridos y actividades día a día",
+    "promo": "Placelog muestra automáticamente tus recorridos y paradas en el mapa. Elige un día para ver cuánto duró cada parada y cuánto tiempo dedicaste a ir y volver del trabajo, al ejercicio y al ocio.",
     "f": [
       [
         "Tu día en el mapa",
@@ -298,9 +298,9 @@ const placelogLocales = {
   "pt": {
     "label": "Português",
     "name": "Placelog",
-    "subtitle": "Seus trajetos e fotos no mapa",
-    "headline": "Registro automático dos seus trajetos diários",
-    "promo": "O Placelog registra onde você parou e quanto tempo ficou em cada lugar. Escolha uma data para ver o trajeto daquele dia no mapa. Toque em uma parada para ver as fotos que você tirou lá.",
+    "subtitle": "Trajetos e atividades diárias",
+    "headline": "Seus trajetos e atividades dia a dia",
+    "promo": "O Placelog mostra automaticamente seus trajetos e paradas no mapa. Escolha um dia para ver quanto durou cada parada e quanto tempo você dedicou ao trajeto de ida e volta do trabalho, aos exercícios e ao lazer.",
     "f": [
       [
         "Seu dia no mapa",

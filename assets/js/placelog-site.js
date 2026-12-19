@@ -41,7 +41,16 @@
         });
         all('#screenshot-slider img').forEach((img,i) => {
             img.alt = t.name + ' · ' + t.f[[0,2,3,2,2,1][i]][0];
-            img.src = folder + '/' + img.dataset.scene + '.jpg';
+            const src = folder + '/' + img.dataset.scene + '.jpg';
+            if (img.getAttribute('src') === src) return;
+
+            // Browsers can keep painting the previous language until the new image loads.
+            img.style.opacity = '0';
+            img.fetchPriority = img.classList.contains('active') ? 'high' : 'auto';
+            img.onload = () => {
+                if (img.currentSrc === img.src) img.style.opacity = '';
+            };
+            img.src = src;
         });
     }
 
