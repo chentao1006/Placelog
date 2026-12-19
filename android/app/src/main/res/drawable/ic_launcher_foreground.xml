@@ -1,22 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Placelog mark from ios/Design/Placelog-14E-14/Mark.svg (100×100 viewBox),
-     scaled to the same visible proportion as the iOS icon inside the 72dp adaptive viewport. -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <group
-        android:scaleX="0.58"
-        android:scaleY="0.58"
-        android:translateX="25"
-        android:translateY="25">
-        <path
-            android:fillColor="#FFFFFF"
-            android:pathData="M9,63V37Q9,9 37,9H63Q91,9 91,37V63Q91,91 63,91H39V74H62Q74,74 74,62V38Q74,26 62,26H38Q26,26 26,38V89.6348Q9,84.8174 9,63Z" />
-        <path
-            android:fillColor="#FFFFFF"
-            android:fillType="evenOdd"
-            android:pathData="M38,41Q38,38 41,38H59Q62,38 62,41V53H53V62H41Q38,62 38,59Z" />
-    </group>
-</vector>
+<!-- Fit the artwork into the central 72dp of the 108dp adaptive icon. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/launcher_art"
+    android:inset="16.6667%" />
