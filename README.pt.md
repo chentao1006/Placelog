@@ -6,7 +6,7 @@
 
 **Onde ficava aquele café à beira do lago?** Use uma foto para encontrar o café das últimas férias. Veja por onde você passou naquele dia e inclua uma parada na próxima viagem.
 
-[Placelog](https://placelog.ct106.com/?lang=pt) · [App Store](https://apps.apple.com/app/id6848995583) · [Privacidade](privacy.html) · [Suporte](https://github.com/chentao1006/Placelog/issues)
+[Placelog](https://placelog.ct106.com/?lang=pt) · [App Store](https://apps.apple.com/app/id6848995583) · [Google Play](https://play.google.com/store/apps/details?id=com.ct106.placelog) · [Android APK](https://placelog.ct106.com/download/placelog.apk) · [Privacidade](privacy.html) · [Suporte](https://github.com/chentao1006/Placelog/issues)
 
 <p align="center">
   <img src="assets/app-store/en/iPhone/01.png" width="31%" alt="Seu dia no mapa">

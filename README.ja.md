@@ -6,7 +6,7 @@
 
 **あの旅で立ち寄ったカフェ、どこだっけ？** 写真を手がかりに、もう一度行きたいお店を探してみませんか。立ち寄った場所や移動ルートを地図で振り返り、次の旅の予定に加えられます。
 
-[Placelog](https://placelog.ct106.com/?lang=ja) · [App Store](https://apps.apple.com/app/id6848995583) · [プライバシー](privacy.html) · [サポート](https://github.com/chentao1006/Placelog/issues)
+[Placelog](https://placelog.ct106.com/?lang=ja) · [App Store](https://apps.apple.com/app/id6848995583) · [Google Play](https://play.google.com/store/apps/details?id=com.ct106.placelog) · [Android APK](https://placelog.ct106.com/download/placelog.apk) · [プライバシー](privacy.html) · [サポート](https://github.com/chentao1006/Placelog/issues)
 
 <p align="center">
   <img src="assets/app-store/en/iPhone/01.png" width="31%" alt="一日の足取りをたどる">
