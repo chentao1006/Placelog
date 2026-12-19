@@ -202,28 +202,8 @@ private struct DashboardMeter {
 
 }
 
-// Only the dot reads pitch. Camera gestures never update a screen-space position.
-@Observable private final class DashboardForecastPitch {
-    var degrees: Double = 0
-}
-
-private struct DashboardForecastDot: View {
-    let tint: Color
-    let pitch: DashboardForecastPitch
-
-    var body: some View {
-        Circle()
-            .fill(tint)
-            .overlay { Circle().strokeBorder(.white, lineWidth: 3) }
-            .frame(width: 20, height: 20)
-            .rotation3DEffect(.degrees(pitch.degrees), axis: (x: 1, y: 0, z: 0), perspective: 0)
-            .shadow(color: .black.opacity(0.28), radius: 2, y: 1)
-    }
-}
-
 struct FootprintDashboard: View {
     let locationManager: LocationManager
-    let moments: MomentPresentation
     let onFinish: (DashboardSummary?) -> Void
     @Environment(\.scenePhase) private var phase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -239,7 +219,6 @@ struct FootprintDashboard: View {
     @State private var weatherPlaceholder = "—"
     @State private var attribution: WeatherAttribution?
     @State private var position: MapCameraPosition
-    @State private var forecastPitch = DashboardForecastPitch()
     @State private var touching = false
     @State private var gestures = Set<RouteMapNativeGestureKind>()
     @State private var returning = false
@@ -251,9 +230,8 @@ struct FootprintDashboard: View {
     @ScaledMetric(relativeTo: .largeTitle) private var elapsedFontSize: CGFloat = 44
     @State private var samples = AsyncStream<DashboardSample>.makeStream()
 
-    init(locationManager: LocationManager, moments: MomentPresentation, onFinish: @escaping (DashboardSummary?) -> Void) {
+    init(locationManager: LocationManager, onFinish: @escaping (DashboardSummary?) -> Void) {
         self.onFinish = onFinish
-        self.moments = moments
         self.locationManager = locationManager
         _position = State(initialValue: locationManager.lastLocation.map { Self.streetCamera($0, heading: nil) } ?? .automatic)
     }
@@ -281,18 +259,8 @@ struct FootprintDashboard: View {
                 Map(position: $position, scope: mapScope) {
                     UserAnnotation()
                     BrowseMapRoutes(routes: reading.routes)
-                    if let forecast = moments.targets.first(where: \.future) {
-                        // MapKit owns projection and clipping, including terrain and off-screen coordinates.
-                        Annotation(String(localized: "预测地点"), coordinate: forecast.coordinate, anchor: .center) {
-                            DashboardForecastDot(tint: forecast.tint, pitch: forecastPitch)
-                                .accessibilityLabel(String(localized: "预测地点：\(String(describing: forecast.name))"))
-                                .allowsHitTesting(false)
-                        }
-                        .annotationTitles(.hidden)
-                    }
                 }
                 .onMapCameraChange(frequency: .continuous) { context in
-                    forecastPitch.degrees = context.camera.pitch
                     // Keep extending idle time while the user's viewport is still coasting.
                     if !returning, !touching, gestures.isEmpty, position.positionedByUser {
                         updateInteraction()

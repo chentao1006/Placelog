@@ -1,3 +1,5 @@
+import java.io.File
+import java.security.MessageDigest
 import java.util.Properties
 
 plugins {
@@ -9,13 +11,13 @@ plugins {
 
 val requiredNdkVersion = "27.1.12297006"
 android {
-    namespace = "com.ct106.difangke"
+    namespace = "com.ct106.placelog"
     compileSdk = 36
     ndkVersion = requiredNdkVersion
 
     // 从源码 AppConfig.kt 中动态读取配置的函数 (保留用于其它配置如果需要)
     fun readConfigValue(key: String): String {
-        val configFile = file("src/main/java/com/ct106/difangke/AppConfig.kt")
+        val configFile = file("src/main/java/com/ct106/placelog/AppConfig.kt")
         if (!configFile.exists()) return ""
         val content = configFile.readText()
         val match = Regex("const val $key\\s*=\\s*\"([^\"]*)\"").find(content)
@@ -35,7 +37,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.ct106.difangke"
+        applicationId = "com.ct106.placelog"
         minSdk = 26
         targetSdk = 36
         versionCode = versionProperties.getProperty("VERSION_CODE")?.toInt() 
@@ -136,6 +138,151 @@ android {
             jniLibs.setSrcDirs(emptyList<String>())
             assets.srcDirs("src/main/assets", "../../config")
         }
+    }
+}
+
+// ── 多语言 ────────────────────────────────────────────────────────
+// iOS 的 Localizable.strings 以中文原文为键，是双端共用的唯一文案来源；
+// src/main/l10n/<lang>.strings 只补充 Android 独有或需覆盖的条目。
+// 构建时生成 Android 原生字符串资源（资源名为原文的哈希），运行时由 tr() 读取，
+// 不在主线程解析文案文件，并自动跟随系统 / 应用语言设置。
+abstract class GenerateL10nResources : DefaultTask() {
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val iosDir: DirectoryProperty
+
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val overlayDir: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    private val languages = linkedMapOf(
+        "zh-Hans" to listOf("values"),
+        "zh-Hant" to listOf("values-zh-rTW", "values-zh-rHK", "values-zh-rMO", "values-b+zh+Hant"),
+        "en" to listOf("values-en"),
+        "ja" to listOf("values-ja"),
+        "ko" to listOf("values-ko"),
+        "fr" to listOf("values-fr"),
+        "de" to listOf("values-de"),
+        "es" to listOf("values-es"),
+        "pt" to listOf("values-pt"),
+    )
+
+    private fun unescape(raw: String): String {
+        val out = StringBuilder()
+        var i = 0
+        while (i < raw.length) {
+            val c = raw[i]
+            if (c == '\\' && i + 1 < raw.length) {
+                when (val n = raw[i + 1]) {
+                    'n' -> out.append('\n')
+                    't' -> out.append('\t')
+                    'r' -> out.append('\r')
+                    'U', 'u' -> {
+                        out.append(raw.substring(i + 2, i + 6).toInt(16).toChar()); i += 4
+                    }
+                    else -> out.append(n)
+                }
+                i += 2
+            } else {
+                out.append(c); i++
+            }
+        }
+        return out.toString()
+    }
+
+    private fun parse(file: File): Map<String, String> {
+        if (!file.isFile) return emptyMap()
+        val text = file.readText()
+            .replace(Regex("/\\*.*?\\*/", RegexOption.DOT_MATCHES_ALL), "")
+            .replace(Regex("(?m)^\\s*//.*$"), "")
+        val entry = Regex("\"((?:[^\"\\\\]|\\\\.)*)\"\\s*=\\s*\"((?:[^\"\\\\]|\\\\.)*)\"\\s*;")
+        val result = LinkedHashMap<String, String>()
+        entry.findAll(text).forEach { result[unescape(it.groupValues[1])] = unescape(it.groupValues[2]) }
+        return result
+    }
+
+    /** iOS 格式说明符转为 Java 格式；整数一律按 %s 输出，避免参数类型不一致时崩溃。 */
+    private fun toJavaFormat(value: String): String =
+        Regex("%(\\d+\\$)?(@|ll[du]|l[du]|[du]|(\\.\\d+)?l?f)").replace(value) { m ->
+            val position = m.groupValues[1]
+            val spec = m.groupValues[2]
+            if (spec.endsWith("f")) "%$position${m.groupValues[3]}f" else "%${position}s"
+        }
+
+    private fun escapeXml(value: String): String {
+        val sb = StringBuilder()
+        value.forEach { c ->
+            when (c) {
+                '&' -> sb.append("&amp;")
+                '<' -> sb.append("&lt;")
+                '>' -> sb.append("&gt;")
+                '\\' -> sb.append("\\\\")
+                '"' -> sb.append("\\\"")
+                '\'' -> sb.append("\\'")
+                '\n' -> sb.append("\\n")
+                '\t' -> sb.append("\\t")
+                else -> sb.append(c)
+            }
+        }
+        if (sb.startsWith("@") || sb.startsWith("?")) sb.insert(0, '\\')
+        return sb.toString()
+    }
+
+    private fun resourceName(key: String): String {
+        val digest = MessageDigest.getInstance("MD5").digest(key.toByteArray(Charsets.UTF_8))
+        return "l10n_" + digest.joinToString("") { "%02x".format(it) }.take(16)
+    }
+
+    @TaskAction
+    fun generate() {
+        val out = outputDir.get().asFile
+        out.deleteRecursively()
+        val tables = languages.keys.associateWith { lang ->
+            parse(iosDir.file("$lang.lproj/Localizable.strings").get().asFile) +
+                parse(overlayDir.file("$lang.strings").get().asFile)
+        }
+        val displayNames = languages.keys.associateWith { lang ->
+            parse(iosDir.file("$lang.lproj/InfoPlist.strings").get().asFile)["CFBundleDisplayName"]
+        }
+        val allKeys = tables.values.flatMap { it.keys }.toSortedSet()
+        val names = HashMap<String, String>()
+        allKeys.forEach { key ->
+            val name = resourceName(key)
+            names.put(name, key)?.let { other ->
+                if (other != key) throw GradleException("l10n 资源名冲突：「$key」与「$other」")
+            }
+        }
+        languages.forEach { (lang, folders) ->
+            val table = tables.getValue(lang)
+            val xml = StringBuilder("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!-- 由 generateL10nResources 生成，请勿手工修改。 -->\n<resources xmlns:tools=\"http://schemas.android.com/tools\" tools:ignore=\"MissingTranslation,UnusedResources\">\n")
+            displayNames[lang]?.let { xml.append("    <string name=\"app_name\">${escapeXml(it)}</string>\n") }
+            allKeys.forEach { key ->
+                // 默认语言（开发语言 zh-Hans）缺失时用原文本身；其他语言缺失时回落到默认语言。
+                val value = table[key] ?: if (lang == "zh-Hans") key else null
+                if (value != null) {
+                    xml.append("    <string name=\"${resourceName(key)}\" formatted=\"false\">${escapeXml(toJavaFormat(value))}</string>\n")
+                }
+            }
+            xml.append("</resources>\n")
+            folders.forEach { folder ->
+                File(out, folder).apply { mkdirs() }.resolve("strings_l10n.xml").writeText(xml.toString())
+            }
+        }
+    }
+}
+
+val generateL10nResources = tasks.register<GenerateL10nResources>("generateL10nResources") {
+    iosDir.set(rootProject.layout.projectDirectory.dir("../ios/Placelog"))
+    overlayDir.set(layout.projectDirectory.dir("src/main/l10n"))
+    outputDir.set(layout.buildDirectory.dir("generated/l10n/res"))
+}
+
+androidComponents {
+    onVariants { variant ->
+        variant.sources.res?.addGeneratedSourceDirectory(generateL10nResources, GenerateL10nResources::outputDir)
     }
 }
 

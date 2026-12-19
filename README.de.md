@@ -2,33 +2,33 @@
 
 [English](README.md) · [简体中文](README.zh-Hans.md) · [繁體中文](README.zh-Hant.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [Español](README.es.md) · [Português](README.pt.md)
 
-# Placelog
+# Placelog – Mein Reisetagebuch
 
-**Jeder Ort erzählt von deinem Tag.** Sieh deinen Tag auf der Karte, finde Reisen anhand deiner Fotos wieder und plane die nächste Etappe. Placelog verbindet Orte und Aktivitäten in einer Zeitleiste.
+**Wo war noch mal das kleine Café am See?** Ein Foto hilft dir, das Café vom letzten Urlaub wiederzufinden. Auf der Karte siehst du, wo du an dem Tag noch warst, und kannst den nächsten Besuch planen.
 
-[App Store · Alte Version](https://apps.apple.com/app/id6761982162) · [Datenschutz](privacy.html) · [Support](https://github.com/chentao1006/Placelog/issues)
+[Placelog](https://placelog.ct106.com/?lang=de) · [App Store · Alte Version](https://apps.apple.com/app/id6761982162) · [Datenschutz](privacy.html) · [Support](https://github.com/chentao1006/Placelog/issues)
 
 <p align="center">
   <img src="assets/app-store/en/iPhone/01.png" width="31%" alt="Dein Tag auf der Karte">
-  <img src="assets/app-store/en/iPhone/04.png" width="31%" alt="Reisen Tag für Tag planen">
-  <img src="assets/app-store/en/iPhone/03.png" width="31%" alt="Dein Alltag in Zahlen">
+  <img src="assets/app-store/en/iPhone/04.png" width="31%" alt="Die nächste Reise planen">
+  <img src="assets/app-store/en/iPhone/03.png" width="31%" alt="Wofür nimmst du dir Zeit?">
 </p>
 
 [▶ Placelog · iPhone](assets/app-store/en/video/iPhone.mp4) · [iPad](assets/app-store/en/video/iPad.mp4) · [Duo](assets/app-store/en/video/Duo.mp4)
 
 ## Funktionen
 
-- **Dein Tag auf der Karte**  Lass Besuche automatisch erfassen oder trage sie selbst ein. Ordne ihnen Arbeit, Essen oder Pendeln zu und erstelle eigene Aktivitäten. Karte und Zeitleiste zeigen deinen Tagesablauf.
+- **Dein Tag auf der Karte**  Wenn du die Standortaufzeichnung aktivierst, hält Placelog automatisch fest, wo du warst und wie lange du geblieben bist. Wähle ein Datum und folge deiner Route von Station zu Station.
 
-- **Momente wiederfinden**  Verknüpfe Fotos mit Besuchen oder ergänze frühere Einträge anhand deiner Bilder. Über Orte und Städte findest du besondere Momente wieder.
+- **Erinnerungen in Fotos**  Tippe auf einen Besuch, um die Fotos von dort anzusehen. Mit Fotos, die Standortdaten enthalten, kannst du auch frühere Reisen in deiner Zeitleiste ergänzen.
 
-- **Reisen Tag für Tag planen**  Blättere durch automatisch zusammengestellte Reisen, trage frühere Ausflüge nach oder plane neue. Lege für jeden Tag Stationen fest und sieh dir die ganze Route auf der Karte an.
+- **Die nächste Reise planen**  Blättere nach Jahren durch vergangene Reisen. Wähle für jeden Reisetag Städte und Ziele aus und lege auf der Karte fest, in welcher Reihenfolge du sie besuchst.
 
-- **Dein Alltag in Zahlen**  Vergleiche tägliche Strecken und Aufenthaltszeiten. Teile Erinnerungen als Karte und verfolge deine Reise auf der Apple Watch oder dem Sperrbildschirm.
+- **Wofür nimmst du dir Zeit?**  Vergleiche deine täglichen Strecken und die Zeit, die du beim Pendeln oder beim Sport verbringst. Unterwegs siehst du deinen Fortschritt auf dem Sperrbildschirm oder der Apple Watch.
 
 ## Datenschutz
 
-Du entscheidest, was du festhältst und teilst. Standortaufzeichnung und iCloud-Synchronisierung lassen sich in den Einstellungen verwalten.
+Deine Aufzeichnungen bleiben auf deinem Gerät. Du kannst die Aufnahme jederzeit pausieren und die Synchronisierung über iCloud auf Wunsch aktivieren.
 
 ## Wechsel von der alten App
 

@@ -232,19 +232,6 @@ final class IMETextState: ObservableObject {
     }
 }
 
-struct IMESafeMultilineTextField: View {
-    let prompt: LocalizedStringKey
-    @ObservedObject var textState: IMETextState
-    @FocusState.Binding var isFocused: Bool
-    var alignment: TextAlignment = .leading
-
-    var body: some View {
-        TextField(prompt, text: $textState.text, axis: .vertical)
-            .multilineTextAlignment(alignment)
-            .focused($isFocused)
-    }
-}
-
 extension View {
     func dfkMultilineInputStyle() -> some View {
         textFieldStyle(.plain)

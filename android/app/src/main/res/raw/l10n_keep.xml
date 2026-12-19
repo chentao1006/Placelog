@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- tr() 通过资源名查找生成的文案资源，资源压缩时必须保留。 -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@string/l10n_*,@string/app_name" />

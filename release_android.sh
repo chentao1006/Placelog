@@ -118,7 +118,7 @@ cat <<EOF > "$JSON_DEST"
 {
   "versionCode": $VERSION_CODE,
   "versionName": "$VERSION_NAME",
-  "downloadUrl": "https://difangke.cn/download/placelog.apk",
+  "downloadUrl": "https://placelog.ct106.com/download/placelog.apk",
   "releaseNotes": "1. 自动打包发布版本 $VERSION_NAME\n2. 修复已知问题并提升稳定性"
 }
 EOF

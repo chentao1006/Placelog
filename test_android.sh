@@ -6,7 +6,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ANDROID_DIR="$ROOT_DIR/android"
-PACKAGE_NAME="com.ct106.difangke"
+PACKAGE_NAME="com.ct106.placelog"
 APK_PATH="$ANDROID_DIR/app/build/outputs/apk/direct/debug/app-direct-debug.apk"
 
 command -v adb >/dev/null 2>&1 || {

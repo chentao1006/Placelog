@@ -69,13 +69,6 @@ private enum FrequentPlaceRankScope: String, CaseIterable, Identifiable, Codable
     var id: Self { self }
 }
 
-private enum ActivityRankScope: String, CaseIterable, Identifiable {
-    case footprints = "足迹"
-    case transport = "交通"
-
-    var id: Self { self }
-}
-
 private enum ReviewBentoDetail: String, Identifiable {
     case activity
     case rhythm
@@ -83,24 +76,6 @@ private enum ReviewBentoDetail: String, Identifiable {
     case regions
 
     var id: String { rawValue }
-}
-
-private func simplifiedChineseName(_ value: String) -> String {
-    value.applyingTransform(StringTransform("Traditional-Simplified"), reverse: false) ?? value
-}
-
-private struct StatisticsGeographyCandidate: Sendable {
-    let footprintID: UUID
-    let latitude: Double
-    let longitude: Double
-    let address: String?
-}
-
-private struct StatisticsGeographyResult: Sendable {
-    let footprintID: UUID
-    let countryCode: String
-    let countryName: String
-    let cityName: String
 }
 
 private struct ReviewPatternIcon: Codable {
@@ -746,11 +721,6 @@ private struct ReviewTransportBuildSnapshot: @unchecked Sendable {
     let stepCount: Int?
 }
 
-private struct ReviewDecodedTransport: @unchecked Sendable {
-    let source: ReviewTransportBuildSnapshot
-    let points: [CodableCoordinate]
-}
-
 private struct ReviewMapBounds: Sendable, Codable {
     let minimumLatitude: Double
     let maximumLatitude: Double
@@ -776,60 +746,6 @@ private struct ReviewMemoryCacheEntry: Codable {
     var patternIcons: [ReviewPatternIcon]? = nil
     let photoAssetIDs: [String]
     let score: Double
-}
-
-/// Keeps reverse-geocoding off the main actor. The statistics view only receives
-/// completed value results in small batches, so MapKit/SwiftUI stays responsive.
-private actor StatisticsGeographyResolver {
-    private let geocoder = CLGeocoder()
-
-    func resolve(_ candidate: StatisticsGeographyCandidate) async -> StatisticsGeographyResult? {
-        let location = CLLocation(latitude: candidate.latitude, longitude: candidate.longitude)
-        var countryCode: String?
-        var countryName: String?
-        var cityName: String?
-
-        do {
-            let placemarks = try await geocoder.reverseGeocodeLocation(location)
-            if let placemark = placemarks.first {
-                countryCode = placemark.isoCountryCode
-                countryName = countryCode.flatMap {
-                    Locale(identifier: "zh_Hans_CN").localizedString(forRegionCode: $0)
-                } ?? placemark.country
-                cityName = placemark.locality ?? placemark.subAdministrativeArea ?? placemark.administrativeArea
-            }
-        } catch { }
-
-        if countryCode == nil || countryName?.isEmpty != false || cityName?.isEmpty != false,
-           let overseas = await OpenStreetMapGeocoder.shared.lookupInternationalHierarchy(coordinate: location.coordinate) {
-            countryCode = overseas.countryCode ?? countryCode
-            countryName = overseas.countryName ?? countryName
-            cityName = overseas.cityName ?? cityName
-        }
-
-        if (countryCode == nil || countryName?.isEmpty != false || cityName?.isEmpty != false),
-           let savedHierarchy = DFKGeographicHierarchy.fromPersistedForeignAddress(candidate.address) {
-            countryCode = savedHierarchy.countryCode
-            countryName = savedHierarchy.countryName
-            cityName = savedHierarchy.cityName
-        }
-
-        guard let countryCode,
-              let countryName, !countryName.isEmpty,
-              let cityName, !cityName.isEmpty else {
-            return nil
-        }
-        return StatisticsGeographyResult(
-            footprintID: candidate.footprintID,
-            countryCode: countryCode,
-            countryName: simplifiedChineseName(countryName),
-            cityName: simplifiedChineseName(cityName)
-        )
-    }
-
-    func cancel() {
-        geocoder.cancelGeocode()
-    }
 }
 
 // MARK: - Background review data
@@ -1693,10 +1609,11 @@ private enum ReviewDataBuilder {
             } else {
                 placeName = address.isEmpty ? String(localized: "这个地方") : address
             }
+            let cityName = ConfiguredTripCity.displayName(footprint.cityName, countryCode: footprint.countryCode)
             let mapTitle = [
                 place?.name.trimmingCharacters(in: .whitespacesAndNewlines),
                 footprint.address?.trimmingCharacters(in: .whitespacesAndNewlines),
-                footprint.cityName?.trimmingCharacters(in: .whitespacesAndNewlines)
+                cityName
             ]
                 .compactMap { $0 }
                 .first { !$0.isEmpty } ?? String(localized: "地点")
@@ -1712,7 +1629,7 @@ private enum ReviewDataBuilder {
                 reason: footprint.reason,
                 countryCode: footprint.countryCode,
                 countryName: footprint.countryCode.flatMap { AppLanguage.locale.localizedString(forRegionCode: $0) } ?? footprint.countryName,
-                cityName: footprint.cityName.map(AppLanguage.placeName),
+                cityName: cityName,
                 activityTypeValue: footprint.activityTypeValue,
                 activity: activityType(value: footprint.activityTypeValue, in: activities),
                 status: footprint.status,
@@ -2837,7 +2754,7 @@ private enum ReviewDataBuilder {
             candidates.append(ReviewMemoryCandidate(
                 id: "\(id)-\(best.key.timeIntervalSince1970)", date: best.key,
                 footprintID: nil, placeKey: nil, title: best.key.formatted(.dateTime.month().day()),
-                evidence: "\(best.value.count)\(unit) · \(best.value.sorted().joined(separator: "、"))",
+                evidence: "\(AppLanguage.countText(best.value.count, unit: unit)) · \(best.value.sorted().joined(separator: AppLanguage.listSeparator))",
                 reason: reason, systemImage: icon,
                 patternIcons: patternIcons,
                 photoAssetIDs: photoIDs(on: best.key),
@@ -3077,24 +2994,9 @@ struct HistoryStatisticsView: View {
     @State private var scheduledReviewRefreshTask: Task<Void, Never>?
     @State private var reviewSourceFingerprint: Int?
 
-    // AI Summary State
-    @AppStorage("isAiAssistantEnabled") private var isAiAssistantEnabled = false
-    @State private var aiSummary: String? = nil
-    @State private var isGeneratingSummary = false
-    @State private var aiSummaryTask: Task<Void, Never>?
-    @State private var aiSummaryGeocoder: CLGeocoder?
-    @State private var aiSummaryRequestID = UUID()
-    // Cache structure: [RangeRawValue: (text: String, timestamp: Double)]
-    @State private var summaryCache: [String: [String: Any]] = (UserDefaults.standard.dictionary(forKey: AppLanguage.cacheKey("statistics_ai_cache")) as? [String: [String: Any]]) ?? [:]
-
     @State private var sharePayload: DFKShareCardPayload?
     @State private var frequentPlaceRankScope: FrequentPlaceRankScope = .city
     @State private var hasManuallySelectedFrequentPlaceRankScope = false
-    @State private var geographicBackfillAttempts: [UUID: Int] = [:]
-    @State private var isResolvingGeographies = false
-    @State private var geographyBackfillTask: Task<Void, Never>?
-    @State private var geographyBackfillResolver: StatisticsGeographyResolver?
-    @State private var geographyBackfillRequestID = UUID()
 
     init(onFootprintSelected: ((Footprint) -> Void)? = nil, onDateSelected: ((Date) -> Void)? = nil) {
         self.onFootprintSelected = onFootprintSelected
@@ -3164,8 +3066,6 @@ struct HistoryStatisticsView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background {
-                stopAiSummaryWork()
-                stopGeographyBackfill()
                 Task { await ReviewRangeResultCache.shared.clearMemory() }
                 PhotoService.shared.clearReviewMemoryCacheIdentity()
                 // Keep the displayed range and sheets intact. The full source
@@ -3862,14 +3762,6 @@ struct HistoryStatisticsView: View {
 
     private var reviewRhythmAxisEndText: String {
         reviewRangeEnd.formatted(.dateTime.month().day())
-    }
-
-    private func reviewRhythmBucketText(at index: Int) -> String {
-        let count = max(1, reviewActivityBuckets.count)
-        let interval = reviewRangeEnd.timeIntervalSince(reviewRangeStart) / Double(count)
-        let start = reviewRangeStart.addingTimeInterval(interval * Double(index))
-        let end = reviewRangeStart.addingTimeInterval(interval * Double(index + 1))
-        return "\(start.formatted(.dateTime.month().day()))–\(end.formatted(.dateTime.month().day()))"
     }
 
     private var reviewTransportCard: some View {
@@ -5000,25 +4892,6 @@ struct HistoryStatisticsView: View {
         .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 
-    private func reviewSectionHeader(_ title: String, trailingTitle: String?, action: @escaping () -> Void) -> some View {
-        HStack {
-            Text(title)
-                .font(.title2.bold())
-            Spacer()
-            if let trailingTitle {
-                Button(action: action) {
-                    HStack(spacing: 4) {
-                        Text(trailingTitle)
-                        Image(systemName: "chevron.right")
-                    }
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                }
-            }
-        }
-        .padding(.horizontal, 20)
-    }
-
     // MARK: Derived values (built off main in `ReviewDataBuilder.derive`)
 
     private var reviewDistanceText: String {
@@ -5126,264 +4999,8 @@ struct HistoryStatisticsView: View {
         ReviewDataBuilder.compactNumber(value)
     }
     
-    private func updateAiSummary() {
-        guard isAiAssistantEnabled else { return }
-        
-        let key = appliedRange.rawValue
-        if let cachedData = summaryCache[key],
-           let text = cachedData["text"] as? String,
-           let timestamp = cachedData["timestamp"] as? Double {
-            
-            let date = Date(timeIntervalSince1970: timestamp)
-            let expiration = getExpirationFor(appliedRange)
-            
-            if Date().timeIntervalSince(date) < expiration {
-                withAnimation {
-                    self.aiSummary = text
-                }
-                return
-            }
-        }
-        
-        generateAiSummary()
-    }
-    
-    private func getExpirationFor(_ range: StatisticsRange) -> TimeInterval {
-        let hour: TimeInterval = 3600
-        let day: TimeInterval = 24 * hour
-        
-        switch range {
-        case .last7Days: return 1 * day
-        case .last30Days: return 3 * day
-        case .last90Days: return 7 * day
-        case .lastYear, .customYear: return 30 * day
-        }
-    }
-    
-    private func generateAiSummary() {
-        stopAiSummaryWork()
-        let requestID = UUID()
-        aiSummaryRequestID = requestID
-        let rangeAtStart = appliedRange
-        let footprintsInScope = filteredFootprints
-        guard !footprintsInScope.isEmpty else {
-            self.aiSummary = nil
-            return
-        }
-        
-        isGeneratingSummary = true
-        self.aiSummary = nil
-        
-        // Prepare data for AI
-        let rankData = getActivityRankData(for: .footprints).prefix(3).map { String(localized: "\(String(describing: $0.name))(\(String(describing: $0.count))次)") }.joined(separator: ", ")
-        let topPlacesCount = getTopLocations(delta: 0.01).prefix(3).count
-        
-        // 寻找主要地点分组
-        let validPlaces = Dictionary(grouping: footprintsInScope) { fp -> String in
-            let addr = fp.address ?? ""
-            if addr.isEmpty { return "" }
-            return addr.components(separatedBy: "市").last?.components(separatedBy: "区").last?.components(separatedBy: "县").last ?? addr
-        }
-        .filter { $0.key.count > 1 && !$0.key.contains("未知") }
-        .sorted { $0.value.count > $1.value.count }
-        .prefix(5)
-        
-        // 提取时间跨度描述
-        let timeSpanText: String
-        switch rangeAtStart {
-        case .last7Days: timeSpanText = String(localized: "最近7天")
-        case .last30Days: timeSpanText = String(localized: "最近1个月")
-        case .last90Days: timeSpanText = String(localized: "最近3个月")
-        case .lastYear: timeSpanText = String(localized: "过去一年")
-        case .customYear(let year): timeSpanText = String(localized: "\(String(describing: year))年")
-        }
-        
-        // 提前在主线程筛选出有自定义标签的重要地点足迹
-        var userPlaceCounts: [String: Int] = [:]
-        let summaryPlaces = fetchMainPlaces()
-        for fp in footprintsInScope {
-            if let pID = fp.placeID, let place = summaryPlaces.first(where: { $0.placeID == pID }), place.isUserDefined, !place.name.isEmpty {
-                userPlaceCounts[place.name, default: 0] += 1
-            }
-        }
-        
-        aiSummaryTask = Task { @MainActor in
-            // 构建需要反查的代表性足迹列表
-            var repsToGeocode: [Footprint] = []
-            
-            // 1. 全局 55km 网格抽样 (保障广度)
-            var uniqueGrids: [String: Footprint] = [:]
-            for fp in footprintsInScope {
-                let key = "\(Int(fp.latitude * 2))_\(Int(fp.longitude * 2))"
-                if uniqueGrids[key] == nil {
-                    uniqueGrids[key] = fp
-                    repsToGeocode.append(fp)
-                }
-            }
-            repsToGeocode = Array(repsToGeocode.prefix(8))
-            
-            // 2. Top 5 地点的代表足迹 (保障精度)
-            for placeGroup in validPlaces {
-                if let firstFp = placeGroup.value.first {
-                    if !repsToGeocode.contains(where: { $0.footprintID == firstFp.footprintID }) {
-                        repsToGeocode.append(firstFp)
-                    }
-                }
-            }
-            
-            let geocoder = CLGeocoder()
-            aiSummaryGeocoder = geocoder
-            defer {
-                if aiSummaryGeocoder === geocoder {
-                    aiSummaryGeocoder = nil
-                }
-                if requestID == aiSummaryRequestID {
-                    aiSummaryTask = nil
-                }
-            }
-            var fpToCity: [UUID: String] = [:]
-            var fpToCountry: [UUID: String] = [:]
-            
-            for fp in repsToGeocode {
-                guard !Task.isCancelled else { return }
-                let location = CLLocation(latitude: fp.latitude, longitude: fp.longitude)
-                if let placemarks = try? await geocoder.reverseGeocodeLocation(location),
-                   let placemark = placemarks.first {
-                    var bestCityName: String? = nil
-                    
-                    // 1. 优先提取区县级 (如果是县级市、县等具备独立城市属性的区域)
-                    if let subLocality = placemark.subLocality, 
-                       (subLocality.hasSuffix("市") || subLocality.hasSuffix("县") || subLocality.hasSuffix("州") || subLocality.hasSuffix("旗") || subLocality.hasSuffix("盟")) {
-                        bestCityName = subLocality
-                    } 
-                    // 2. 否则使用地级市
-                    else if let locality = placemark.locality {
-                        bestCityName = locality
-                    } 
-                    // 3. 直辖市兜底
-                    else if let adminArea = placemark.administrativeArea {
-                        bestCityName = adminArea
-                    }
-                    
-                    if let city = bestCityName {
-                        fpToCity[fp.footprintID] = city
-                    }
-                    if let country = placemark.country {
-                        fpToCountry[fp.footprintID] = country
-                    }
-                }
-            }
-            
-            // 提取所有涉及的城市和国家
-            let citiesArray = Array(Set(fpToCity.values)).sorted()
-            let countriesArray = Array(Set(fpToCountry.values)).sorted()
-            
-            let citiesStr = citiesArray.prefix(3).joined(separator: "、")
-            let countriesStr = countriesArray.prefix(3).joined(separator: "、")
-            let hasMultipleCities = citiesArray.count > 1
-            let hasMultipleCountries = countriesArray.count > 1
-            let isCrossRegion = hasMultipleCities || hasMultipleCountries
-            
-            var scopeContexts: [String] = []
-            if hasMultipleCountries { scopeContexts.append("\(countriesStr)等多个国家") }
-            else if !countriesArray.isEmpty && countriesArray.first != "中国" { scopeContexts.append("\(countriesStr)") }
-            
-            if hasMultipleCities { scopeContexts.append("\(citiesStr)等多个城市") }
-            
-            let scopeContext = scopeContexts.isEmpty ? "" : "- 范围：跨越了\(scopeContexts.joined(separator: "，"))\n"
-            
-            // 将地点按所属城市分组
-            var cityToPlaces: [String: [String]] = [:]
-            for placeGroup in validPlaces {
-                let placeName = placeGroup.key
-                let count = placeGroup.value.count
-                let firstFp = placeGroup.value.first!
-                
-                let city = fpToCity[firstFp.footprintID] ?? "未知区域"
-                cityToPlaces[city, default: []].append(String(localized: "\(String(describing: placeName))(\(String(describing: count))次)"))
-            }
-            let topNamesGrouped = cityToPlaces.map { "\($0.key)的\($0.value.joined(separator: "、"))" }.joined(separator: "；")
-            
-            // 提取重要节点 (所有用户自定义标签)
-            let topUserPlaces = userPlaceCounts
-                .sorted { $0.value > $1.value }
-                .prefix(5)
-                .map { String(localized: "\(String(describing: $0.key))(\(String(describing: $0.value))次)") }
-            
-            let importantContext = topUserPlaces.isEmpty ? "" : "- 核心节点：\(topUserPlaces.joined(separator: "，"))\n"
-            
-            // 增补更丰富的信息维度
-            let totalDuration = footprintsInScope.reduce(0) { $0 + $1.duration }
-            let durationHours = Int(totalDuration / 3600)
-            let totalPhotos = footprintsInScope.reduce(0) { $0 + $1.photoAssetIDs.count }
-            
-            let timeRequirement = "3. **贴合时间跨度**：当前总结的时间跨度是“\(timeSpanText)”。绝不要笼统地说“最近”，请在文中自然地体现出这个时间范围（如“这\(timeSpanText)里”、“在整个\(timeSpanText)中”）。"
-            
-            let locationRequirement = isCrossRegion 
-                ? "4. **提及跨地域与地标**：你的足迹跨越了不同的城市或国家，请在总结中自然地提及你的跨城/跨国节奏（如：\(citiesArray.first ?? "")），并带出一两个具体地点（如：\(validPlaces.first?.key ?? String(localized: "某地"))）。"
-                : "4. **必须提及地名**：在总结中必须自然地提及一到两个你最常去的具体地点名称（如：\(validPlaces.first?.key ?? String(localized: "某地"))），增加专属感。"
-                
-            let visionRequirement = isCrossRegion
-                ? "5. **视角与格局**：因为活动跨越了不同地域，请用相对广阔的视角，体现出你穿梭于不同城市间的活力、充实或奔波。"
-                : "5. **视角与格局**：因为活动集中在一地，请用贴近生活的微观视角，体现出你在熟悉街区里深耕日常的规律与踏实。"
-            
-            let prompt = """
-            请作为读者的老朋友，直接对着读者本人说话，帮他回顾这段时间的生活。
-            
-            数据事实：
-            - 时间跨度：\(timeSpanText)
-            \(scopeContext)\(importantContext)        - 密度：\(footprintsInScope.count)次记录，约\(durationHours)小时的停留
-            - 偏好：主要活动包含\(rankData)
-            - 广度：在\(topPlacesCount)个区域活动频繁（常去：\(topNamesGrouped)）
-            - 影像：拍了\(totalPhotos)张照片
-            
-            撰写要求：
-            1. **严格第二人称**：必须全程使用“你”、“你的”来称呼读者。绝对禁止在文中出现“我”、“我的”、“他”、“她”，不要写成日记口吻，必须是你在对朋友说话的口吻。
-            2. **禁止堆砌数字**：严禁直接输出干巴巴的统计数字（如“50次”、“80小时”），要把数字转化为日常的描述（如“经常去”、“待了很久”、“拍了不少照片”）。不要用太文艺肉麻的词汇。
-            \(timeRequirement)
-            \(locationRequirement)
-            \(visionRequirement)
-            6. **多维推理**：如果照片多，可以说你喜欢记录；如果地点分散，说明你经常到处跑；如果集中，说明生活比较规律安稳。
-            7. **语言与篇幅**：用两三句简短的话概括。语气必须平实、正常、干练，绝对不要过度抒情，绝对不要写得太文绉绉、不要肉麻。
-            """
-            guard !Task.isCancelled else { return }
-            
-            OpenAIService.shared.getCustomSummary(prompt: prompt) { summary in
-                // 竞态过滤
-                guard rangeAtStart == self.appliedRange,
-                      requestID == self.aiSummaryRequestID else { return }
-                
-                withAnimation {
-                    let finalized = summary ?? ""
-                    self.aiSummary = finalized
-                    
-                    // Save to persistent cache
-                    let cacheItem: [String: Any] = [
-                        "text": finalized,
-                        "timestamp": Date().timeIntervalSince1970
-                    ]
-                    self.summaryCache[rangeAtStart.rawValue] = cacheItem
-                    UserDefaults.standard.set(self.summaryCache, forKey: AppLanguage.cacheKey("statistics_ai_cache"))
-                    
-                    self.isGeneratingSummary = false
-                }
-            }
-        }
-    }
-
-    private func stopAiSummaryWork() {
-        aiSummaryRequestID = UUID()
-        aiSummaryTask?.cancel()
-        aiSummaryTask = nil
-        aiSummaryGeocoder?.cancelGeocode()
-        aiSummaryGeocoder = nil
-        isGeneratingSummary = false
-    }
-
     private func releaseReviewWorkingSet() {
         Task { await ReviewRangeResultCache.shared.clearMemory() }
-        stopAiSummaryWork()
-        stopGeographyBackfill()
         scheduledReviewRefreshTask?.cancel()
         scheduledReviewRefreshTask = nil
         reviewDerivedDataRequestID = UUID()
@@ -5460,7 +5077,6 @@ struct HistoryStatisticsView: View {
 
             guard !Task.isCancelled, appliedRange == rangeAtStart else { return }
 
-            stopGeographyBackfill()
             hasManuallySelectedFrequentPlaceRankScope = false
             startReviewDerivedDataRefresh()
         }
@@ -5616,213 +5232,6 @@ struct HistoryStatisticsView: View {
             .padding(.horizontal, 20)
     }
 
-    // MARK: - Frequent Places Section
-    private var frequentPlacesSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 8) {
-                sectionHeader(String(localized: "常去地点"), icon: "mappin.and.ellipse", horizontalPadding: 0)
-                if isResolvingGeographies {
-                    ProgressView()
-                        .controlSize(.small)
-                        .accessibilityLabel("正在补齐国家和城市")
-                }
-
-                Picker("地点排行维度", selection: Binding(
-                    get: { frequentPlaceRankScope },
-                    set: { scope in
-                        frequentPlaceRankScope = scope
-                        hasManuallySelectedFrequentPlaceRankScope = true
-                    }
-                )) {
-                    ForEach(FrequentPlaceRankScope.allCases) { scope in
-                        Text(LocalizedStringKey(scope.rawValue)).tag(scope)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .controlSize(.small)
-                .frame(width: 172)
-            }
-            .padding(.horizontal, 20)
-            
-            let data = getFrequentPlacesData()
-            
-            if data.isEmpty {
-                placeholderView(String(localized: "暂无常去地点数据"))
-            } else {
-                VStack(spacing: 0) {
-                    ForEach(data.indices, id: \.self) { index in
-                        let item = data[index]
-                        Button {
-                            openReviewRegionItem(item, scope: frequentPlaceRankScope)
-                        } label: {
-                            HStack(spacing: 12) {
-                                Text("\(index + 1)")
-                                    .font(.system(size: 14, weight: .bold))
-                                    .foregroundColor(index < 3 ? .dfkAccent : .secondary.opacity(0.5))
-                                    .frame(width: 24, alignment: .leading)
-
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(item.name)
-                                        .font(.system(size: 15, weight: .medium))
-                                        .foregroundColor(.primary)
-                                        .lineLimit(1)
-
-                                    if !item.address.isEmpty && item.address != item.name {
-                                        Text(item.address)
-                                            .font(.system(size: 12))
-                                            .foregroundColor(.secondary)
-                                            .lineLimit(1)
-                                    }
-                                }
-
-                                Spacer()
-
-                                VStack(alignment: .trailing, spacing: 4) {
-                                    Text(formatRankDuration(item.duration))
-                                        .font(.system(size: 15, weight: .semibold))
-                                        .foregroundColor(.dfkAccent)
-
-                                    Text(String(localized: "\(String(describing: item.count))个足迹"))
-                                        .font(.system(size: 12))
-                                        .foregroundColor(.secondary)
-                                }
-
-                                Image(systemName: "chevron.right")
-                                    .font(.caption.bold())
-                                    .foregroundStyle(.tertiary)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.vertical, 12)
-                        
-                        if index < data.count - 1 {
-                            Divider()
-                                .padding(.leading, 36)
-                        }
-                    }
-                }
-                .padding(.horizontal, 20)
-                .padding(.vertical, 8)
-                .background(Color.white.opacity(0.05))
-                .cornerRadius(24)
-                .padding(.horizontal, 16)
-            }
-        }
-    }
-    
-    // MARK: - Activity Rank Section
-    private var activityRankSection: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            sectionHeader(String(localized: "活动偏好"), icon: "medal.fill")
-            
-            let data = getActivityRankData(for: .footprints)
-            
-            if data.isEmpty {
-                placeholderView(String(localized: "暂无活动数据"))
-            } else {
-                preferenceRankList(
-                    items: data,
-                    barValue: { $0.totalDuration },
-                    compressesLongTail: true,
-                    valueText: { formatRankDuration($0.totalDuration) }
-                )
-            }
-        }
-    }
-
-    private var transportRankSection: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            sectionHeader(String(localized: "交通偏好"), icon: "car.fill")
-
-            let data = getActivityRankData(for: .transport)
-
-            if data.isEmpty {
-                placeholderView(String(localized: "暂无交通数据"))
-            } else {
-                preferenceRankList(
-                    items: data,
-                    barValue: { Double($0.count) },
-                    compressesLongTail: false,
-                    valueText: { formatRankMileage($0.totalDistance) }
-                )
-            }
-        }
-    }
-
-    private func preferenceRankList(
-        items: [RankItem],
-        barValue: @escaping (RankItem) -> Double,
-        compressesLongTail: Bool,
-        valueText: @escaping (RankItem) -> String
-    ) -> some View {
-        let maxBarValue = max(1, items.map(barValue).max() ?? 1)
-        return VStack(spacing: 16) {
-            ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-                HStack(spacing: 12) {
-                    HStack(spacing: 8) {
-                        Image(systemName: item.icon)
-                            .font(.system(size: 16))
-                            .foregroundColor(item.color)
-                            .frame(width: 22)
-                        Text(item.name)
-                            .font(.system(size: 15, weight: .medium))
-                    }
-                    .frame(width: 80, alignment: .leading)
-
-                    GeometryReader { geo in
-                        let value = max(0, barValue(item))
-                        let fraction = preferenceBarFraction(
-                            value: value,
-                            maxValue: maxBarValue,
-                            compressesLongTail: compressesLongTail
-                        )
-                        let width = geo.size.width * CGFloat(fraction)
-                        RoundedRectangle(cornerRadius: 10)
-                            .fill(item.color.gradient)
-                            .frame(width: fraction > 0 ? max(12, width) : 0)
-                    }
-                    .frame(height: 12)
-
-                    Text(valueText(item))
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundColor(.secondary)
-                        .frame(width: 62, alignment: .trailing)
-                }
-                .padding(.horizontal, 20)
-            }
-        }
-        .padding(.vertical, 24)
-        .background(Color.white.opacity(0.05))
-        .cornerRadius(24)
-        .padding(.horizontal, 16)
-    }
-
-    private func preferenceBarFraction(value: Double, maxValue: Double, compressesLongTail: Bool) -> Double {
-        guard value > 0, maxValue > 0 else { return 0 }
-        guard compressesLongTail else { return value / maxValue }
-
-        // Use one hour as the reference interval so a long "在家" record does
-        // not visually erase shorter, meaningful activities.
-        let referenceDuration: Double = 3_600
-        return log1p(value / referenceDuration) / log1p(maxValue / referenceDuration)
-    }
-    
-    private func sectionHeader(_ title: String, icon: String, horizontalPadding: CGFloat = 20) -> some View {
-        HStack {
-            Image(systemName: icon)
-                .foregroundColor(.dfkAccent)
-                .font(.system(size: 14, weight: .bold))
-            Text(title)
-                .font(.system(size: 16, weight: .bold))
-            Spacer()
-        }
-        .padding(.horizontal, horizontalPadding)
-        .padding(.top, 8)
-    }
-    
     private func placeholderView(_ text: String) -> some View {
         HStack {
             Spacer()
@@ -5900,63 +5309,6 @@ struct HistoryStatisticsView: View {
     }
     
     
-    struct RankItem: Identifiable {
-        let id = UUID()
-        let name: String
-        let count: Int
-        let totalDuration: TimeInterval
-        let totalDistance: Double
-        let color: Color
-        let icon: String
-    }
-    
-    private func getActivityRankData(for scope: ActivityRankScope) -> [RankItem] {
-        var totals: [String: (count: Int, duration: TimeInterval, distance: Double)] = [:]
-        let activityTypes = fetchMainActivityTypes()
-        
-        if scope == .footprints {
-            for fp in filteredFootprints {
-                if let type = fp.getActivityType(from: activityTypes)?.name {
-                    var total = totals[type, default: (0, 0, 0)]
-                    total.count += 1
-                    total.duration += fp.duration
-                    totals[type] = total
-                }
-            }
-        } else {
-            for transport in reviewDerived.rangeTransports {
-                if let type = TransportType(rawValue: transport.manualTypeRaw ?? transport.typeRaw) {
-                    var total = totals[type.localizedName, default: (0, 0, 0)]
-                    total.count += 1
-                    total.distance += transport.distance
-                    totals[type.localizedName] = total
-                }
-            }
-        }
-        
-        return totals.map { name, total in
-            // 优先匹配预定义活动
-            if let activity = activityTypes.first(where: { $0.name == name }) {
-                return RankItem(name: name, count: total.count, totalDuration: total.duration, totalDistance: total.distance, color: activity.color, icon: activity.icon)
-            }
-            
-            // 匹配交通工具类型
-            if let transportType = TransportType.allCases.first(where: { $0.localizedName == name }) {
-                return RankItem(name: name, count: total.count, totalDuration: total.duration, totalDistance: total.distance, color: .dfkAccent, icon: transportType.sfSymbol)
-            }
-            
-            return RankItem(name: name, count: total.count, totalDuration: total.duration, totalDistance: total.distance, color: .gray, icon: "mappin.and.ellipse")
-        }.sorted {
-            if scope == .footprints, $0.totalDuration != $1.totalDuration {
-                return $0.totalDuration > $1.totalDuration
-            }
-            if $0.count == $1.count {
-                return $0.name < $1.name
-            }
-            return $0.count > $1.count 
-        }
-    }
-
     private func formatRankDuration(_ duration: TimeInterval) -> String {
         ReviewDataBuilder.formatRankDuration(duration)
     }
@@ -5964,102 +5316,6 @@ struct HistoryStatisticsView: View {
     private func formatRankMileage(_ distance: Double) -> String {
         ReviewDataBuilder.formatRankMileage(distance)
     }
-    
-    private func resolveRankingGeographies() {
-        let pending = filteredFootprints.filter {
-            ($0.countryCode == nil || $0.countryName == nil || $0.cityName == nil)
-                && geographicBackfillAttempts[$0.footprintID, default: 0] < 3
-        }
-        guard !pending.isEmpty, !isResolvingGeographies else { return }
-        isResolvingGeographies = true
-        let requestID = UUID()
-        geographyBackfillRequestID = requestID
-        let candidates = pending.map {
-            StatisticsGeographyCandidate(
-                footprintID: $0.footprintID,
-                latitude: $0.latitude,
-                longitude: $0.longitude,
-                address: $0.address
-            )
-        }
-        for candidate in candidates {
-            geographicBackfillAttempts[candidate.footprintID, default: 0] += 1
-        }
-
-        let resolver = StatisticsGeographyResolver()
-        geographyBackfillResolver = resolver
-        geographyBackfillTask = Task.detached(priority: .utility) {
-            var pendingResults: [StatisticsGeographyResult] = []
-            for candidate in candidates {
-                guard !Task.isCancelled else { break }
-                if let result = await resolver.resolve(candidate) {
-                    pendingResults.append(result)
-                }
-                if pendingResults.count >= 12 {
-                    await applyRankingGeographies(pendingResults, requestID: requestID)
-                    pendingResults.removeAll(keepingCapacity: true)
-                }
-                // Keep public reverse-geocoding requests serial and paced.
-                try? await Task.sleep(for: .milliseconds(350))
-            }
-            if !pendingResults.isEmpty, !Task.isCancelled {
-                await applyRankingGeographies(pendingResults, requestID: requestID)
-            }
-            await finishRankingGeographyBackfill(requestID: requestID)
-        }
-    }
-
-    @MainActor
-    private func applyRankingGeographies(_ results: [StatisticsGeographyResult], requestID: UUID) {
-        guard requestID == geographyBackfillRequestID else { return }
-        let resultsByID = Dictionary(uniqueKeysWithValues: results.map { ($0.footprintID, $0) })
-        var changed = false
-        for footprint in rangeFootprints {
-            guard let result = resultsByID[footprint.footprintID] else { continue }
-            footprint.countryCode = result.countryCode
-            footprint.countryName = result.countryName
-            footprint.cityName = result.cityName
-            changed = true
-        }
-        guard changed else { return }
-        try? modelContext.save()
-        // Rankings are derived off main from the stored source; the next
-        // source refresh picks these saved values up.
-        rangeFootprints = Array(rangeFootprints)
-        updateDefaultFrequentPlaceRankScope()
-    }
-
-    @MainActor
-    private func finishRankingGeographyBackfill(requestID: UUID) {
-        guard requestID == geographyBackfillRequestID else { return }
-        geographyBackfillResolver = nil
-        isResolvingGeographies = false
-        geographyBackfillTask = nil
-    }
-
-    private func stopGeographyBackfill() {
-        geographyBackfillRequestID = UUID()
-        geographyBackfillTask?.cancel()
-        geographyBackfillTask = nil
-        if let resolver = geographyBackfillResolver {
-            Task { await resolver.cancel() }
-        }
-        geographyBackfillResolver = nil
-        isResolvingGeographies = false
-    }
-
-    private func requestMissingRankingGeographies() {
-        guard filteredFootprints.contains(where: {
-            ($0.countryCode == nil || $0.countryName == nil || $0.cityName == nil)
-                && geographicBackfillAttempts[$0.footprintID, default: 0] < 3
-        }) else {
-            return
-        }
-        DispatchQueue.main.async {
-            self.resolveRankingGeographies()
-        }
-    }
-    
 }
 
 private extension View {

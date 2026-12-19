@@ -190,7 +190,6 @@ final class WidgetDataSyncManager {
     private var isTodaySyncInFlight = false
     private var hasPendingTodaySync = false
     private var isHistorySyncInFlight = false
-    private var onDemandOffsetsInFlight = Set<Int>()
     // MapKit snapshot creation may suspend, so @MainActor alone does not stop a
     // location-triggered sync, history sync, and share-card render from overlapping.
     // Keep the GPU-backed snapshotter lifecycle strictly serial.
@@ -854,26 +853,6 @@ final class WidgetDataSyncManager {
         }
     }
 
-    func syncOffsetOnDemand(_ offset: Int) async {
-        guard !onDemandOffsetsInFlight.contains(offset) else { return }
-        onDemandOffsetsInFlight.insert(offset)
-        defer { onDemandOffsetsInFlight.remove(offset) }
-
-        ensureContainer()
-        await syncData(forOffset: offset)
-        WidgetCenter.shared.reloadAllTimelines()
-    }
-
-    func snapshotImagesForOffset(_ offset: Int) async -> (light: UIImage?, dark: UIImage?) {
-        let existing = await readSnapshotImagesForOffset(offset)
-        if existing.light != nil || existing.dark != nil {
-            return existing
-        }
-
-        await syncOffsetOnDemand(offset)
-        return await readSnapshotImagesForOffset(offset)
-    }
-
     func makeShareMapSnapshots(
         footprints: [Footprint],
         transports: [TransportRecord],
@@ -1366,23 +1345,6 @@ final class WidgetDataSyncManager {
         }
     }
 
-    /// File reads and image decoding run off the main actor.
-    private func readSnapshotImagesForOffset(_ offset: Int) async -> (light: UIImage?, dark: UIImage?) {
-        let groupID = self.groupID
-        return await Self.offMain {
-            (
-                Self.readSnapshotImage(groupID: groupID, offset: offset, themeName: "light"),
-                Self.readSnapshotImage(groupID: groupID, offset: offset, themeName: "dark")
-            )
-        }
-    }
-
-    nonisolated private static func readSnapshotImage(groupID: String, offset: Int, themeName: String) -> UIImage? {
-        guard let url = snapshotFileURL(groupID: groupID, offset: offset, sizeName: "medium", themeName: themeName),
-              let data = try? Data(contentsOf: url) else { return nil }
-        return UIImage(data: data)
-    }
-    
     private func ensureContainer() {
         if container == nil {
             let schema = Schema(PlacelogSchemaV2.models)

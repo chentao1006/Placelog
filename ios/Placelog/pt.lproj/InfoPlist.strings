@@ -2,10 +2,10 @@
 "CFBundleName" = "Placelog";
 "NSCameraUsageDescription" = "A câmera permite registrar momentos das viagens.";
 "NSHealthShareUsageDescription" = "Os passos e a distância ajudam a distinguir caminhadas de trajetos lentos e calcular estatísticas diárias.";
-"NSHealthUpdateUsageDescription" = "Sincronizar estatísticas de atividade para manter a contagem de passos precisa.";
-"NSLocationAlwaysAndWhenInUseUsageDescription" = "A localização em segundo plano permite registrar rotas e paradas automaticamente.";
-"NSLocationWhenInUseUsageDescription" = "Mostrar sua localização no mapa e registrar a rota.";
-"NSMotionUsageDescription" = "Detectar caminhadas e pedaladas para ajustar a frequência do GPS, manter a precisão e economizar bateria.";
-"NSPhotoLibraryAddUsageDescription" = "Salvar lembranças de viagem na fototeca.";
-"NSPhotoLibraryUsageDescription" = "Acessar a fototeca para vincular automaticamente fotos de viagem às visitas.";
-"NSLocationAlwaysUsageDescription" = "A localização em segundo plano permite registrar rotas e paradas automaticamente.";
+"NSHealthUpdateUsageDescription" = "As estatísticas de atividade são sincronizadas para manter a contagem de passos precisa.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "A localização em segundo plano permite registrar rotas e estadias automaticamente.";
+"NSLocationWhenInUseUsageDescription" = "A localização permite mostrar onde você está no mapa e registrar sua rota.";
+"NSMotionUsageDescription" = "O sensor de movimento detecta caminhadas e pedaladas para ajustar a frequência do GPS, mantendo a precisão e economizando bateria.";
+"NSPhotoLibraryAddUsageDescription" = "A fototeca permite salvar lembranças das suas viagens.";
+"NSPhotoLibraryUsageDescription" = "O acesso à fototeca permite vincular automaticamente as fotos de viagem às visitas.";
+"NSLocationAlwaysUsageDescription" = "A localização em segundo plano permite registrar rotas e estadias automaticamente.";

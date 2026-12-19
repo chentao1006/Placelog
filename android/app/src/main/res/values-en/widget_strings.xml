@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_footprint_title">Today\'s footprints</string>
+    <string name="widget_footprint_description">See today\'s route, places and distance on your home screen, and browse the last 7 days.</string>
+    <string name="widget_footprint_preview_stats">3 places · 12.4 km</string>
+</resources>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_footprint_title">오늘의 방문 기록</string>
+    <string name="widget_footprint_description">홈 화면에서 오늘의 경로, 방문 장소 수와 이동 거리를 확인하고 최근 7일을 넘겨 볼 수 있어요.</string>
+    <string name="widget_footprint_preview_stats">장소 3곳 · 12.4km</string>
+</resources>

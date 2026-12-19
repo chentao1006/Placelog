@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_footprint_title">Huellas de hoy</string>
+    <string name="widget_footprint_description">Consulta en la pantalla de inicio la ruta, los lugares y la distancia de hoy; también puedes ver los últimos 7 días.</string>
+    <string name="widget_footprint_preview_stats">3 lugares · 12,4 km</string>
+</resources>

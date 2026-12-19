@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_footprint_title">今日足跡</string>
+    <string name="widget_footprint_description">在主畫面查看今天的足跡軌跡、地點數和里程，可切換查看最近 7 天。</string>
+    <string name="widget_footprint_preview_stats">3 個地點 · 12.4 公里</string>
+</resources>

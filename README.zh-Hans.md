@@ -2,29 +2,29 @@
 
 [English](README.md) · [简体中文](README.zh-Hans.md) · [繁體中文](README.zh-Hant.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [Español](README.es.md) · [Português](README.pt.md)
 
-# 地方客
+# 地方客 – 自动记录生活足迹
 
-**走过的地方，就是你的生活。** 地方客帮你记录去过哪里、在那里做了什么，也帮你找回值得记住的日子。从每天的足迹，到一段旅程，再到长期的出行节奏，让生活留下清晰的线索。走过的地方，就是你的生活。
+**去年旅行时，那家临湖的咖啡馆在哪儿？** 地方客帮你记录去过哪里、在那里做了什么，也帮你找回值得记住的日子。从每天的足迹，到一段旅程，再到长期的出行节奏，让生活留下清晰的线索。去年旅行时，那家临湖的咖啡馆在哪儿？
 
-[App Store · 旧版下载](https://apps.apple.com/app/id6761982162) · [隐私政策](privacy.html) · [联系支持](https://github.com/chentao1006/Placelog/issues)
+[地方客](https://placelog.ct106.com/?lang=zh-Hans) · [App Store · 旧版下载](https://apps.apple.com/app/id6761982162) · [隐私政策](privacy.html) · [联系支持](https://github.com/chentao1006/Placelog/issues)
 
 <p align="center">
-  <img src="assets/app-store/zh-Hans/iPhone/01-自动记录足迹.png" width="31%" alt="记录每天的足迹">
-  <img src="assets/app-store/zh-Hans/iPhone/04-看清下一站.png" width="31%" alt="整理与计划行程">
-  <img src="assets/app-store/zh-Hans/iPhone/03-时间都去哪了.png" width="31%" alt="看见自己的节奏">
+  <img src="assets/app-store/zh-Hans/iPhone/01-自动记录足迹.png" width="31%" alt="回看一天怎么走过">
+  <img src="assets/app-store/zh-Hans/iPhone/04-看清下一站.png" width="31%" alt="把想去的地方排进每一天">
+  <img src="assets/app-store/zh-Hans/iPhone/03-时间都去哪了.png" width="31%" alt="看看时间花在哪儿">
 </p>
 
 [▶ Placelog · iPhone](assets/app-store/zh-Hans/video/iPhone.mp4) · [iPad](assets/app-store/zh-Hans/video/iPad.mp4) · [Duo](assets/app-store/zh-Hans/video/Duo.mp4)
 
 ## 功能
 
-- **记录每天的足迹**  自动或手动记录到访地点，在时间线和地图上回看一天的经历。为足迹标记工作、用餐、通勤等活动，也可以创建自己的活动类型。
+- **回看一天怎么走过**  开启定位记录后，地方客会自动记下到过的地方和停留时长。选一天，沿着地图上的路线，就能从早到晚回看每一站。
 
-- **找回过去的经历**  将照片与足迹关联，用照片补充过去的记录。回顾去过的地点、城市和那些值得记住的片段，让散落的日常重新连起来。
+- **从照片找到地点**  点开一次到访，看看当时拍的照片。开始记录之前的旅行，也可以用带位置信息的照片补回足迹。
 
-- **整理与计划行程**  查看自动整理的历史行程，也可以补记过去的旅行、创建未来的计划。按天安排地点，在地图上查看整段行程。
+- **把想去的地方排进每一天**  按年份翻看过去的旅程。计划下一次出发时，逐日选择城市、调整地点顺序，在地图上看看怎么走更顺路。
 
-- **看见自己的节奏**  从生活地图和回顾中，看看自己走过的地方。通过每日里程观察出行节奏，制作分享卡片，也可以在 Apple Watch 和锁屏上查看行程进度。
+- **看看时间花在哪儿**  对比通勤、运动和休闲各用了多少时间，看看每天走了多远。出行时，在锁屏或 Apple Watch 上就能查看进度。
 
 ## 语言与数据
 

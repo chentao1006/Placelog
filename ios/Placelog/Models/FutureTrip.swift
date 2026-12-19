@@ -65,11 +65,6 @@ enum TripItemKind: String, Codable, Sendable {
     case transport
 }
 
-enum TripStopScope: String, Codable {
-    case city
-    case place
-}
-
 /// A trip is a document layered over the timeline. Planned content never becomes
 /// a Footprint or TransportRecord merely because the trip is started.
 @Model

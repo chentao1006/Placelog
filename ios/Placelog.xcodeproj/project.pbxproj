@@ -7,19 +7,20 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		F14E14000000000000000003 /* Brand.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F14E14000000000000000001 /* Brand.xcassets */; };
-		F14E14000000000000000002 /* Brand.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F14E14000000000000000001 /* Brand.xcassets */; };
 		06A904412C0FBE70CFD67936 /* HistoryListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77C2C5158B30717A490546E3 /* HistoryListView.swift */; };
-		134DBA94706ABB8ACD8C6EF5 /* ExportManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1FAF51D5207C3CFEFBEB0667 /* ExportManager.swift */; };
+		0F0E7F0D4BC068E35262D707 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = C0251A84BC2E9564C35228D4 /* InfoPlist.strings */; };
+		164877D0F7408E752C9F82C2 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = 9E67E6FC41E4FD3453A359BC /* Localizable.strings */; };
 		167F3466A9C607E0782581EB /* PlacelogWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 1B548CB11481ECB7DDBB0606 /* PlacelogWatch.app */; };
 		19D19D677339112CC0F14ED5 /* Place.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7338D01A9D36898197763A48 /* Place.swift */; };
+		2F81B29DA2E59718D772ABA1 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 6272F142E862102DF992CE6A /* InfoPlist.strings */; };
 		32BD3192C18CDD34C8B5EB24 /* TimelineEditView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0188A0CAACC9286C33F0543 /* TimelineEditView.swift */; };
+		39D120000000000000000001 /* ../scripts/life-events/LifeEventEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39D120000000000000000002 /* ../scripts/life-events/LifeEventEngine.swift */; };
 		441650B9A8F33BB36DD1822C /* WatchHomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6B399C338BB4612145C364B /* WatchHomeView.swift */; };
 		44D875110000000000000001 /* MapStyleSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44D875110000000000000002 /* MapStyleSettingsView.swift */; };
 		4A0BE9B15A8560F2969D5C2D /* Secrets.plist in Resources */ = {isa = PBXBuildFile; fileRef = AA55D128BD63CB08D5888227 /* Secrets.plist */; };
 		51C5B1CA5308C8B8E9EEDFBC /* FootprintDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0DA88C94F7EAC66D28F00A84 /* FootprintDetailView.swift */; };
 		537DA85FA44FBE884BDF342B /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C0E6E94F0AB674372B9577B9 /* Foundation.framework */; };
-		6C8D388180D8BFA81BBF320B /* RecycleBinView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7537D23096CA61CCC79B0405 /* RecycleBinView.swift */; };
+		566CB4C00BA927CFECCFD484 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = 9E67E6FC41E4FD3453A359BC /* Localizable.strings */; };
 		71F2E5B397A918D6AD287D07 /* OpenAIService.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC770D1218DA3E75BF2D5859 /* OpenAIService.swift */; };
 		7C7F1D9D9F1F363DAAEAF0A0 /* DataManagerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8FECD1239FE04DF703FFB1E6 /* DataManagerView.swift */; };
 		8D0E1F2A3B4C5D6E7F8091A2 /* DataDeduplicationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D0E1F2A3B4C5D6E7F8091A1 /* DataDeduplicationService.swift */; };
@@ -31,6 +32,7 @@
 		8F4D2CA46A1B43D0A6C7E2B1 /* ShareCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F4D2CA36A1B43D0A6C7E2B1 /* ShareCards.swift */; };
 		923B7C1655C4BB80D929DDCF /* Aptabase in Frameworks */ = {isa = PBXBuildFile; productRef = 68EA130148C5349D5CF940EE /* Aptabase */; };
 		93AB9A1A347A786C40F60D26 /* MapPickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D750760587987B7CCDAB5FF /* MapPickerView.swift */; };
+		973408CA9E9B5076734F91C5 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = 9E67E6FC41E4FD3453A359BC /* Localizable.strings */; };
 		986B8BEFFA27A2D1458D6808 /* WatchAppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7B718C7D98A9A3EE8FC38DC /* WatchAppDelegate.swift */; };
 		988AA12CFD19A21CA1592A1D /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A099643BEA06307F4508FC0 /* SettingsView.swift */; };
 		9F3F925B82CF4EEDED4E3AFF /* AddPlaceSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35E218304D15330402004958 /* AddPlaceSheet.swift */; };
@@ -43,8 +45,6 @@
 		A7D3E1C20000000000000003 /* ShareCardTemplates.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7D3E1C20000000000000004 /* ShareCardTemplates.swift */; };
 		AA4B2C8D1F0E3A7B9C5D6E8F /* PhotoService.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB4B2C8D1F0E3A7B9C5D6E8F /* PhotoService.swift */; };
 		AC19D6437C18A309FE001E29 /* Views/TimelineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A54AB938AAFF2E0EF442F6AA /* Views/TimelineView.swift */; };
-		AEF900000000000000000011 /* Views/TimelineMomentViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = AEF900000000000000000012 /* Views/TimelineMomentViews.swift */; };
-		AEF900000000000000000001 /* Services/TimelineMoments.swift in Sources */ = {isa = PBXBuildFile; fileRef = AEF900000000000000000002 /* Services/TimelineMoments.swift */; };
 		B3928286E13850C29DAA2500 /* NotificationManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66D82DFAC5BB6C7261047EF5 /* NotificationManager.swift */; };
 		B941AA120000000000000001 /* Views/MainTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B941AA120000000000000002 /* Views/MainTabView.swift */; };
 		B941AA130000000000000001 /* TripView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B941AA130000000000000002 /* TripView.swift */; };
@@ -91,7 +91,6 @@
 		C68544462F854DB400C605E9 /* ActivityTypeSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C68544452F854DB400C605E9 /* ActivityTypeSettingsView.swift */; };
 		C68544482F86A80500C605E9 /* HistoryStatisticsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C68544472F86A80500C605E9 /* HistoryStatisticsView.swift */; };
 		C685444C2F86BDFC00C605E9 /* DailyInsight.swift in Sources */ = {isa = PBXBuildFile; fileRef = C685444B2F86BDFC00C605E9 /* DailyInsight.swift */; };
-		C685444E2F877C2800C605E9 /* MiniCalendarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C685444D2F877C2800C605E9 /* MiniCalendarView.swift */; };
 		C68EFC122F8AA05900C1F901 /* AppConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = C68EFC112F8AA05900C1F901 /* AppConfig.swift */; };
 		C6ACF7672F95110B006D9536 /* RawPointsListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6ACF7662F95110B006D9536 /* RawPointsListView.swift */; };
 		C6D2DE3A2F90E39800466878 /* HealthManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6D2DE392F90E39800466878 /* HealthManager.swift */; };
@@ -103,6 +102,7 @@
 		D452A546B9150F52A9DA068F /* LocationAccuracyMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CC7EC170C689C92143E3FF0 /* LocationAccuracyMode.swift */; };
 		D9F2FA2BC5D3F85EF9E1621C /* WatchStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75C47077CF83E07E81527983 /* WatchStore.swift */; };
 		DCF7DA8245034788006DA387 /* Footprint.swift in Sources */ = {isa = PBXBuildFile; fileRef = A49FF8D1053B68159E4D2EEC /* Footprint.swift */; };
+		DD43059EE1705AF645981790 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = 9E67E6FC41E4FD3453A359BC /* Localizable.strings */; };
 		DED000010000000000000001 /* Views/FootprintDashboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = DED000010000000000000002 /* Views/FootprintDashboard.swift */; };
 		E59B828958C2254FFEEE593D /* LocationManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F466FD610098E71DB17C54D /* LocationManager.swift */; };
 		E5CF6588D5181064FB5CB42D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 76746EBFA55AE24E965803B1 /* Assets.xcassets */; };
@@ -110,16 +110,10 @@
 		F00DBA5E0000000000000003 /* ManualFootprintBoundaryRegressionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00DBA5E0000000000000002 /* ManualFootprintBoundaryRegressionTests.swift */; };
 		F00DBA5E0000000000000010 /* CurrentActivityMapCacheTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00DBA5E0000000000000011 /* CurrentActivityMapCacheTests.swift */; };
 		F00DBA5E0000000000000020 /* CurrentStayActivityMatchingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00DBA5E0000000000000021 /* CurrentStayActivityMatchingTests.swift */; };
-		AEF900000000000000000021 /* TimelineMomentPatternTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AEF900000000000000000022 /* TimelineMomentPatternTests.swift */; };
 		F00DBA5E0000000000000030 /* CloudSyncStoreRecoveryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00DBA5E0000000000000031 /* CloudSyncStoreRecoveryTests.swift */; };
+		F14E14000000000000000002 /* Brand.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F14E14000000000000000001 /* Brand.xcassets */; };
+		F14E14000000000000000003 /* Brand.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F14E14000000000000000001 /* Brand.xcassets */; };
 		FE83FA99A0DCD7ACEF34A49F /* PlacelogWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8425F1A47BDB68DEFCA6C2F /* PlacelogWatchApp.swift */; };
-		39D120000000000000000001 /* LifeEventEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39D120000000000000000002 /* LifeEventEngine.swift */; };
-		DD43059EE1705AF645981790 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = 9E67E6FC41E4FD3453A359BC /* Localizable.strings */; };
-		2F81B29DA2E59718D772ABA1 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 6272F142E862102DF992CE6A /* InfoPlist.strings */; };
-		164877D0F7408E752C9F82C2 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = 9E67E6FC41E4FD3453A359BC /* Localizable.strings */; };
-		566CB4C00BA927CFECCFD484 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = 9E67E6FC41E4FD3453A359BC /* Localizable.strings */; };
-		973408CA9E9B5076734F91C5 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = 9E67E6FC41E4FD3453A359BC /* Localizable.strings */; };
-		0F0E7F0D4BC068E35262D707 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = C0251A84BC2E9564C35228D4 /* InfoPlist.strings */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -190,29 +184,43 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		F14E14000000000000000001 /* Brand.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Brand.xcassets; sourceTree = "<group>"; };
-		0109B5C3A46C595F984A0148 /* Placelog.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Placelog.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		0109B5C3A46C595F984A0148 /* Placelog.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Placelog.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		0DA88C94F7EAC66D28F00A84 /* FootprintDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FootprintDetailView.swift; sourceTree = "<group>"; };
 		0F466FD610098E71DB17C54D /* LocationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationManager.swift; sourceTree = "<group>"; };
 		1B548CB11481ECB7DDBB0606 /* PlacelogWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PlacelogWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		1FAF51D5207C3CFEFBEB0667 /* ExportManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportManager.swift; sourceTree = "<group>"; };
+		24D67BD95164A818808ADAA9 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
 		2A099643BEA06307F4508FC0 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		2C84EEA3EDC02DA770FA555B /* PlacelogApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlacelogApp.swift; sourceTree = "<group>"; };
+		33CC6DF51BE51C606E618EFC /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		35E218304D15330402004958 /* AddPlaceSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddPlaceSheet.swift; sourceTree = "<group>"; };
+		38F8789279E31416EA1EE300 /* ko */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ko; path = ko.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		39D120000000000000000002 /* ../scripts/life-events/LifeEventEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "../scripts/life-events/LifeEventEngine.swift"; sourceTree = "<group>"; };
 		3CC7EC170C689C92143E3FF0 /* LocationAccuracyMode.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LocationAccuracyMode.swift; sourceTree = "<group>"; };
+		4117535EC51754555EA85557 /* pt */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = pt; path = pt.lproj/Localizable.strings; sourceTree = "<group>"; };
 		44D875110000000000000002 /* MapStyleSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapStyleSettingsView.swift; sourceTree = "<group>"; };
 		45BAB919B70A00C9D4126C30 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		4A69B4F87057163547221B85 /* ja */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ja; path = ja.lproj/Localizable.strings; sourceTree = "<group>"; };
+		4F17323C1EA56A3BBF78F8D8 /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = es; path = es.lproj/Localizable.strings; sourceTree = "<group>"; };
+		50D93E068712FF6A80F4CB34 /* ko */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ko; path = ko.lproj/Localizable.strings; sourceTree = "<group>"; };
+		590D85BAFB2977260952FB75 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+		59FE6817258BA6D30E333557 /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = es; path = es.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		5D7A089B6F99853042F8B6A1 /* EditPlaceSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditPlaceSheet.swift; sourceTree = "<group>"; };
 		66D82DFAC5BB6C7261047EF5 /* NotificationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationManager.swift; sourceTree = "<group>"; };
+		6ECA55B9A0D04F84CA5573D7 /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = fr; path = fr.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		702A2EF0F4D2E2EA3CB39312 /* pt */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = pt; path = pt.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		7338D01A9D36898197763A48 /* Place.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Place.swift; sourceTree = "<group>"; };
-		7537D23096CA61CCC79B0405 /* RecycleBinView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RecycleBinView.swift; sourceTree = "<group>"; };
+		75A9F4760B7982ED1762878F /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		75C47077CF83E07E81527983 /* WatchStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchStore.swift; sourceTree = "<group>"; };
 		76746EBFA55AE24E965803B1 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		77C2C5158B30717A490546E3 /* HistoryListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryListView.swift; sourceTree = "<group>"; };
+		793BC6ED284C3CCCEDB053E1 /* zh-Hant */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hant"; path = "zh-Hant.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
 		7D750760587987B7CCDAB5FF /* MapPickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapPickerView.swift; sourceTree = "<group>"; };
 		8406ACF5012D1DB8F428AB9C /* Config.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Config.plist; sourceTree = "<group>"; };
+		8A8AC20E93D97C2CB8E2A7C9 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/Localizable.strings"; sourceTree = "<group>"; };
+		8AB29F63D44A4482C2F12B36 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
 		8D0E1F2A3B4C5D6E7F8091A1 /* DataDeduplicationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataDeduplicationService.swift; sourceTree = "<group>"; };
 		8D0E1F2A3B4C5D6E7F8091A3 /* PlacelogSchema.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlacelogSchema.swift; sourceTree = "<group>"; };
+		8DEF3A88F16AFC5C8A690DB1 /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = fr; path = fr.lproj/Localizable.strings; sourceTree = "<group>"; };
 		8F4D2C9D6A1B43D0A6C7E2B1 /* FutureTrip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FutureTrip.swift; sourceTree = "<group>"; };
 		8F4D2CA36A1B43D0A6C7E2B1 /* ShareCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareCards.swift; sourceTree = "<group>"; };
 		8FECD1239FE04DF703FFB1E6 /* DataManagerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataManagerView.swift; sourceTree = "<group>"; };
@@ -223,13 +231,15 @@
 		A1D3F510AA001001AA001010 /* WatchMapView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchMapView.swift; sourceTree = "<group>"; };
 		A49FF8D1053B68159E4D2EEC /* Footprint.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Footprint.swift; sourceTree = "<group>"; };
 		A54AB938AAFF2E0EF442F6AA /* Views/TimelineView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/TimelineView.swift; sourceTree = "<group>"; };
-		AEF900000000000000000012 /* Views/TimelineMomentViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/TimelineMomentViews.swift; sourceTree = "<group>"; };
-		AEF900000000000000000002 /* Services/TimelineMoments.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/TimelineMoments.swift; sourceTree = "<group>"; };
+		A6B2F93CAF95F642AAFFA6E4 /* ja */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ja; path = ja.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		A71100000000000000000002 /* PlacelogWatchWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = PlacelogWatchWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		A7D3E1C20000000000000002 /* TripShareTemplates.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripShareTemplates.swift; sourceTree = "<group>"; };
 		A7D3E1C20000000000000004 /* ShareCardTemplates.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareCardTemplates.swift; sourceTree = "<group>"; };
 		AA55D128BD63CB08D5888227 /* Secrets.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Secrets.plist; sourceTree = "<group>"; };
 		B0188A0CAACC9286C33F0543 /* TimelineEditView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TimelineEditView.swift; sourceTree = "<group>"; };
+		B0B6DD1F123152C74DEF0AC4 /* zh-Hant */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hant"; path = "zh-Hant.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+		B7362289E717A237A4E87A04 /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = de; path = de.lproj/Localizable.strings; sourceTree = "<group>"; };
+		B742CCE3D42C4C357E0CE185 /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = de; path = de.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		B941AA120000000000000002 /* Views/MainTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/MainTabView.swift; sourceTree = "<group>"; };
 		B941AA130000000000000002 /* TripView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripView.swift; sourceTree = "<group>"; };
 		B941AA140000000000000002 /* TripScanManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripScanManager.swift; sourceTree = "<group>"; };
@@ -238,6 +248,8 @@
 		B941AA170000000000000002 /* TripPlanShareTemplates.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripPlanShareTemplates.swift; sourceTree = "<group>"; };
 		B941AA180000000000000002 /* SheetDismissGuard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SheetDismissGuard.swift; sourceTree = "<group>"; };
 		BB4B2C8D1F0E3A7B9C5D6E8F /* PhotoService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoService.swift; sourceTree = "<group>"; };
+		BD1DE101B3E0CA518D1633FC /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = de; path = de.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		BFB7E71F9C036F1ECE72A6E2 /* zh-Hant */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hant"; path = "zh-Hant.lproj/Localizable.strings"; sourceTree = "<group>"; };
 		C0E6E94F0AB674372B9577B9 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/WatchOS.platform/Developer/SDKs/WatchOS11.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
 		C10D5A110000000000000001 /* CloudSyncStoreRecovery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudSyncStoreRecovery.swift; sourceTree = "<group>"; };
 		C11D55000000000000000001 /* TransportRouteCompletion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransportRouteCompletion.swift; sourceTree = "<group>"; };
@@ -266,54 +278,30 @@
 		C68544452F854DB400C605E9 /* ActivityTypeSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityTypeSettingsView.swift; sourceTree = "<group>"; };
 		C68544472F86A80500C605E9 /* HistoryStatisticsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryStatisticsView.swift; sourceTree = "<group>"; };
 		C685444B2F86BDFC00C605E9 /* DailyInsight.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyInsight.swift; sourceTree = "<group>"; };
-		C685444D2F877C2800C605E9 /* MiniCalendarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MiniCalendarView.swift; sourceTree = "<group>"; };
 		C68EFC112F8AA05900C1F901 /* AppConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppConfig.swift; sourceTree = "<group>"; };
 		C6ACF7662F95110B006D9536 /* RawPointsListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RawPointsListView.swift; sourceTree = "<group>"; };
 		C6B399C338BB4612145C364B /* WatchHomeView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchHomeView.swift; sourceTree = "<group>"; };
 		C6D2DE392F90E39800466878 /* HealthManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthManager.swift; sourceTree = "<group>"; };
 		C6FC95002F9A67B2004E1FE6 /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIcon.icon; sourceTree = "<group>"; };
+		C70F1392A24C9D0B5A00C460 /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = es; path = es.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		C8425F1A47BDB68DEFCA6C2F /* PlacelogWatchApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PlacelogWatchApp.swift; sourceTree = "<group>"; };
+		CBFE3FC90073CD503ED53244 /* ja */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ja; path = ja.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		D1A7C0DE0000000000000001 /* CurrentTrackingActivityAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurrentTrackingActivityAttributes.swift; sourceTree = "<group>"; };
 		D7B718C7D98A9A3EE8FC38DC /* WatchAppDelegate.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchAppDelegate.swift; sourceTree = "<group>"; };
 		DED000010000000000000002 /* Views/FootprintDashboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/FootprintDashboard.swift; sourceTree = "<group>"; };
 		E022A8CC3D9B5C3F524EC0E6 /* WatchSyncManager.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WatchSyncManager.swift; path = Services/WatchSyncManager.swift; sourceTree = "<group>"; };
+		E1A4BF319355ECAFB4C11D0C /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = fr; path = fr.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		E259861EDD3A28606EBA7465 /* pt */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = pt; path = pt.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		E7A100000000000000000001 /* RouteVideoExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RouteVideoExporter.swift; sourceTree = "<group>"; };
+		ED0875E6DCC2012134F10B14 /* ko */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ko; path = ko.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		F00DBA5E0000000000000002 /* ManualFootprintBoundaryRegressionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManualFootprintBoundaryRegressionTests.swift; sourceTree = "<group>"; };
 		F00DBA5E0000000000000004 /* PlacelogTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PlacelogTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		F00DBA5E0000000000000011 /* CurrentActivityMapCacheTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurrentActivityMapCacheTests.swift; sourceTree = "<group>"; };
 		F00DBA5E0000000000000021 /* CurrentStayActivityMatchingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurrentStayActivityMatchingTests.swift; sourceTree = "<group>"; };
-		AEF900000000000000000022 /* TimelineMomentPatternTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimelineMomentPatternTests.swift; sourceTree = "<group>"; };
 		F00DBA5E0000000000000031 /* CloudSyncStoreRecoveryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudSyncStoreRecoveryTests.swift; sourceTree = "<group>"; };
+		F14E14000000000000000001 /* Brand.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Brand.xcassets; sourceTree = "<group>"; };
 		F44E7F2A482D33533D342882 /* PlacePickerViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlacePickerViewModel.swift; sourceTree = "<group>"; };
 		FC770D1218DA3E75BF2D5859 /* OpenAIService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenAIService.swift; sourceTree = "<group>"; };
-		39D120000000000000000002 /* LifeEventEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "../scripts/life-events/LifeEventEngine.swift"; sourceTree = "<group>"; };
-		8A8AC20E93D97C2CB8E2A7C9 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/Localizable.strings"; sourceTree = "<group>"; };
-		BFB7E71F9C036F1ECE72A6E2 /* zh-Hant */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hant"; path = "zh-Hant.lproj/Localizable.strings"; sourceTree = "<group>"; };
-		8AB29F63D44A4482C2F12B36 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "en"; path = "en.lproj/Localizable.strings"; sourceTree = "<group>"; };
-		4A69B4F87057163547221B85 /* ja */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "ja"; path = "ja.lproj/Localizable.strings"; sourceTree = "<group>"; };
-		50D93E068712FF6A80F4CB34 /* ko */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "ko"; path = "ko.lproj/Localizable.strings"; sourceTree = "<group>"; };
-		8DEF3A88F16AFC5C8A690DB1 /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "fr"; path = "fr.lproj/Localizable.strings"; sourceTree = "<group>"; };
-		B7362289E717A237A4E87A04 /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "de"; path = "de.lproj/Localizable.strings"; sourceTree = "<group>"; };
-		4F17323C1EA56A3BBF78F8D8 /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "es"; path = "es.lproj/Localizable.strings"; sourceTree = "<group>"; };
-		4117535EC51754555EA85557 /* pt */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "pt"; path = "pt.lproj/Localizable.strings"; sourceTree = "<group>"; };
-		590D85BAFB2977260952FB75 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
-		B0B6DD1F123152C74DEF0AC4 /* zh-Hant */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hant"; path = "zh-Hant.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
-		75A9F4760B7982ED1762878F /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "en"; path = "en.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
-		A6B2F93CAF95F642AAFFA6E4 /* ja */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "ja"; path = "ja.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
-		38F8789279E31416EA1EE300 /* ko */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "ko"; path = "ko.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
-		E1A4BF319355ECAFB4C11D0C /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "fr"; path = "fr.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
-		B742CCE3D42C4C357E0CE185 /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "de"; path = "de.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
-		C70F1392A24C9D0B5A00C460 /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "es"; path = "es.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
-		702A2EF0F4D2E2EA3CB39312 /* pt */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "pt"; path = "pt.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
-		24D67BD95164A818808ADAA9 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
-		793BC6ED284C3CCCEDB053E1 /* zh-Hant */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hant"; path = "zh-Hant.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
-		33CC6DF51BE51C606E618EFC /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "en"; path = "en.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
-		CBFE3FC90073CD503ED53244 /* ja */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "ja"; path = "ja.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
-		ED0875E6DCC2012134F10B14 /* ko */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "ko"; path = "ko.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
-		6ECA55B9A0D04F84CA5573D7 /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "fr"; path = "fr.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
-		BD1DE101B3E0CA518D1633FC /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "de"; path = "de.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
-		59FE6817258BA6D30E333557 /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "es"; path = "es.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
-		E259861EDD3A28606EBA7465 /* pt */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "pt"; path = "pt.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -418,9 +406,7 @@
 				6272F142E862102DF992CE6A /* InfoPlist.strings */,
 				C1A2B3C4D5E6F70123456788 /* trip_major_cities.json */,
 				A54AB938AAFF2E0EF442F6AA /* Views/TimelineView.swift */,
-				AEF900000000000000000012 /* Views/TimelineMomentViews.swift */,
-				AEF900000000000000000002 /* Services/TimelineMoments.swift */,
-				39D120000000000000000002 /* LifeEventEngine.swift */,
+				39D120000000000000000002 /* ../scripts/life-events/LifeEventEngine.swift */,
 				DED000010000000000000002 /* Views/FootprintDashboard.swift */,
 				B941AA120000000000000002 /* Views/MainTabView.swift */,
 				2C84EEA3EDC02DA770FA555B /* PlacelogApp.swift */,
@@ -478,7 +464,6 @@
 				7D750760587987B7CCDAB5FF /* MapPickerView.swift */,
 				97D09C072C5681826463BD99 /* PlacesManagerView.swift */,
 				2A099643BEA06307F4508FC0 /* SettingsView.swift */,
-				7537D23096CA61CCC79B0405 /* RecycleBinView.swift */,
 				B0188A0CAACC9286C33F0543 /* TimelineEditView.swift */,
 			);
 			path = Views;
@@ -498,7 +483,6 @@
 				C68EFC112F8AA05900C1F901 /* AppConfig.swift */,
 				C685443F2F85334A00C605E9 /* CloudSettingsManager.swift */,
 				C65E583A2F8241350030A766 /* TimelineBuilder.swift */,
-				1FAF51D5207C3CFEFBEB0667 /* ExportManager.swift */,
 				0F466FD610098E71DB17C54D /* LocationManager.swift */,
 				66D82DFAC5BB6C7261047EF5 /* NotificationManager.swift */,
 				FC770D1218DA3E75BF2D5859 /* OpenAIService.swift */,
@@ -538,7 +522,6 @@
 			isa = PBXGroup;
 			children = (
 				C641B0502FE2720C009DC763 /* SafeMKMapView.swift */,
-				C685444D2F877C2800C605E9 /* MiniCalendarView.swift */,
 				C685442E2F84E84200C605E9 /* FlowLayout.swift */,
 				B941AA180000000000000002 /* SheetDismissGuard.swift */,
 				C685442F2F84E84200C605E9 /* LocationSelectionComponents.swift */,
@@ -586,7 +569,6 @@
 				F00DBA5E0000000000000002 /* ManualFootprintBoundaryRegressionTests.swift */,
 				F00DBA5E0000000000000011 /* CurrentActivityMapCacheTests.swift */,
 				F00DBA5E0000000000000021 /* CurrentStayActivityMatchingTests.swift */,
-				AEF900000000000000000022 /* TimelineMomentPatternTests.swift */,
 			);
 			path = PlacelogTests;
 			sourceTree = "<group>";
@@ -716,12 +698,12 @@
 				Base,
 				en,
 				"zh-Hant",
-				"ja",
-				"ko",
-				"fr",
-				"de",
-				"es",
-				"pt",
+				ja,
+				ko,
+				fr,
+				de,
+				es,
+				pt,
 				"zh-Hans",
 			);
 			mainGroup = CE21BCBC42E9B032C1E986C7;
@@ -825,9 +807,7 @@
 				A7D3E1C20000000000000003 /* ShareCardTemplates.swift in Sources */,
 				C67848582FA3A082002DF823 /* WidgetDataSyncManager.swift in Sources */,
 				AC19D6437C18A309FE001E29 /* Views/TimelineView.swift in Sources */,
-				AEF900000000000000000011 /* Views/TimelineMomentViews.swift in Sources */,
-				AEF900000000000000000001 /* Services/TimelineMoments.swift in Sources */,
-				39D120000000000000000001 /* LifeEventEngine.swift in Sources */,
+				39D120000000000000000001 /* ../scripts/life-events/LifeEventEngine.swift in Sources */,
 				DED000010000000000000001 /* Views/FootprintDashboard.swift in Sources */,
 				B941AA120000000000000001 /* Views/MainTabView.swift in Sources */,
 				7C7F1D9D9F1F363DAAEAF0A0 /* DataManagerView.swift in Sources */,
@@ -840,7 +820,6 @@
 				C6ACF7672F95110B006D9536 /* RawPointsListView.swift in Sources */,
 				C64D3D9E2F80058600BB3C3F /* IgnoredPlacesView.swift in Sources */,
 				BB95F1637D3ABD303156926C /* EditPlaceSheet.swift in Sources */,
-				134DBA94706ABB8ACD8C6EF5 /* ExportManager.swift in Sources */,
 				DCF7DA8245034788006DA387 /* Footprint.swift in Sources */,
 				51C5B1CA5308C8B8E9EEDFBC /* FootprintDetailView.swift in Sources */,
 				06A904412C0FBE70CFD67936 /* HistoryListView.swift in Sources */,
@@ -848,7 +827,6 @@
 				E59B828958C2254FFEEE593D /* LocationManager.swift in Sources */,
 				C68544482F86A80500C605E9 /* HistoryStatisticsView.swift in Sources */,
 				C68544402F85334A00C605E9 /* CloudSettingsManager.swift in Sources */,
-				C685444E2F877C2800C605E9 /* MiniCalendarView.swift in Sources */,
 				93AB9A1A347A786C40F60D26 /* MapPickerView.swift in Sources */,
 				C685444C2F86BDFC00C605E9 /* DailyInsight.swift in Sources */,
 				C65E583D2F8241420030A766 /* Transport.swift in Sources */,
@@ -868,7 +846,6 @@
 				D41ABCD1F214C4E81A5F8C0C /* PlacesManagerView.swift in Sources */,
 				C68EFC122F8AA05900C1F901 /* AppConfig.swift in Sources */,
 				988AA12CFD19A21CA1592A1D /* SettingsView.swift in Sources */,
-				6C8D388180D8BFA81BBF320B /* RecycleBinView.swift in Sources */,
 				C641B0512FE2720C009DC763 /* SafeMKMapView.swift in Sources */,
 				C6D2DE3A2F90E39800466878 /* HealthManager.swift in Sources */,
 				D452A546B9150F52A9DA068F /* LocationAccuracyMode.swift in Sources */,
@@ -912,7 +889,6 @@
 				F00DBA5E0000000000000003 /* ManualFootprintBoundaryRegressionTests.swift in Sources */,
 				F00DBA5E0000000000000010 /* CurrentActivityMapCacheTests.swift in Sources */,
 				F00DBA5E0000000000000020 /* CurrentStayActivityMatchingTests.swift in Sources */,
-				AEF900000000000000000021 /* TimelineMomentPatternTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -943,22 +919,6 @@
 /* End PBXTargetDependency section */
 
 /* Begin PBXVariantGroup section */
-		9E67E6FC41E4FD3453A359BC /* Localizable.strings */ = {
-			isa = PBXVariantGroup;
-			children = (
-				8A8AC20E93D97C2CB8E2A7C9 /* zh-Hans */,
-				BFB7E71F9C036F1ECE72A6E2 /* zh-Hant */,
-				8AB29F63D44A4482C2F12B36 /* en */,
-				4A69B4F87057163547221B85 /* ja */,
-				50D93E068712FF6A80F4CB34 /* ko */,
-				8DEF3A88F16AFC5C8A690DB1 /* fr */,
-				B7362289E717A237A4E87A04 /* de */,
-				4F17323C1EA56A3BBF78F8D8 /* es */,
-				4117535EC51754555EA85557 /* pt */,
-			);
-			name = Localizable.strings;
-			sourceTree = "<group>";
-		};
 		6272F142E862102DF992CE6A /* InfoPlist.strings */ = {
 			isa = PBXVariantGroup;
 			children = (
@@ -973,6 +933,22 @@
 				702A2EF0F4D2E2EA3CB39312 /* pt */,
 			);
 			name = InfoPlist.strings;
+			sourceTree = "<group>";
+		};
+		9E67E6FC41E4FD3453A359BC /* Localizable.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				8A8AC20E93D97C2CB8E2A7C9 /* zh-Hans */,
+				BFB7E71F9C036F1ECE72A6E2 /* zh-Hant */,
+				8AB29F63D44A4482C2F12B36 /* en */,
+				4A69B4F87057163547221B85 /* ja */,
+				50D93E068712FF6A80F4CB34 /* ko */,
+				8DEF3A88F16AFC5C8A690DB1 /* fr */,
+				B7362289E717A237A4E87A04 /* de */,
+				4F17323C1EA56A3BBF78F8D8 /* es */,
+				4117535EC51754555EA85557 /* pt */,
+			);
+			name = Localizable.strings;
 			sourceTree = "<group>";
 		};
 		C0251A84BC2E9564C35228D4 /* InfoPlist.strings */ = {
@@ -1001,7 +977,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = PlacelogWatch/PlacelogWatch.entitlements;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = "Placelog";
+				INFOPLIST_KEY_CFBundleDisplayName = Placelog;
 				INFOPLIST_KEY_WKApplication = YES;
 				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = "$(PLACELOG_BASE_ID)";
 				INFOPLIST_KEY_WKSupportsLiveActivityLaunchAttributeTypes = CurrentTrackingActivityAttributes;
@@ -1020,7 +996,6 @@
 		5B10AD8112E2603AE6D4DBC2 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				PLACELOG_BASE_ID = com.ct106.placelog;
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
 				CLANG_ANALYZER_LOCALIZABILITY_NONLOCALIZED = YES;
@@ -1075,10 +1050,11 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 1.9.4;
+				MARKETING_VERSION = 1.0.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
+				PLACELOG_BASE_ID = com.ct106.placelog;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -1136,7 +1112,7 @@
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Placelog/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "Placelog";
+				INFOPLIST_KEY_CFBundleDisplayName = Placelog;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.lifestyle";
 				IPHONEOS_DEPLOYMENT_TARGET = 17.6;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -1144,7 +1120,7 @@
 					"@executable_path/Frameworks",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = "$(PLACELOG_BASE_ID)";
-				PRODUCT_NAME = "Placelog";
+				PRODUCT_NAME = Placelog;
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
@@ -1158,7 +1134,6 @@
 		C090984780C0D1C0ECE0B719 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				PLACELOG_BASE_ID = com.ct106.placelog;
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
 				CLANG_ANALYZER_LOCALIZABILITY_NONLOCALIZED = YES;
@@ -1207,9 +1182,10 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 1.9.4;
+				MARKETING_VERSION = 1.0.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
+				PLACELOG_BASE_ID = com.ct106.placelog;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -1330,7 +1306,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = PlacelogWatch/PlacelogWatch.entitlements;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = "Placelog";
+				INFOPLIST_KEY_CFBundleDisplayName = Placelog;
 				INFOPLIST_KEY_WKApplication = YES;
 				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = "$(PLACELOG_BASE_ID)";
 				INFOPLIST_KEY_WKSupportsLiveActivityLaunchAttributeTypes = CurrentTrackingActivityAttributes;
@@ -1355,7 +1331,7 @@
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Placelog/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "Placelog";
+				INFOPLIST_KEY_CFBundleDisplayName = Placelog;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.lifestyle";
 				IPHONEOS_DEPLOYMENT_TARGET = 17.6;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -1363,7 +1339,7 @@
 					"@executable_path/Frameworks",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = "$(PLACELOG_BASE_ID)";
-				PRODUCT_NAME = "Placelog";
+				PRODUCT_NAME = Placelog;
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;

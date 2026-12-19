@@ -9,10 +9,10 @@
 -keep class com.google.gson.** { *; }
 
 # Apps Data Models & Config
--keep class com.ct106.difangke.AppConfig { *; }
--keep class com.ct106.difangke.service.UpdateInfo { *; }
--keep class com.ct106.difangke.service.UpdateManager { *; }
--keep class com.ct106.difangke.data.db.entity.** { *; }
+-keep class com.ct106.placelog.AppConfig { *; }
+-keep class com.ct106.placelog.service.UpdateInfo { *; }
+-keep class com.ct106.placelog.service.UpdateManager { *; }
+-keep class com.ct106.placelog.data.db.entity.** { *; }
 
 # Preserve source file and line number information for crash reporting
 -keepattributes SourceFile,LineNumberTable

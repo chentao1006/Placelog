@@ -48,13 +48,14 @@
         tools:node="remove" />
 
     <application
-        android:name=".DiFangKeApp"
+        android:name=".PlacelogApp"
         android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="false"
         tools:replace="android:supportsRtl"
-        android:theme="@style/Theme.DiFangKe"
+        android:theme="@style/Theme.Placelog"
+        android:localeConfig="@xml/locales_config"
         android:allowBackup="true">
 
         <!-- 腾讯地图 API Key -->
@@ -66,7 +67,7 @@
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTask"
-            android:theme="@style/Theme.DiFangKe.Splash"
+            android:theme="@style/Theme.Placelog.Splash"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

@@ -85,37 +85,6 @@ struct DataManagerView: View {
     
     private var mainContent: some View {
         Form {
-            Section {
-                Button {
-                    transferring = true
-                    Task {
-                        defer { transferring = false }
-                        do {
-                            try await LegacyTransfer.run()
-                            alertTitle = LegacyTransfer.isLegacy ? String(localized: "迁移数据已准备好") : String(localized: "导入完成")
-                            alertMessage = LegacyTransfer.isLegacy
-                                ? String(localized: "请保留旧版，在同一设备的新版中打开数据备份与清理并导入。")
-                                : String(localized: "请重新打开 App，并检查定位、通知和同步设置。")
-                        } catch {
-                            alertTitle = LegacyTransfer.isLegacy ? String(localized: "导出失败") : String(localized: "导入失败")
-                            alertMessage = error.localizedDescription
-                        }
-                        showAlert = true
-                    }
-                } label: {
-                    HStack {
-                        if LegacyTransfer.isLegacy {
-                            Label("准备迁移到新版", systemImage: "arrow.up.doc")
-                        } else {
-                            Label("从旧版导入数据", systemImage: "arrow.down.doc")
-                        }
-                        if transferring { Spacer(); ProgressView() }
-                    }
-                }
-            } footer: {
-                Text("两版共用足迹、地点和行程，删除也会同步。请先在旧版准备迁移，再在新版导入原始轨迹、路线、AI 对话和偏好设置。保留新版已有设置，不迁移密钥。")
-            }
-
             Section(header: Text("备份与恢复")) {
                 Button {
                     prepareExport()
@@ -192,6 +161,40 @@ struct DataManagerView: View {
                 } message: {
                     Text("仅清空此设备上的本地足迹、地点及配置。\n\n如果当前运行中的数据库仍连接 iCloud，应用会先关闭同步并拒绝删除；请完全退出并重新打开应用后，再执行清空本地数据。")
                 }
+            }
+
+            Section {
+                Button {
+                    transferring = true
+                    Task {
+                        defer { transferring = false }
+                        do {
+                            try await LegacyTransfer.run()
+                            alertTitle = LegacyTransfer.isLegacy ? String(localized: "迁移数据已准备好") : String(localized: "导入完成")
+                            alertMessage = LegacyTransfer.isLegacy
+                                ? String(localized: "请保留旧版，在同一设备的新版中打开数据备份与清理并导入。")
+                                : String(localized: "请重新打开 App，并检查定位、通知和同步设置。")
+                        } catch LegacyTransfer.TransferError.noSnapshot {
+                            showingImportFilePicker = true
+                            return
+                        } catch {
+                            alertTitle = LegacyTransfer.isLegacy ? String(localized: "导出失败") : String(localized: "导入失败")
+                            alertMessage = error.localizedDescription
+                        }
+                        showAlert = true
+                    }
+                } label: {
+                    HStack {
+                        if LegacyTransfer.isLegacy {
+                            Label("准备迁移到新版", systemImage: "arrow.up.doc")
+                        } else {
+                            Label("从旧版导入数据", systemImage: "arrow.down.doc")
+                        }
+                        if transferring { Spacer(); ProgressView() }
+                    }
+                }
+            } footer: {
+                Text("足迹、地点和行程已共享，删除会同步。如无迁移包，可直接选择旧版 JSON 备份。")
             }
         }
         .onAppear {
@@ -445,18 +448,6 @@ struct ActivityView: UIViewControllerRepresentable {
     func updateUIViewController(_ uiViewController: UIActivityViewController, context: UIViewControllerRepresentableContext<ActivityView>) {}
 }
 
-struct JSONDocument: FileDocument {
-    static var readableContentTypes: [UTType] = [.json]
-    var data: Data = Data()
-    
-    init(data: Data) { self.data = data }
-    init(configuration: ReadConfiguration) throws { data = Data() }
-    
-    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
-        FileWrapper(regularFileWithContents: data)
-    }
-}
-
 // MARK: - Backup Service
 
 struct BackupDTO: Codable {
@@ -541,6 +532,7 @@ struct BackupDTO: Codable {
         let icon: String
         let colorHex: String
         let sortOrder: Int?
+        let isSystem: Bool?
     }
     
     struct TransportDTO: Codable {
@@ -607,7 +599,7 @@ final class BackupService {
                     activityType: f.activityTypeValue
                 )
             },
-            activityTypes: activities.map { BackupDTO.ActivityTypeDTO(id: $0.id.uuidString, name: $0.name, icon: $0.icon, colorHex: $0.colorHex, sortOrder: $0.sortOrder) },
+            activityTypes: activities.map { BackupDTO.ActivityTypeDTO(id: $0.id.uuidString, name: $0.name, icon: $0.icon, colorHex: $0.colorHex, sortOrder: $0.sortOrder, isSystem: $0.isSystem) },
             transports: transports.map { t in
                 BackupDTO.TransportDTO(
                     id: t.recordID.uuidString,
@@ -734,6 +726,7 @@ final class BackupService {
         // 4. Restore Activity Types
         var newActivityTypes = 0
         if let activityDTOs = backup.activityTypes {
+            let presetNames = Set(ActivityType.presets.map(\.name))
             for (index, a) in activityDTOs.enumerated() {
                 if let uuid = UUID(uuidString: a.id) {
                     let descriptor = FetchDescriptor<ActivityType>(predicate: #Predicate { $0.id == uuid })
@@ -743,7 +736,8 @@ final class BackupService {
                             name: a.name,
                             icon: a.icon,
                             colorHex: a.colorHex,
-                            sortOrder: a.sortOrder ?? index
+                            sortOrder: a.sortOrder ?? index,
+                            isSystem: a.isSystem ?? presetNames.contains(a.name)
                         )
                         context.insert(activity)
                         newActivityTypes += 1
@@ -804,6 +798,7 @@ final class BackupService {
 // The two released SwiftData stores already live in the shared App Group.
 // Only the originating app can read its private Documents, preferences and support files.
 private enum LegacyTransfer {
+    enum TransferError: Error { case noSnapshot }
     static let isLegacy = Bundle.main.bundleIdentifier == "com.ct106.difangke"
     static let folders = ["RawLocations", "TransportRoutes", "TripRoutes", "TripAIConversations"]
     static let preferences = [
@@ -811,7 +806,6 @@ private enum LegacyTransfer {
         "dailyNotificationHour", "dailyNotificationMinute", "isDailyNotificationEnabled",
         "isHighlightNotificationEnabled", "isPastMemoriesNotificationEnabled", "tripNotificationsEnabled",
         "transportRouteAnimationFollowEnabled", "tripAutomaticRecognitionEnabled",
-        "momentCustom", "momentDay", "momentForecast", "momentHistory", "momentLastDay",
         "isImportantPlaceGuideDismissed", "reviewIntroductionCompleted", "tripIntroductionCompleted",
         "reviewPhotoImportSuggestionShown", "raw_location_device_id", "dashboardArchiveRevision",
         "transportInferredRoutesRevision", "customAiModel"
@@ -863,9 +857,7 @@ private enum LegacyTransfer {
             return
         }
         guard fm.fileExists(atPath: ready.path) else {
-            throw NSError(domain: "PlacelogTransfer", code: 1, userInfo: [
-                NSLocalizedDescriptionKey: String(localized: "请先在同一设备上更新旧版，然后在数据备份与清理中准备迁移。")
-            ])
+            throw TransferError.noSnapshot
         }
         let data = try Data(contentsOf: ready.appendingPathComponent(settings))
         guard let saved = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]

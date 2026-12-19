@@ -233,29 +233,6 @@ final class RawLocationStore {
         return normalizedChronologicalLocations(locations, filtered: filtered)
     }
     
-    /// 获取最近一段的点。如果提供了 since，则至少获取到 since 那个时间点。
-    func loadRecentLocations(lookbackHours: Double? = nil, since: Date? = nil) -> [CLLocation] {
-        let now = Date()
-        let lookback = lookbackHours ?? AppConfig.shared.locationLookbackHours
-        let defaultThreshold = now.addingTimeInterval(-lookback * 3600)
-        let threshold = since.map { min($0, defaultThreshold) } ?? defaultThreshold
-        
-        // 限制回溯至最大限制内，防止数据量过大导致崩溃
-        let finalThreshold = max(threshold, now.addingTimeInterval(-AppConfig.shared.locationLookbackMaxHours * 3600))
-        
-        let today = loadLocations(for: now)
-        var recent = today.filter { $0.timestamp >= finalThreshold }
-        
-        if finalThreshold < Calendar.current.startOfDay(for: now) {
-            let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: now)!
-            let yesterdayLocations = loadLocations(for: yesterday)
-            let yesterdayRecent = yesterdayLocations.filter { $0.timestamp >= finalThreshold }
-            recent = yesterdayRecent + recent
-        }
-        
-        return recent
-    }
-
     /// 读取指定日期的所有坐标点，仅返回当前选定记录设备的轨迹
     func loadAllDevicesLocations(for date: Date, filtered: Bool = true) -> [CLLocation] {
         let formatter = DateFormatter()
@@ -481,34 +458,6 @@ final class RawLocationStore {
         return marked.filter { !$0.isDriftPoint }.map { $0.location }
     }
     
-    /// 高效获取指定日期的总点数（统计行数，不解析对象）
-    func getTotalPointsCount(for date: Date) -> Int {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "yyyy-MM-dd"
-        let datePrefix = formatter.string(from: date)
-        
-        guard let files = try? fileManager.contentsOfDirectory(at: baseDirectory, includingPropertiesForKeys: nil) else {
-            return 0
-        }
-        
-        var totalCount = 0
-        let selectedDeviceID = preferredRecordingDeviceID()
-        let relevantFiles = files.filter {
-            $0.lastPathComponent.hasPrefix(datePrefix) &&
-            $0.pathExtension == "csv" &&
-            parseDeviceID(fromFileName: $0.lastPathComponent) == selectedDeviceID
-        }
-        
-        for fileURL in relevantFiles {
-            if let content = try? String(contentsOf: fileURL, encoding: .utf8) {
-                // 统计换行符数量作为行数估算，比完全解析成 CLLocation 快得多
-                let count = content.components(separatedBy: .newlines).filter { !$0.isEmpty }.count
-                totalCount += count
-            }
-        }
-        return totalCount
-    }
-
     private func parseDeviceID(fromFileName fileName: String) -> String? {
         guard fileName.hasSuffix(".csv") else { return nil }
         let stem = String(fileName.dropLast(4))
@@ -1176,10 +1125,6 @@ final class FootprintProcessor {
         return distance < mergeDistanceThreshold
     }
 
-    func finalizeCurrentStay(queue: inout [CLLocation]) -> CandidateFootprint? {
-        return detectStayPoint(in: queue)
-    }
-
     /// A confirmed low-power stay may receive no departure fix for many
     /// minutes. Persist the observed stay before the location stream goes
     /// quiet; never count the unobserved interval as stationary evidence.
@@ -1415,12 +1360,6 @@ class LocationManager: NSObject, @preconcurrency CLLocationManagerDelegate {
         didSet { refreshMatchedPlace() }
     }
     private var ongoingPlaceOverrideAddress: String?
-    
-    /// 快速检测云端是否有数据 (通过 KVS)
-    func hasExistingCloudData() -> Bool {
-        let kvs = NSUbiquitousKeyValueStore.default
-        return kvs.bool(forKey: "hasSeededDefaultData")
-    }
     
     /// 根据当前速度/精度，提供给 UI 呈现不同频率的“呼吸”动画时长
     var pulseDuration: Double {
@@ -2421,26 +2360,6 @@ class LocationManager: NSObject, @preconcurrency CLLocationManagerDelegate {
         print("[LocationManager] ✅ Significant location monitoring & visit monitoring ensured active.")
     }
     
-    /// 后台恢复时自动回填记录空白（从上一条原始轨迹到现在的间隙）
-    /// 当 App 被系统杀死后重新启动时调用，确保不会丢失被杀进程期间的轨迹数据
-    func backfillFromLastRecording() {
-        let now = Date()
-        let today = Calendar.current.startOfDay(for: now)
-        
-        // 检查今日最后一条原始记录的时间
-        let todayPoints = RawLocationStore.shared.loadLocations(for: today)
-        let lastRecordTime = todayPoints.last?.timestamp ?? today
-        let gap = now.timeIntervalSince(lastRecordTime)
-        
-        // 如果间隙超过 30 分钟，记录一次日志以便调试
-        if gap > 30 * 60 {
-            print("[LocationManager] ⚠️ Recording gap detected: \(Int(gap/60)) minutes since last point at \(lastRecordTime)")
-        }
-        
-        // 无需手动回填——Significant Location Change 被触发后 didUpdateLocations 会自动写入新点
-        // 真正的修复在于确保 Significant Location Monitoring 始终激活
-    }
-    
     func startTracking() {
         // First check permission and settings
         // Default to true if not explicitly set
@@ -2722,11 +2641,6 @@ class LocationManager: NSObject, @preconcurrency CLLocationManagerDelegate {
 
     }
 
-    /// 针对已经合并成一整个 Footprint 的轨迹，尝试进行聚类拆分
-    nonisolated public func splitLargeFootprintByDistance(_ fp: Footprint, in context: ModelContext) {
-        Self.splitStoredFootprintByDistance(fp, in: context)
-    }
-
     nonisolated static func splitStoredFootprintByDistance(_ fp: Footprint, in context: ModelContext) {
         let coords = fp.footprintLocations
         // 核心：基于位置聚类寻找多个“停留点”
@@ -2831,13 +2745,6 @@ class LocationManager: NSObject, @preconcurrency CLLocationManagerDelegate {
                 // autoFillMissingActivityTypes then queues their analysis.
             }
         }
-    }
-
-    /// 检查今日最新的几个足迹，如果同一地点且时间连续，则合并，以旧的足迹为准，保留用户修改
-    @MainActor
-    @discardableResult
-    public func mergeRecentFootprints(in context: ModelContext) -> Bool {
-        Self.mergeRecentStoredFootprints(in: context)
     }
 
     /// Context-only implementation; the live merge scheduler runs it on a
@@ -4015,18 +3922,6 @@ class LocationManager: NSObject, @preconcurrency CLLocationManagerDelegate {
          return otherMatches.first
      }
 
-    /// 核心算法：识别习惯活动 (基于时间窗口或历史频率)
-    /// 规则：如果当前时间落在历史某活动的窗口内，则 1 次即可判定；否则需要该地点历史累计 3 次以上
-    private func findFrequentActivityType(for placeID: UUID, at time: Date, context: ModelContext) -> String? {
-        return LocationManager.resolveFrequentActivityType(
-            for: placeID,
-            at: time,
-            context: context,
-            window: habitTimeWindow,
-            threshold: habitFrequencyThreshold
-        )
-    }
-
     /// Resolves the habitual activity on a background context and assigns it
     /// (including nil, as the synchronous lookup did) on the main actor.
     private func applyFrequentActivityType(to footprint: Footprint, placeID: UUID, at time: Date, context: ModelContext) {
@@ -4050,17 +3945,6 @@ class LocationManager: NSObject, @preconcurrency CLLocationManagerDelegate {
                 NotificationCenter.default.post(name: NSNotification.Name("FootprintDataChanged"), object: nil)
             }
         }
-    }
-
-    func suggestFrequentActivityType(for placeID: UUID, at time: Date) -> String? {
-        guard let context = modelContext else { return nil }
-        return LocationManager.resolveFrequentActivityType(
-            for: placeID,
-            at: time,
-            context: context,
-            window: habitTimeWindow,
-            threshold: habitFrequencyThreshold
-        )
     }
 
     /// 核心算法：识别习惯活动 (静态版本以便于后台任务调用)
@@ -4711,7 +4595,7 @@ class LocationManager: NSObject, @preconcurrency CLLocationManagerDelegate {
         // from mainContext instead, the same pattern used everywhere else here.
         let persistedAddress = footprint.address
 
-        geocoder.reverseGeocodeLocation(location) { [weak self] placemarks, _ in
+        geocoder.reverseGeocodeLocation(location, preferredLocale: AppLanguage.locale) { [weak self] placemarks, _ in
             Task { @MainActor [weak self] in
                 var countryCode: String?
                 var countryName: String?
@@ -5306,190 +5190,6 @@ class LocationManager: NSObject, @preconcurrency CLLocationManagerDelegate {
             distance += points[i].distance(from: points[i+1])
         }
         return distance
-    }
-    
-    /// 补对并持久化历史间隙中的足迹 (Gap Filling -> Persistence)
-    /// 该方法会扫描指定日期的所有足迹，并分析现有足迹之间的间隙是否包含符合条件的停留。
-    public func backfillGaps(for date: Date) {
-        let startOfDay = Calendar.current.startOfDay(for: date)
-        let endOfDay = startOfDay.addingTimeInterval(86400)
-        
-        guard let container = modelContext?.container else { return }
-        Task {
-            // Raw-point loading, occupied-range fetches and gap scanning run on a
-            // background context; only persistence below returns to main.
-            let gapsToInsert = await Task.detached(priority: .utility) { () -> [(start: Date, end: Date, center: CLLocationCoordinate2D, points: [CLLocationCoordinate2D], duration: TimeInterval)] in
-                // 1. 获取当天的原始点
-                let rawPoints = RawLocationStore.shared.loadAllDevicesLocations(for: date)
-
-                guard !rawPoints.isEmpty else { return [] }
-                
-                // 2. 获取当天现有的足迹与交通覆盖区间，避免在交通上再回填一个足迹
-                let currentContext = ModelContext(container)
-                let footprintDescriptor = FetchDescriptor<Footprint>(
-                    predicate: #Predicate { $0.startTime < endOfDay && $0.endTime >= startOfDay },
-                    sortBy: [SortDescriptor(\.startTime)]
-                )
-                let transportDescriptor = FetchDescriptor<TransportRecord>(
-                    predicate: #Predicate { $0.statusRaw != "ignored" && $0.startTime < endOfDay && $0.endTime >= startOfDay },
-                    sortBy: [SortDescriptor(\.startTime)]
-                )
-                
-                let footprintRanges = ((try? currentContext.fetch(footprintDescriptor)) ?? []).map { ($0.startTime, $0.endTime) }
-                let transportRanges = ((try? currentContext.fetch(transportDescriptor)) ?? []).map { ($0.startTime, $0.endTime) }
-                let occupiedRanges: [(start: Date, end: Date)] = (footprintRanges + transportRanges).sorted { $0.start < $1.start }
-
-                // 3. 寻找间隙并在后台处理
-                var currentTime = startOfDay
-                var gapsToInsert: [(start: Date, end: Date, center: CLLocationCoordinate2D, points: [CLLocationCoordinate2D], duration: TimeInterval)] = []
-
-                for range in occupiedRanges {
-                    if range.start > currentTime.addingTimeInterval(120) {
-                        if let gap = LocationManager.identifyGapStay(from: currentTime, to: range.start, rawPoints: rawPoints) {
-                            gapsToInsert.append(gap)
-                        }
-                    }
-                    currentTime = max(currentTime, range.end)
-                }
-
-                let now = Date()
-                let isToday = Calendar.current.isDateInToday(date)
-                let lastDataTime = rawPoints.last?.timestamp
-                let dayLimit: Date
-                if isToday {
-                    dayLimit = now
-                } else {
-                    // 对于历史日期，止于最后一条数据的时间点，不再强行补齐到翌日0点
-                    dayLimit = lastDataTime.map { min(endOfDay, $0) } ?? currentTime
-                }
-
-                // 4. 处理最后一个间隙（直至当前时间点）
-                if dayLimit > currentTime.addingTimeInterval(AppConfig.shared.ongoingStayGracePeriod) {
-                    if let gap = LocationManager.identifyGapStay(from: currentTime, to: dayLimit, rawPoints: rawPoints) {
-                        // Use the same insertion/extension checks as interior gaps.
-                        // The old GAP_STAY shortcut bypassed manual time boundaries.
-                        gapsToInsert.append(gap)
-                    }
-                }
-                return gapsToInsert
-            }.value
-            
-            // 4. 回到主线程执行持久化
-            if !gapsToInsert.isEmpty {
-                let itemsToInsert = gapsToInsert
-                await MainActor.run {
-                    guard let context = self.modelContext else { return }
-                    var insertedFootprints: [Footprint] = []
-                    let transportDescriptor = FetchDescriptor<TransportRecord>(
-                        predicate: #Predicate { $0.statusRaw != "ignored" && $0.startTime < endOfDay && $0.endTime >= startOfDay },
-                        sortBy: [SortDescriptor(\.startTime)]
-                    )
-                    let transportRanges = ((try? context.fetch(transportDescriptor)) ?? []).map { ($0.startTime, $0.endTime) }
-                    for gap in itemsToInsert {
-                        let overlapsTransport = transportRanges.contains { range in
-                            let overlapStart = max(range.0, gap.start)
-                            let overlapEnd = min(range.1, gap.end)
-                            return overlapEnd.timeIntervalSince(overlapStart) > 60
-                        }
-                        if overlapsTransport { continue }
-
-                        if Footprint.extendActivityEditedStay(start: gap.start, end: gap.end, coordinate: gap.center, context: context) {
-                            continue
-                        }
-                        let available = Footprint.automaticStayIntervals(start: gap.start, end: gap.end, context: context)
-                        guard available.count == 1, available.first?.start == gap.start,
-                              available.first?.end == gap.end else { continue }
-
-                        let matchedPlace = self.matchedPlaceFor(coordinate: gap.center)
-                        let candidate = CandidateFootprint(
-                            startTime: gap.start,
-                            endTime: gap.end,
-                            centerCoordinate: gap.center,
-                            duration: gap.duration,
-                            rawLocations: []
-                        )
-                        let gapEnd = gap.end
-
-                        var previousDescriptor = FetchDescriptor<Footprint>(
-                            predicate: #Predicate {
-                                $0.statusValue != "ignored" && $0.endTime > startOfDay && $0.endTime <= gapEnd
-                            },
-                            sortBy: [SortDescriptor(\.endTime, order: .reverse)]
-                        )
-                        previousDescriptor.fetchLimit = 1
-
-                        if let lastFp = (try? context.fetch(previousDescriptor))?.first,
-                           !transportRanges.contains(where: { range in
-                               range.1 > lastFp.endTime && range.0 < gap.start
-                           }),
-                           self.shouldMergeExistingFootprint(lastFp, with: candidate, matchedPlace: matchedPlace) {
-                            lastFp.endTime = max(lastFp.endTime, gap.end)
-
-                            var mergedLocations = lastFp.footprintLocations
-                            mergedLocations.append(contentsOf: gap.points)
-                            lastFp.footprintLocations = mergedLocations
-
-                            if lastFp.placeID == nil, let matchedPlace {
-                                lastFp.placeID = matchedPlace.placeID
-                            }
-                            if !lastFp.isAddressEditedByHand, let matchedPlace {
-                                lastFp.address = matchedPlace.name
-                            }
-
-                            insertedFootprints.append(lastFp)
-                            continue
-                        }
-
-                        let newFp = Footprint(
-                            date: Calendar.current.startOfDay(for: gap.start),
-                            startTime: gap.start,
-                            endTime: gap.end,
-                            footprintLocations: gap.points,
-                            locationHash: "GAP_STAY",
-                            duration: gap.duration
-                        )
-                        context.insert(newFp)
-
-                        if let mPlace = matchedPlace {
-                            let pid = mPlace.placeID
-                            newFp.placeID = pid
-                            newFp.address = mPlace.name
-                            
-                            // --- 自动关联历史习惯 ---（history scan runs off main）
-                            self.applyFrequentActivityType(to: newFp, placeID: pid, at: gap.start, context: context)
-                        }
-                        insertedFootprints.append(newFp)
-                    }
-                    // 后刷入数据库以获得正式 ID
-                    try? context.save()
-
-                    // 再触发分析
-                    for fp in insertedFootprints {
-                        self.analyzeFootprint(fp, context: context)
-                    }
-
-                    // 提醒小组件更新历史回填数据
-                    Task { await WidgetDataSyncManager.shared.syncTodayOnly() }
-                }
-            }
-        }
-    }
-    
-    nonisolated private static func identifyGapStay(from start: Date, to end: Date, rawPoints: [CLLocation]) -> (start: Date, end: Date, center: CLLocationCoordinate2D, points: [CLLocationCoordinate2D], duration: TimeInterval)? {
-        let gapPoints = TimelineBuilder.extractPoints(from: rawPoints, start: start, end: end)
-        guard !gapPoints.isEmpty else { return nil }
-        
-        let duration = end.timeIntervalSince(start)
-        let diameter = calculateMaxDiameter(gapPoints)
-        
-        if diameter < 150 && duration >= 120 {
-            let avgLat = gapPoints.map { $0.coordinate.latitude }.reduce(0, +) / Double(gapPoints.count)
-            let avgLon = gapPoints.map { $0.coordinate.longitude }.reduce(0, +) / Double(gapPoints.count)
-            let center = CLLocationCoordinate2D(latitude: avgLat, longitude: avgLon)
-            
-            return (start: start, end: end, center: center, points: gapPoints.map { $0.coordinate }, duration: duration)
-        }
-        return nil
     }
     
     nonisolated private static func calculateMaxDiameter(_ points: [CLLocation]) -> Double {
@@ -6812,7 +6512,7 @@ final class CurrentLiveActivityManager {
                     recordID: footprint?.footprintID.uuidString
                         ?? "ongoing-\(Int(stayStart.timeIntervalSince1970))",
                     startedAt: stayStart,
-                    title: activity?.name ?? String(localized: "停留"),
+                    title: activity?.displayName ?? String(localized: "停留"),
                     icon: activity?.icon ?? FootprintIconDefaults.card,
                     colorHex: activity?.colorHex,
                     placeName: placeName,

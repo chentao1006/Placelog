@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_footprint_title">Spuren von heute</string>
+    <string name="widget_footprint_description">Route, Orte und Strecke von heute auf dem Startbildschirm ansehen und durch die letzten 7 Tage blättern.</string>
+    <string name="widget_footprint_preview_stats">3 Orte · 12,4 km</string>
+</resources>

@@ -485,21 +485,6 @@ final class WatchSyncManager: NSObject, @preconcurrency WCSessionDelegate {
         UserDefaults.standard.set(now.timeIntervalSince1970, forKey: lastHourlySyncKey)
     }
 
-    func requestActivityPicker(for footprintID: String) {
-        guard let context = modelContext,
-              WCSession.isSupported(),
-              WCSession.default.activationState == .activated,
-              WCSession.default.isWatchAppInstalled else { return }
-        Task { @MainActor [weak self] in
-            guard let self, let data = await self.buildSnapshotOffMain(context: context).fullData else { return }
-            try? WCSession.default.updateApplicationContext([
-                "snapshot": data,
-                "activityPickerFootprintID": footprintID,
-                "generatedAt": Date().timeIntervalSince1970
-            ])
-        }
-    }
-
     nonisolated private static func makeSnapshot(
         context: ModelContext,
         live: WatchLiveState,

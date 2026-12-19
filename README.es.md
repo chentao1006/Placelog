@@ -2,33 +2,33 @@
 
 [English](README.md) · [简体中文](README.zh-Hans.md) · [繁體中文](README.zh-Hant.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [Español](README.es.md) · [Português](README.pt.md)
 
-# Placelog
+# Placelog – Diario de viajes
 
-**Cada lugar cuenta parte de tu historia.** Sigue tu día en el mapa, revive un viaje con tus fotos y organiza la próxima salida. Placelog reúne tus visitas y actividades en una cronología.
+**¿Dónde estaba aquel café junto al lago?** Encuentra el café de tus últimas vacaciones a partir de una foto. Repasa el recorrido de aquel día y añade una parada a tu próximo viaje.
 
-[App Store · Versión anterior](https://apps.apple.com/app/id6761982162) · [Privacidad](privacy.html) · [Soporte](https://github.com/chentao1006/Placelog/issues)
+[Placelog](https://placelog.ct106.com/?lang=es) · [App Store · Versión anterior](https://apps.apple.com/app/id6761982162) · [Privacidad](privacy.html) · [Soporte](https://github.com/chentao1006/Placelog/issues)
 
 <p align="center">
   <img src="assets/app-store/en/iPhone/01.png" width="31%" alt="Tu día en el mapa">
-  <img src="assets/app-store/en/iPhone/04.png" width="31%" alt="Organiza tu viaje por días">
-  <img src="assets/app-store/en/iPhone/03.png" width="31%" alt="Conoce tus rutinas">
+  <img src="assets/app-store/en/iPhone/04.png" width="31%" alt="Organiza el viaje día a día">
+  <img src="assets/app-store/en/iPhone/03.png" width="31%" alt="¿A qué dedicas tu tiempo?">
 </p>
 
 [▶ Placelog · iPhone](assets/app-store/en/video/iPhone.mp4) · [iPad](assets/app-store/en/video/iPad.mp4) · [Duo](assets/app-store/en/video/Duo.mp4)
 
 ## Funciones
 
-- **Tu día en el mapa**  Registra tus visitas de forma automática o añádelas a mano. Consulta el mapa y la cronología. Asigna actividades como trabajo, comida o desplazamientos y crea tus propias categorías.
+- **Tu día en el mapa**  Activa el registro de ubicación para que Placelog guarde automáticamente dónde paras y cuánto tiempo te quedas. Elige una fecha y sigue tu recorrido en orden cronológico.
 
-- **Recupera tus recuerdos**  Vincula fotos a tus visitas o completa tu historial con imágenes. Busca entre los lugares y las ciudades que visitaste para volver a esos momentos.
+- **Recuerdos de cada lugar**  Abre una visita para ver las fotos que hiciste allí. Con las fotos que incluyen la ubicación también puedes completar tu historial con viajes anteriores.
 
-- **Organiza tu viaje por días**  Consulta los viajes agrupados automáticamente, añade uno anterior o prepara el siguiente. Ordena las paradas de cada día y consulta el itinerario completo en el mapa.
+- **Organiza el viaje día a día**  Consulta tus viajes por año. Elige las ciudades y las paradas de cada día y cambia el orden de las visitas mientras miras el mapa.
 
-- **Conoce tus rutinas**  Compara las distancias diarias y el tiempo que pasas en cada lugar. Comparte una tarjeta de recuerdo y sigue tu viaje en el Apple Watch o la pantalla de bloqueo.
+- **¿A qué dedicas tu tiempo?**  Compara las distancias que recorres cada día y el tiempo que dedicas al deporte o a ir al trabajo. Sigue tu recorrido en la pantalla de bloqueo o en el Apple Watch.
 
 ## Privacidad
 
-Tú decides qué registrar y compartir. Gestiona el registro de ubicación y la sincronización con iCloud en Ajustes.
+Tus registros se guardan en el dispositivo. Puedes pausarlos cuando quieras y activar la sincronización con iCloud si lo deseas.
 
 ## Migrar desde la versión anterior
 

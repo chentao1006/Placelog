@@ -1,11 +1,11 @@
 "CFBundleDisplayName" = "Placelog";
 "CFBundleName" = "Placelog";
 "NSCameraUsageDescription" = "旅の思い出を撮影するためにカメラを使用します。";
-"NSHealthShareUsageDescription" = "歩行と低速移動の判別と毎日の移動統計に歩数と距離を使用します。";
+"NSHealthShareUsageDescription" = "歩行と低速の移動を区別し、毎日の移動統計を算出するために歩数と距離を読み取ります。";
 "NSHealthUpdateUsageDescription" = "歩数を正確に記録するために運動統計を同期します。";
 "NSLocationAlwaysAndWhenInUseUsageDescription" = "ルートと滞在場所を自動記録するため、バックグラウンドで位置情報を使用します。";
 "NSLocationWhenInUseUsageDescription" = "地図に現在地を表示し、移動経路を記録するために位置情報を使用します。";
 "NSMotionUsageDescription" = "徒歩や自転車などの動きを検出し、GPSの測定頻度を調整して精度を保ちながら節電します。";
 "NSPhotoLibraryAddUsageDescription" = "旅の思い出を写真ライブラリに保存します。";
-"NSPhotoLibraryUsageDescription" = "旅の写真を訪問先に自動で関連付けるため写真ライブラリにアクセスします。";
+"NSPhotoLibraryUsageDescription" = "旅の写真を訪問記録に自動で関連付けるため、写真ライブラリにアクセスします。";
 "NSLocationAlwaysUsageDescription" = "ルートと滞在場所を自動記録するため、バックグラウンドで位置情報を使用します。";

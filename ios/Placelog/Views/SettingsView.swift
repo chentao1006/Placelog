@@ -43,9 +43,10 @@ struct SettingsView: View {
     var body: some View {
         Form {
 
-            Section(header: Text("隐私与记录")) {
+            Section(header: Text("通用")) {
                 Toggle(isOn: $isTrackingEnabled) {
                     Label("开启定位记录", systemImage: "location")
+                        .labelStyle(SettingsIconLabelStyle(color: .blue))
                 }
                     .onChange(of: isTrackingEnabled) { oldValue, newValue in
                         if newValue {
@@ -79,7 +80,7 @@ struct SettingsView: View {
                                         Spacer()
                                         if selectedLocationAccuracyMode == mode {
                                             Image(systemName: "checkmark")
-                                                .foregroundColor(.dfkAccent)
+                                                .foregroundColor(.primary)
                                         }
                                     }
                                 }
@@ -90,6 +91,7 @@ struct SettingsView: View {
                     } label: {
                         HStack {
                             Label("定位精度", systemImage: "scope")
+                                .labelStyle(SettingsIconLabelStyle(color: .blue))
                             Spacer()
                             Text(selectedLocationAccuracyMode.title)
                                 .foregroundColor(.secondary)
@@ -99,24 +101,29 @@ struct SettingsView: View {
 
                 Toggle(isOn: $isICloudSyncEnabled) {
                     Label("开启 iCloud 同步", systemImage: "icloud")
+                        .labelStyle(SettingsIconLabelStyle(color: .cyan))
                 }
                 Toggle(isOn: $isAutoPhotoLinkEnabled) {
                     Label("自动关联照片到足迹", systemImage: "photo")
+                        .labelStyle(SettingsIconLabelStyle(color: .yellow))
                 }
                 Toggle(isOn: $showsLifeEvents) {
                     Label("按活动组合足迹与交通", systemImage: "square.stack.3d.up")
+                        .labelStyle(SettingsIconLabelStyle(color: .indigo))
                 }
 
                 NavigationLink {
                     HealthSettingsView()
                 } label: {
                     Label("Apple 健康", systemImage: "heart")
+                        .labelStyle(SettingsIconLabelStyle(color: .pink))
                 }
 
                 NavigationLink {
                     LiveActivitySettingsView()
                 } label: {
                     Label("实时活动", systemImage: "waveform")
+                        .labelStyle(SettingsIconLabelStyle(color: .mint))
                 }
             }
             
@@ -178,11 +185,9 @@ struct SettingsView: View {
             }
 
             Section {
-                NavigationLink(destination: MomentSettings()) {
-                    Label("过去与未来", systemImage: "clock.arrow.circlepath")
-                }
                 NavigationLink(destination: MapStyleSettingsView()) {
                     Label("地图样式", systemImage: "map")
+                        .labelStyle(SettingsIconLabelStyle(color: .teal))
                 }
             }
 
@@ -194,6 +199,7 @@ struct SettingsView: View {
                 } label: {
                     HStack {
                         Label("语言", systemImage: "globe")
+                            .labelStyle(SettingsIconLabelStyle(color: .gray))
                         Spacer()
                         Text(AppLanguage.displayName).foregroundStyle(.secondary)
                         Image(systemName: "arrow.up.right").foregroundStyle(.secondary)
@@ -206,12 +212,14 @@ struct SettingsView: View {
                     NotificationSettingsView()
                 } label: {
                     Label("推送通知", systemImage: "bell")
+                        .labelStyle(SettingsIconLabelStyle(color: .red))
                 }
             }
             
             Section(header: Text("系统配置"), footer: Text("智能分析服务将根据您的地点历史自动建议标题。")) {
                 Toggle(isOn: $isAiAssistantEnabled) {
                     Label("AI 智能辅助", systemImage: "sparkles")
+                        .labelStyle(SettingsIconLabelStyle(color: .purple))
                 }
                     .onChange(of: isAiAssistantEnabled) { _, _ in
                         NotificationManager.shared.refreshSettings()
@@ -221,6 +229,7 @@ struct SettingsView: View {
                     NavigationLink(destination: AiSettingsView()) {
                         HStack {
                             Label("AI 服务配置", systemImage: "slider.horizontal.3")
+                                .labelStyle(SettingsIconLabelStyle(color: .purple))
                             Spacer()
                             Text(aiServiceType == "custom" ? String(localized: "自定义") : String(localized: "公共服务"))
                                 .font(.caption)
@@ -235,12 +244,14 @@ struct SettingsView: View {
                     DataManagerView()
                 } label: {
                     Label("数据备份与清理", systemImage: "externaldrive")
+                        .labelStyle(SettingsIconLabelStyle(color: .cyan))
                 }
             }
 
             Section("关于") {
                 HStack {
                     Label("版本号", systemImage: "info.circle")
+                        .labelStyle(SettingsIconLabelStyle(color: .gray))
                     Spacer()
                     Text(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0")
                         .foregroundColor(.secondary)
@@ -253,6 +264,7 @@ struct SettingsView: View {
                 }) {
                     HStack {
                         Label("作者主页", systemImage: "person.crop.circle")
+                            .labelStyle(SettingsIconLabelStyle(color: .blue))
                         Spacer()
                         Text("ct106.com")
                             .foregroundColor(.secondary)
@@ -267,6 +279,7 @@ struct SettingsView: View {
                 }) {
                     HStack {
                         Label("反馈建议", systemImage: "bubble.left.and.bubble.right")
+                            .labelStyle(SettingsIconLabelStyle(color: .green))
                         Spacer()
                         Text("GitHub Issues")
                             .foregroundColor(.secondary)
@@ -278,8 +291,9 @@ struct SettingsView: View {
                     requestReview()
                 }) {
                     Label("给个好评", systemImage: "star")
+                        .labelStyle(SettingsIconLabelStyle(color: .yellow))
                 }
-                .foregroundColor(.dfkAccent)
+                .foregroundColor(.primary)
             }
         }
         .navigationTitle("设置")
@@ -321,6 +335,20 @@ struct SettingsView: View {
             $0.isIgnored == true && $0.isUserDefined == false
         }))) ?? 0
         return PlaceCategoryCounts(important: important, saved: saved, ignored: ignored)
+    }
+}
+
+/// Colors a settings row icon by its purpose. Applied on the Label itself so
+/// Toggle rows keep the same icon color instead of taking the accent tint.
+private struct SettingsIconLabelStyle: LabelStyle {
+    let color: Color
+
+    func makeBody(configuration: Configuration) -> some View {
+        Label {
+            configuration.title
+        } icon: {
+            configuration.icon.foregroundStyle(color)
+        }
     }
 }
 

@@ -77,7 +77,6 @@ struct MainTabView: View {
     @State private var selectedTab: Tab = .records
     @Environment(LocationManager.self) private var locationManager
     @State private var showingDashboard = false
-    @State private var moments = MomentPresentation()
     @State private var pendingDashboardSummary: DashboardSummary?
     @State private var dashboardSummary: DashboardSummary?
     @State private var isPresented = true
@@ -115,9 +114,6 @@ struct MainTabView: View {
             let isLandscape = geometry.size.width > geometry.size.height
             let usesColumns = horizontalSizeClass == .regular || isLandscape
             TimelineScene(
-                tripContainer: tripContainer,
-                moments: moments,
-                showingDashboard: showingDashboard,
                 initialDate: initialDate,
                 isActive: selectedTab == .records,
                 isSideBySide: usesColumns,
@@ -154,7 +150,7 @@ struct MainTabView: View {
             dashboardSummary = pendingDashboardSummary
             pendingDashboardSummary = nil
         }) {
-            FootprintDashboard(locationManager: locationManager, moments: moments) { summary in
+            FootprintDashboard(locationManager: locationManager) { summary in
                 pendingDashboardSummary = summary
                 showingDashboard = false
             }

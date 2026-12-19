@@ -2210,15 +2210,8 @@ private enum TripCreationPurpose: String, Identifiable {
 }
 
 struct PlanTripCreateView: View {
-    let prediction: MomentTarget?
-
-    init(prediction: MomentTarget? = nil, onCreated: @escaping (Trip) -> Void) {
-        self.prediction = prediction
+    init(onCreated: @escaping (Trip) -> Void) {
         self.onCreated = onCreated
-        if let prediction {
-            _startDay = State(initialValue: Calendar.current.startOfDay(for: prediction.date))
-            _hasPlannedDates = State(initialValue: true)
-        }
     }
 
     @Environment(\.dismiss) private var dismiss
@@ -2236,12 +2229,6 @@ struct PlanTripCreateView: View {
     var body: some View {
         NavigationStack {
             Form {
-                if let prediction {
-                    Section("将预测转为计划") {
-                        LabeledContent(prediction.name, value: prediction.date.formatted(date: .abbreviated, time: .shortened))
-                        Text("请选择目的地所在城市，确认后创建计划。").foregroundStyle(.secondary)
-                    }
-                }
                 Section("什么时候") {
                     Toggle("设置日期", isOn: $hasPlannedDates)
                     if hasPlannedDates {
@@ -2259,7 +2246,6 @@ struct PlanTripCreateView: View {
                     }
                 }
 
-                .disabled(prediction != nil)
                 ForEach(Array(planDays.enumerated()), id: \.offset) { index, day in
                     TripDayCitySection(
                         day: day,
@@ -2284,8 +2270,7 @@ struct PlanTripCreateView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("创建", action: save)
-                        .disabled(citiesByDay.values.allSatisfy(\.isEmpty) || isSaving ||
-                                  (prediction != nil && citiesByDay[0]?.count != 1))
+                        .disabled(citiesByDay.values.allSatisfy(\.isEmpty) || isSaving)
                 }
             }
         }
@@ -2374,24 +2359,11 @@ struct PlanTripCreateView: View {
                 insertedCities.append(dayCity)
             }
         }
-        var insertedStop: TripItem?
-        if let prediction, let day = insertedDays.first, let city = citiesByDay[0]?.first {
-            let item = TripItem(tripDayID: day.id, kind: .stop)
-            item.applyPlace(TripPlaceSelection(name: prediction.name, address: "",
-                latitude: prediction.coordinate.latitude, longitude: prediction.coordinate.longitude,
-                cityName: city.cityName, cityIdentifier: city.cityIdentifier, countryCode: city.countryCode,
-                countryName: city.countryName, timeZoneIdentifier: city.timeZoneIdentifier))
-            item.placeID = prediction.placeID
-            item.startTime = prediction.date
-            context.insert(item)
-            insertedStop = item
-        }
         do {
             try context.save()
             onCreated(trip)
             dismiss()
         } catch {
-            if let insertedStop { context.delete(insertedStop) }
             insertedCities.forEach(context.delete)
             insertedDays.forEach(context.delete)
             context.delete(trip)
@@ -4268,13 +4240,7 @@ private struct TripCitySearchView: View {
     ) -> (directories: [String: TripCityDirectory], countries: [TripCountryFilter], shortcuts: [TripCountryFilter], entries: [TripCityCatalogEntry]) {
         let locale = AppLanguage.locale
         let chinese = AppLanguage.identifier.hasPrefix("zh")
-        let english = Bundle.main.path(forResource: "en", ofType: "lproj").flatMap { Bundle(path: $0) }
-        func translated(_ name: String) -> String? {
-            let key = "trip.city." + name
-            guard let value = english?.localizedString(forKey: key, value: nil, table: nil),
-                  value != key else { return nil }
-            return value
-        }
+        let translated = ConfiguredTripCity.englishTranslation
         var filters: [String: TripCountryFilter] = [:]
         var counts: [String: Int] = [:]
         var groups: [String: [(selection: TripCitySelection, sortKey: String)]] = [:]
@@ -5463,19 +5429,6 @@ private struct PlannedTripDetailView: View {
         }
     }
 
-    private var plannedTripActivityStyle: TripActivityStyle? {
-        guard let value = trip.activityTypeValue else { return nil }
-        return activityStyles.first { $0.id == value || $0.name == value }
-    }
-
-    private func showPlannedTripActivityTypePicker() {
-        let items = activityStyles.compactMap { style -> StableActivityPickerItem? in
-            guard let id = UUID(uuidString: style.id) else { return nil }
-            return StableActivityPickerItem(id: id, name: style.name, displayName: style.displayName, icon: style.icon)
-        }
-        activityPickerPresentation = ActivityPickerPresentation(selectedValue: trip.activityTypeValue, suggestedItems: [], allItems: items)
-    }
-
     private func updatePlannedTripActivityType(_ id: UUID?) {
         trip.activityTypeValue = id?.uuidString
         trip.updatedAt = Date()
@@ -6224,17 +6177,6 @@ private struct PlannedTripDetailView: View {
 
     private func planSequenceNumber(for item: TripItem) -> Int {
         planModel.sequenceNumberByItemID[item.id] ?? 1
-    }
-
-    private var countdownText: String {
-        if trip.state == .active { return String(localized: "进行中") }
-        let calendar = Calendar.autoupdatingCurrent
-        let today = calendar.startOfDay(for: Date())
-        let start = calendar.startOfDay(for: trip.plannedStartDay)
-        let days = calendar.dateComponents([.day], from: today, to: start).day ?? 0
-        if days > 0 { return String(localized: "还有\(String(describing: days))天") }
-        if days == 0 { return String(localized: "今天出发") }
-        return String(localized: "尚未开始")
     }
 
     private func prepareToStart() {
@@ -10675,13 +10617,6 @@ private struct TripDetailSheet: View {
     private var tripActivityStyle: TripActivityStyle? {
         guard let value = trip.activityTypeValue else { return nil }
         return activityStyles.first { $0.id == value || $0.name == value }
-    }
-    private func showActivityTypePicker() {
-        let items = activityStyles.compactMap { style -> StableActivityPickerItem? in
-            guard let id = UUID(uuidString: style.id) else { return nil }
-            return StableActivityPickerItem(id: id, name: style.name, displayName: style.displayName, icon: style.icon)
-        }
-        activityPickerPresentation = ActivityPickerPresentation(selectedValue: trip.activityTypeValue, suggestedItems: [], allItems: items)
     }
     private func updateTripActivityType(_ id: UUID?) {
         trip.activityTypeValue = id?.uuidString

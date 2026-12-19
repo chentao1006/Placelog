@@ -215,84 +215,6 @@ class OpenAIService {
     // MARK: - Queue Management
     
 
-    func enqueueDailySummary(for date: Date, footprints: [Footprint], transports: [TransportRecord] = [], force: Bool = false) {
-        let startOfDate = Calendar.current.startOfDay(for: date)
-        guard !Calendar.current.isDateInToday(startOfDate) else {
-            dailySummaryDateSet.remove(startOfDate)
-            return
-        }
-
-        let isPastDay = startOfDate < Calendar.current.startOfDay(for: Date())
-        let summaryFootprints = footprints.filter { 
-            $0.isUserModifiedForDailySummary || (isPastDay && $0.status != .ignored)
-        }
-
-        guard !summaryFootprints.isEmpty else {
-            dailySummaryDateSet.remove(startOfDate)
-            return
-        }
-        
-        // 如果不是强制刷新，且已经在队列中或已处理过，则跳过
-        if !force && dailySummaryDateSet.contains(startOfDate) { return }
-        
-        // 移除队列中已有的同日期任务（如果有）
-        taskQueue.removeAll { task in
-            if case .dailySummary(let d, _, _, _) = task {
-                return Calendar.current.isDate(d, inSameDayAs: startOfDate)
-            }
-            return false
-        }
-        
-        let fpIds = summaryFootprints.map { $0.footprintID }
-        let tpIds = transports.map { $0.recordID }
-        
-        dailySummaryDateSet.insert(startOfDate)
-        
-        let newTask = AITask.dailySummary(startOfDate, fpIds, tpIds, force)
-        if force {
-            // 强制刷新：插队到最前面
-            self.taskQueue.insert(newTask, at: 0)
-        } else {
-            self.taskQueue.append(newTask)
-        }
-        
-        self.processQueue()
-    }
-    
-    func enqueueTomorrowQuote(completion: @escaping (String, String) -> Void) {
-        // 优先检查持久化缓存，确保持续可用
-        if let cache = cachedTomorrowQuote, let date = cacheDate, Calendar.current.isDateInToday(date) {
-            completion(cache.0, cache.1)
-            return
-        }
-        
-        self.tomorrowQuoteCompletions.append(completion)
-        if !self.taskQueue.contains(where: { if case .tomorrowQuote = $0 { return true }; return false }) {
-            self.taskQueue.append(.tomorrowQuote)
-        }
-        self.processQueue()
-    }
-    
-    func enqueuePastQuote(completion: @escaping (String, String) -> Void) {
-        // 优先检查持久化缓存
-        if let cache = cachedPastQuote, let date = pastCacheDate, Calendar.current.isDateInToday(date) {
-            completion(cache.0, cache.1)
-            return
-        }
-        
-        self.pastQuoteCompletions.append(completion)
-        if !self.taskQueue.contains(where: { if case .pastQuote = $0 { return true }; return false }) {
-            self.taskQueue.append(.pastQuote)
-        }
-        self.processQueue()
-    }
-    
-    func enqueueOngoingAnalysis(locations: [(Double, Double)], duration: TimeInterval, startTime: Date, endTime: Date, placeName: String?, address: String?, activityName: String?, completion: @escaping (String) -> Void) {
-        self.ongoingCompletions.append(completion)
-        self.taskQueue.append(.ongoing((locations, duration, startTime, endTime, placeName, address, activityName)))
-        self.processQueue()
-    }
-
     // 频率控制：公共服务限制更严格，间隔更长；自定义服务允许更频繁的请求以适应不同需求
     private var currentInterval: TimeInterval {
         return aiServiceType == "custom" ? 5 : 60
@@ -363,46 +285,6 @@ class OpenAIService {
         let lines: [String]
         let fingerprint: String
         let fallbackSummary: String
-    }
-
-    func generateLiveDailyOverviewSummary(for date: Date, footprints: [Footprint], transports: [TransportRecord] = [], completion: @escaping (String) -> Void) {
-        guard let container = modelContainer else {
-            completion(String(localized: "平凡的一天"))
-            return
-        }
-
-        let startOfDate = Calendar.current.startOfDay(for: date)
-        let fpIds = footprints.map(\.footprintID)
-        let tpIds = transports.map(\.recordID)
-
-        Task {
-            let context = ModelContext(container)
-            let resolved = await self.resolveDailySummary(
-                date: startOfDate,
-                fpIds: fpIds,
-                tpIds: tpIds,
-                context: context,
-                includeTodayData: true
-            )
-            if let resolved {
-                let descriptor = FetchDescriptor<DailyInsight>(predicate: #Predicate {
-                    $0.date == startOfDate
-                })
-                if let existing = (try? context.fetch(descriptor))?.first {
-                    existing.content = resolved.content
-                    existing.aiGenerated = true
-                    existing.dataFingerprint = resolved.fingerprint
-                } else {
-                    let newSummary = DailyInsight(date: startOfDate, content: resolved.content, aiGenerated: true)
-                    newSummary.dataFingerprint = resolved.fingerprint
-                    context.insert(newSummary)
-                }
-                try? context.save()
-            }
-            await MainActor.run {
-                completion(resolved?.content ?? String(localized: "平凡的一天"))
-            }
-        }
     }
 
     func currentDailyOverviewSummary(for date: Date, footprints: [Footprint], transports: [TransportRecord] = [], completion: @escaping (String?) -> Void) {

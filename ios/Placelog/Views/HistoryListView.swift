@@ -4,85 +4,6 @@ import MapKit
 import Photos
 import Aptabase
 
-struct DaySummary: Identifiable, Equatable {
-    struct TimelineIcon: Identifiable, Equatable {
-        let id = UUID()
-        let icon: String
-        let colorHex: String
-        let isTransport: Bool
-        let isHighlight: Bool
-    }
-    
-    var id: Date { date }
-    let date: Date
-    let totalDuration: TimeInterval
-    let footprintCount: Int
-    let highlightCount: Int
-    let highlightTitle: String?
-    let hasConfirmed: Bool
-    let hasCandidate: Bool
-    let activeHours: Set<Int>
-    let favoriteHours: Set<Int>
-    let timelineIcons: [TimelineIcon]
-    let trajectoryCount: Int
-    let mileage: Double
-    var photoCount: Int
-    
-    var activityLevel: Float {
-        let maxHours: TimeInterval = 8 * 3600
-        return Float(min(totalDuration / maxHours, 1.0))
-    }
-}
-
-private struct TimelineIconKey: Hashable {
-    let icon: String
-    let isTransport: Bool
-}
-
-private struct SummaryIconStyle {
-    let backgroundColor: Color
-    let foregroundColor: Color
-    let showsCircularBackground: Bool
-}
-
-private struct StarOutlineShape: Shape {
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        let center = CGPoint(x: rect.midX, y: rect.midY)
-        let outerRadius = min(rect.width, rect.height) / 2
-        let innerRadius = outerRadius * 0.5
-
-        for index in 0..<10 {
-            let angle = Double(index) * (.pi / 5) - (.pi / 2)
-            let radius = index.isMultiple(of: 2) ? outerRadius : innerRadius
-            let point = CGPoint(
-                x: center.x + CGFloat(cos(angle)) * radius,
-                y: center.y + CGFloat(sin(angle)) * radius
-            )
-
-            if index == 0 {
-                path.move(to: point)
-            } else {
-                path.addLine(to: point)
-            }
-        }
-
-        path.closeSubpath()
-        return path
-    }
-}
-
-private func timelineIconStyle(for item: DaySummary.TimelineIcon, colorScheme: ColorScheme) -> SummaryIconStyle {
-    let fallback = item.isTransport ? Color(hex: "#8E8E93") ?? .dfkAccent : Color.dfkAccent
-    let background = (Color(hex: item.colorHex) ?? fallback).opacity(0.9)
-    let foreground: Color = colorScheme == .dark ? .black : .white
-    return SummaryIconStyle(
-        backgroundColor: background,
-        foregroundColor: foreground,
-        showsCircularBackground: !item.isTransport && !item.isHighlight
-    )
-}
-
 
 
 /// Groups positions by the start of their day, off the main thread; the
@@ -753,117 +674,6 @@ struct HistoryListView: View {
 }
 
 
-struct DayCell: View {
-    let date: Date
-    let targetDate: Date
-    let summary: DaySummary?
-    let onTap: () -> Void
-    
-    var body: some View {
-        let isToday = Calendar.current.isDate(date, inSameDayAs: Date())
-        let isTarget = Calendar.current.isDate(date, inSameDayAs: targetDate)
-        let hasData = summary != nil && ((summary?.footprintCount ?? 0) > 0 || !(summary?.timelineIcons.isEmpty ?? true))
-        
-        HStack(alignment: .top, spacing: 18) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(date.formatted(.dateTime.weekday()))
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundColor(.secondary)
-                Text(date.formatted(.dateTime.month().day()))
-                    .font(.system(size: 16, weight: .bold, design: .rounded))
-                    .foregroundColor(hasData ? .primary : .secondary.opacity(0.5))
-            }
-            .frame(width: 75, alignment: .leading)
-            
-            VStack(alignment: .leading, spacing: 6) {
-                if let summary = summary, hasData {
-                    DayStatsView(
-                        footprintCount: summary.footprintCount,
-                        mileage: summary.mileage,
-                        photoCount: summary.photoCount
-                    )
-                    TimelineIconsView(icons: summary.timelineIcons)
-                } else if summary == nil {
-                    ProgressView().scaleEffect(0.5).frame(maxWidth: .infinity, alignment: .leading)
-                } else {
-                    Text("暂无记录").font(.system(size: 12)).foregroundColor(.secondary.opacity(0.3)).padding(.top, 14)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 16)
-        .background(
-            ZStack {
-                if isToday { RoundedRectangle(cornerRadius: 16).fill(Color.dfkAccent.opacity(0.06)) }
-                else if isTarget { RoundedRectangle(cornerRadius: 16).fill(Color.gray.opacity(0.12)) }
-                else { RoundedRectangle(cornerRadius: 16).fill(Color(uiColor: .secondarySystemGroupedBackground).opacity(0.5)) }
-            }
-        )
-        .onTapGesture { if hasData { onTap() } }
-    }
-}
-
-struct TimelineIconsView: View {
-    let icons: [DaySummary.TimelineIcon]
-    @Environment(\.colorScheme) private var colorScheme
-    var body: some View {
-        FlowLayout(spacing: 6) {
-            ForEach(icons) { item in
-                let style = timelineIconStyle(for: item, colorScheme: colorScheme)
-                ZStack {
-                    if item.isHighlight {
-                        StarOutlineShape()
-                            .fill(style.backgroundColor)
-                            .frame(width: 21, height: 21)
-                    } else if style.showsCircularBackground {
-                        Circle()
-                            .fill(style.backgroundColor)
-                            .frame(width: 18, height: 18)
-                    }
-
-                    Image(systemName: item.icon)
-                        .font(.system(size: item.isHighlight ? 11 : 10.5, weight: .semibold))
-                        .foregroundColor(item.isTransport ? .dfkAccent : style.foregroundColor)
-                }
-                .frame(width: item.isHighlight ? 21 : 20, height: item.isHighlight ? 21 : 20)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-struct DayStatsView: View {
-    let footprintCount: Int
-    let mileage: Double
-    let photoCount: Int
-    
-    var body: some View {
-        HStack(spacing: 8) {
-            if footprintCount > 0 { statItem(icon: "mappin.and.ellipse", value: "\(footprintCount)") }
-            if mileage > 0 { statItem(icon: "figure.walk", value: formatMileage(mileage)) }
-            if photoCount > 0 { statItem(icon: "photo.on.rectangle", value: "\(photoCount)") }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .lineLimit(1)
-        .minimumScaleFactor(0.85)
-    }
-    
-    private func statItem(icon: String, value: String) -> some View {
-        HStack(spacing: 3) {
-            Image(systemName: icon).font(.system(size: 8))
-            Text(value).font(.system(size: 10, weight: .bold, design: .rounded))
-        }
-        .foregroundColor(.secondary)
-    }
-    
-    private func formatMileage(_ m: Double) -> String {
-        if m < 1000 { return "\(Int(m))m" }
-        return String(format: "%.1fkm", m/1000)
-    }
-}
-
 struct HistoryMonthView: View {
     let footprintsByDay: [Date: [Footprint]]
     let transportsByDay: [Date: [TransportRecord]]
@@ -1107,7 +917,7 @@ private struct HistoryCalendarLocation: Hashable {
         mutating func location(for footprint: HistoryFootprintIndexEntry) -> HistoryCalendarLocation? {
             let countryCode = footprint.countryCode?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
             let countryName = footprint.countryName?.trimmingCharacters(in: .whitespacesAndNewlines)
-            let cityName = footprint.cityName?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let cityName = ConfiguredTripCity.displayName(footprint.cityName, countryCode: countryCode)
             let localizedCountry = countryCode.flatMap {
                 locale.localizedString(forRegionCode: $0)
             }
@@ -1355,16 +1165,6 @@ extension Date {
     }
     var startOfMonth: Date? {
         Calendar.current.date(from: Calendar.current.dateComponents([.year, .month], from: self))
-    }
-}
-
-extension View {
-    func pickerSegmented() -> some View { self.modifier(SegmentedPickerModifier()) }
-}
-
-struct SegmentedPickerModifier: ViewModifier {
-    func body(content: Content) -> some View {
-        content.pickerStyle(.segmented)
     }
 }
 

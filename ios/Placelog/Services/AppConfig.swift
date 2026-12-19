@@ -4,6 +4,42 @@ struct ConfiguredTripCity: Decodable {
     let scope: String, group: String, cityName: String, countryCode: String, countryName: String
     let latitude: Double, longitude: Double, timeZoneIdentifier: String
     let searchAliases: [String]?
+
+    private static let englishBundle = Bundle.main.path(forResource: "en", ofType: "lproj")
+        .flatMap { Bundle(path: $0) }
+
+    static func englishTranslation(_ name: String) -> String? {
+        let key = "trip.city." + name
+        guard let value = englishBundle?.localizedString(forKey: key, value: nil, table: nil),
+              value != key else { return nil }
+        return value
+    }
+
+    // Historical geocodes may use a different language. Only resolve unambiguous
+    // catalog names within the recorded country, without rewriting footprints.
+    private static let localizedNames: [String: String] = {
+        var matches = [String: Set<String>]()
+        for city in AppConfig.tripMajorCities {
+            guard let english = englishTranslation(city.cityName) else { continue }
+            let title = AppLanguage.identifier.hasPrefix("zh") ? city.cityName : english
+            for name in [city.cityName, english] {
+                let key = city.countryCode + "|" + name.lowercased()
+                matches[key, default: []].insert(title)
+            }
+        }
+        return matches.compactMapValues { $0.count == 1 ? $0.first : nil }
+    }()
+
+    static func displayName(_ value: String?, countryCode: String?) -> String? {
+        guard let name = value?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !name.isEmpty else { return nil }
+        guard let code = countryCode,
+              AppLanguage.identifier.hasPrefix("zh") || AppLanguage.identifier.hasPrefix("en") else {
+            return AppLanguage.placeName(name)
+        }
+        let key = code.uppercased() + "|" + name.lowercased()
+        return AppLanguage.placeName(localizedNames[key] ?? name)
+    }
 }
 
 struct RawDeletionPeriod: Decodable, Hashable {
@@ -66,6 +102,17 @@ enum AppLanguage {
 
     static func destinationList(_ names: [String]) -> String {
         identifier.hasPrefix("zh") ? names.joined() : names.formatted(.list(type: .and))
+    }
+
+    /// 数字与量词单位（如“个新地点”）的连接：中日韩直接相连，其他语言用空格分隔。
+    static func countText(_ count: Int, unit: String) -> String {
+        let attached = ["zh", "ja", "ko"].contains { identifier.hasPrefix($0) }
+        return "\(count)\(attached ? "" : " ")\(unit)"
+    }
+
+    /// 简短名称并列时的分隔符：中日文用顿号，其他语言用逗号。
+    static var listSeparator: String {
+        ["zh", "ja"].contains { identifier.hasPrefix($0) } ? "、" : ", "
     }
 
     static func tripTitle(destination: String, days: Int) -> String {

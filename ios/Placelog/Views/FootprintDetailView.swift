@@ -1171,30 +1171,6 @@ extension FootprintModalView {
     }
 }
 
-struct FullFrameMapView: View {
-    let footprint: Footprint
-    var photoAssets: [PHAsset] = []
-    @Environment(\.dismiss) private var dismiss
-    
-    var body: some View {
-        NavigationStack {
-            FootprintDetailMapView(footprint: footprint, photoAssets: photoAssets, isInteractive: true, showsStandalonePhotos: true)
-                .navigationTitle("足迹地图")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button {
-                            dismiss()
-                        } label: {
-                            Image(systemName: "xmark").dfkToolbarDismissIcon()
-                        }
-                    }
-                }
-        }
-    }
-
-}
-
 /// Raw points sorted by time, indexed so a time window is two binary
 /// searches and a slice instead of a scan. Built off main once per load.
 struct TimeSortedRawPoints: Sendable {
@@ -3475,79 +3451,6 @@ struct ZoomableImageView: UIViewRepresentable {
 }
 
 
-struct FootprintDetailMapView: View {
-    let footprint: Footprint
-    var photoAssets: [PHAsset] = []
-    var isInteractive: Bool = false
-    var showsStandalonePhotos: Bool = true
-    var prefersActivityIcons: Bool = true
-    var selectedFootprintID: UUID? = nil
-    /// The detail card covers the lower map area, so its marker needs an
-    /// upward screen offset while a full-frame map should remain normally centered.
-    var centersFootprintInVisibleTopArea: Bool = false
-    var visibleMapFraction: CGFloat = 1
-    @State private var cameraPosition: MapCameraPosition = .automatic
-    @State private var selectedPhotoAsset: IdentifiableString?
-
-    var body: some View {
-        DFKMapView(
-            cameraPosition: $cameraPosition,
-            isInteractive: isInteractive,
-            showsUserLocation: true,
-            points: footprint.coordinates,
-            timelineItems: [.footprint(footprint)],
-            photoAssets: photoAssets,
-            showsStandalonePhotos: showsStandalonePhotos,
-            prefersActivityIcons: prefersActivityIcons,
-            selectedFootprintID: selectedFootprintID,
-            onPhotoTap: { asset in
-                self.selectedPhotoAsset = IdentifiableString(value: asset.localIdentifier)
-            }
-        )
-        .onAppear {
-            Task { @MainActor in
-                if let region = await displayRegion(with: photoAssets) {
-                    cameraPosition = .region(region)
-                }
-            }
-        }
-        .onChange(of: photoAssets) { _, newAssets in
-            Task { @MainActor in
-                if let region = await displayRegion(with: newAssets), newAssets == photoAssets {
-                    withAnimation {
-                        cameraPosition = .region(region)
-                    }
-                }
-            }
-        }
-        .fullScreenCover(item: $selectedPhotoAsset) { item in
-            let assetIDs = photoAssets.map { $0.localIdentifier }
-            let index = assetIDs.firstIndex(of: item.value) ?? 0
-            PhotoFullscreenView(assetIDs: assetIDs, currentIndex: index)
-        }
-    }
-
-    /// Photo locations and bounds are computed off main.
-    private func displayRegion(with photos: [PHAsset]) async -> MKCoordinateRegion? {
-        let coordinates = footprint.coordinates
-        let computed = await Task.detached(priority: .userInitiated) {
-            Footprint.calculateRegion(coordinates: coordinates, photoAssets: photos)
-        }.value
-        guard var region = computed else { return nil }
-        guard centersFootprintInVisibleTopArea else { return region }
-
-        let marker = CLLocationCoordinate2D(latitude: footprint.latitude, longitude: footprint.longitude)
-        guard marker.isRenderableMapCoordinate else { return region }
-
-        // This is the real, interactive upper map viewport. Center on the same
-        // coordinate used by the shared footprint marker.
-        region.center = marker
-        let visibleFraction = min(max(visibleMapFraction, 0.05), 1)
-        region.center.latitude -= region.span.latitudeDelta * (1 - visibleFraction) / 2
-        return region
-    }
-}
-
 extension Footprint {
     func calculateRegion(with photoAssets: [PHAsset] = []) -> MKCoordinateRegion? {
         Self.calculateRegion(coordinates: coordinates, photoAssets: photoAssets)
@@ -3585,14 +3488,5 @@ extension Footprint {
         let finalLonDelta = max(lonDelta, 0.0015)
         
         return MKCoordinateRegion(center: center, span: MKCoordinateSpan(latitudeDelta: finalLatDelta, longitudeDelta: finalLonDelta))
-    }
-}
-
-struct SpringButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed ? 0.95 : 1)
-            .opacity(configuration.isPressed ? 0.9 : 1)
-            .animation(.spring(response: 0.3, dampingFraction: 0.6), value: configuration.isPressed)
     }
 }

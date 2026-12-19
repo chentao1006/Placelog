@@ -1,13 +1,13 @@
 {
   "locale": "pt-BR",
-  "name": "Placelog",
-  "subtitle": "Diário automático de lugares",
-  "promotionalText": "Veja seu dia no mapa, relembre viagens pelas fotos e planeje o próximo passeio. O Placelog reúne visitas e atividades em uma linha do tempo.",
-  "description": "Cada lugar conta um pouco da sua história.\n\nSeu dia no mapa\nRegistre visitas automaticamente ou adicione cada uma à mão. Confira a linha do tempo e o mapa. Marque trabalho, refeições e deslocamentos ou crie suas próprias atividades.\n\nRelembre momentos\nVincule fotos às visitas ou use as imagens para completar registros antigos. Explore as cidades e os lugares por onde passou para reencontrar momentos especiais.\n\nPlaneje a viagem dia a dia\nVeja viagens agrupadas automaticamente, registre viagens passadas ou planeje a próxima. Organize as paradas de cada dia e veja o roteiro completo no mapa.\n\nConheça sua rotina\nCompare as distâncias diárias e o tempo em cada lugar. Compartilhe cartões de recordações e acompanhe a viagem pelo Apple Watch ou pela tela bloqueada.\n\nVocê decide o que registrar e compartilhar. Gerencie o registro de localização e a sincronização com o iCloud nos Ajustes.",
-  "keywords": "viagem,diário,mapa,locais,rotas,localização,fotos,lembranças,histórico,roteiro,visitas",
+  "name": "Placelog – Diário de viagens",
+  "subtitle": "Seus trajetos e fotos no mapa",
+  "promotionalText": "Use uma foto para encontrar o café das últimas férias. Veja por onde você passou naquele dia e inclua uma parada na próxima viagem.",
+  "description": "Onde ficava aquele café à beira do lago?\n\nSeu dia no mapa\nAtive o registro de localização para que o Placelog salve automaticamente os lugares que você visitou e quanto tempo ficou em cada um. Escolha uma data e acompanhe o trajeto na linha do tempo.\n\nFotos de cada lugar\nAbra uma visita para ver as fotos que tirou ali. Com fotos que incluem a localização, você também pode acrescentar viagens antigas ao histórico.\n\nMonte seu roteiro dia a dia\nReveja as viagens por ano. Para a próxima, escolha as cidades e as paradas de cada dia e ajuste a ordem das visitas com o mapa à vista.\n\nComo você usa seu tempo?\nCompare as distâncias percorridas a cada dia e o tempo dedicado ao esporte ou ao deslocamento para o trabalho. Acompanhe o progresso na Tela Bloqueada ou no Apple Watch.\n\nOs registros ficam no seu dispositivo. Você pode pausar a gravação a qualquer momento e escolher se deseja sincronizar os dados pelo iCloud.",
+  "keywords": "roteiro,localização,histórico,lugares,visitas,memórias,distância,percurso,planejamento,passeio",
   "supportURL": "https://github.com/chentao1006/Placelog",
-  "marketingURL": "https://difangke.cn",
-  "privacyPolicyURL": "https://difangke.cn/privacy.html",
+  "marketingURL": "https://placelog.ct106.com",
+  "privacyPolicyURL": "https://placelog.ct106.com/privacy.html",
   "copyright": "2026 网遐",
   "media": "en"
 }

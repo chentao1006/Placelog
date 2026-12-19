@@ -2304,104 +2304,6 @@ struct DFKShareCardView: View {
     }
 }
 
-private struct DFKShareMapMarker {
-    let coordinate: CLLocationCoordinate2D
-    let tag: String?
-    let title: String?
-}
-
-private struct DFKShareMapTraceOverlay: View {
-    let coordinates: [CLLocationCoordinate2D]
-    let markers: [DFKShareMapMarker]
-    let theme: DFKShareCardTheme
-
-    private var normalizedPoints: [CGPoint] {
-        Self.normalizedPoints(for: coordinates)
-    }
-
-    private var normalizedMarkers: [CGPoint] {
-        Self.normalizedPoints(for: markers.map(\.coordinate), reference: coordinates)
-    }
-
-    var body: some View {
-        GeometryReader { proxy in
-            let points = normalizedPoints.map {
-                CGPoint(x: $0.x * proxy.size.width, y: $0.y * proxy.size.height)
-            }
-            let markerPoints = normalizedMarkers.map {
-                CGPoint(x: $0.x * proxy.size.width, y: $0.y * proxy.size.height)
-            }
-
-            ZStack {
-                if points.count > 1 {
-                    Path { path in
-                        guard let first = points.first else { return }
-                        path.move(to: first)
-                        for point in points.dropFirst() {
-                            path.addLine(to: point)
-                        }
-                    }
-                    .stroke(theme.accent.opacity(0.92), style: StrokeStyle(lineWidth: 9, lineCap: .round, lineJoin: .round))
-                    .shadow(color: .white.opacity(theme == .dark ? 0.12 : 0.55), radius: 3, x: 0, y: 0)
-                }
-
-                ForEach(Array(markerPoints.enumerated()), id: \.offset) { index, point in
-                    markerView(for: markers.indices.contains(index) ? markers[index] : nil)
-                        .position(point)
-                }
-            }
-            .frame(width: proxy.size.width, height: proxy.size.height)
-        }
-        .allowsHitTesting(false)
-    }
-
-    private func markerView(for marker: DFKShareMapMarker?) -> some View {
-        let style = markerStyle(for: marker)
-        return ZStack {
-            Circle()
-                .fill(Color(uiColor: .systemBackground).opacity(theme == .dark ? 0.92 : 0.96))
-                .frame(width: 38, height: 38)
-                .shadow(color: .black.opacity(0.20), radius: 3, x: 0, y: 2)
-            Circle()
-                .fill(style.color)
-                .frame(width: 30, height: 30)
-            Image(systemName: style.icon)
-                .font(.system(size: 14, weight: .bold))
-                .foregroundStyle(theme == .dark ? Color.black : Color.white)
-        }
-    }
-
-    static func normalizedPoints(for coordinates: [CLLocationCoordinate2D]) -> [CGPoint] {
-        normalizedPoints(for: coordinates, reference: coordinates)
-    }
-
-    static func normalizedPoints(for coordinates: [CLLocationCoordinate2D], reference: [CLLocationCoordinate2D]) -> [CGPoint] {
-        DFKShareCardFactory.mapFallbackPoints(for: coordinates, reference: reference)
-    }
-
-    private func markerStyle(for marker: DFKShareMapMarker?) -> (icon: String, color: Color) {
-        let text = [marker?.tag, marker?.title]
-            .compactMap { $0 }
-            .joined(separator: " ")
-        if text.contains("家") || text.contains("宅") || text.contains("居") {
-            return ("house.fill", Color(red: 1.0, green: 0.80, blue: 0.05))
-        }
-        if text.contains("学") || text.contains("书") || text.contains("校") {
-            return ("book.fill", Color(red: 0.14, green: 0.68, blue: 0.95))
-        }
-        if text.contains("食") || text.contains("餐") || text.contains("饭") {
-            return ("fork.knife", Color(red: 1.0, green: 0.28, blue: 0.20))
-        }
-        if text.contains("车") || text.contains("交通") || text.contains("机场") || text.contains("站") {
-            return ("car.fill", Color(red: 0.12, green: 0.78, blue: 0.86))
-        }
-        if text.contains("运动") || text.contains("走") || text.contains("跑") {
-            return ("figure.walk", Color(red: 0.18, green: 0.78, blue: 0.38))
-        }
-        return ("mappin", theme.accent)
-    }
-}
-
 private struct DFKShareMapFallbackView: View {
     let coordinates: [CLLocationCoordinate2D]
     /// Precomputed trace (`DFKShareCardPayload.mapFallbackPoints`) when available.
@@ -3077,34 +2979,6 @@ private final class DFKShareOnceFlag: @unchecked Sendable {
 }
 
 enum DFKShareImageLoader {
-    static func loadStatisticsHeatmapImages(
-        points: [DFKMapView.HeatmapPoint],
-        completion: @escaping ((light: UIImage?, dark: UIImage?)) -> Void
-    ) {
-        Task {
-            let validPoints = points.filter { $0.coordinate.isRenderableMapCoordinate }
-            guard !validPoints.isEmpty else {
-                await MainActor.run { completion((nil, nil)) }
-                return
-            }
-            async let light = makeMapSnapshot(
-                coordinates: validPoints.map(\.coordinate),
-                markers: [],
-                style: .light,
-                drawsFootprintOverlays: false,
-                heatmapPoints: validPoints
-            )
-            async let dark = makeMapSnapshot(
-                coordinates: validPoints.map(\.coordinate),
-                markers: [],
-                style: .dark,
-                drawsFootprintOverlays: false,
-                heatmapPoints: validPoints
-            )
-            let images = await (light, dark)
-            await MainActor.run { completion(images) }
-        }
-    }
 
     static func loadShareMedia(
         assetIDs: [String],
@@ -3184,10 +3058,6 @@ enum DFKShareImageLoader {
         group.notify(queue: .main) {
             completion(accumulator.media())
         }
-    }
-
-    static func loadMapImage(coordinates: [CLLocationCoordinate2D], completion: @escaping (UIImage?) -> Void) {
-        loadMapSnapshot(coordinates: coordinates, completion: completion)
     }
 
     static func loadBackgroundMapImages(
@@ -3341,12 +3211,6 @@ enum DFKShareImageLoader {
         }
     }
 
-    static func loadHeroImage(assetIDs: [String], coordinates: [CLLocationCoordinate2D], completion: @escaping (UIImage?) -> Void) {
-        loadShareMedia(assetIDs: assetIDs, coordinates: coordinates) { media in
-            completion(media.images.first ?? media.mapImage)
-        }
-    }
-
     /// Card-sized photos for small template slots; a full 1200 px load per
     /// slot adds up quickly across a review's many photos.
     static let sampledPhotoTargetSize = CGSize(width: 720, height: 720)
@@ -3368,28 +3232,6 @@ enum DFKShareImageLoader {
     static func loadSampledImages(assetIDs: [String], limit: Int = 3) async -> DFKShareMedia {
         await withCheckedContinuation { continuation in
             loadSampledImages(assetIDs: assetIDs, limit: limit) { continuation.resume(returning: $0) }
-        }
-    }
-
-    static func loadFirstImage(assetIDs: [String], completion: @escaping (UIImage?) -> Void) {
-        loadHeroImage(assetIDs: assetIDs, coordinates: [], completion: completion)
-    }
-
-    private static func loadMapSnapshot(coordinates: [CLLocationCoordinate2D], completion: @escaping (UIImage?) -> Void) {
-        Task {
-            let validCoordinates = coordinates.filter { coordinate in
-                CLLocationCoordinate2DIsValid(coordinate) &&
-                abs(coordinate.latitude) > 0.000001 &&
-                abs(coordinate.longitude) > 0.000001
-            }
-            guard !validCoordinates.isEmpty else {
-                await MainActor.run { completion(nil) }
-                return
-            }
-            let image = await makeMapSnapshot(coordinates: validCoordinates, markers: [])
-            await MainActor.run {
-                completion(image)
-            }
         }
     }
 

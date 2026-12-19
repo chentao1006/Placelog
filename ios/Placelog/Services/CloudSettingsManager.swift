@@ -87,11 +87,6 @@ class CloudSettingsManager: ObservableObject {
         return changedKeys
     }
 
-    /// 用户手动触发：立即将本地设置推送到云端。
-    func manualSyncNow() {
-        syncAllLocalToCloud()
-    }
-    
     private func syncAllLocalToCloud() {
         for key in syncedKeys {
             syncLocalToCloud(key: key)
@@ -152,18 +147,6 @@ class CloudSettingsManager: ObservableObject {
         // 按新策略：不再自动触发脉冲，避免导致远端立即同步风暴。
     }
 
-    /// 手动触发数据同步脉冲（用于下拉刷新等用户主动操作）。
-    func triggerDataSyncPulseManual() {
-        let now = Date().timeIntervalSince1970
-        print("[CloudSettings] Triggering data sync pulse: \(now)")
-        UserDefaults.standard.set(now, forKey: "dataSyncPulse")
-        // Set it in KVS to notify other devices
-        kvs.set(now, forKey: "dataSyncPulse")
-        
-        // Also post locally so the current device can perform immediate raw data sync if needed
-        NotificationCenter.default.post(name: NSNotification.Name("RemoteDataChanged"), object: nil)
-    }
-    
     private func isEqual(_ a: Any?, _ b: Any?) -> Bool {
         if a == nil && b == nil { return true }
         guard let a = a, let b = b else { return false }

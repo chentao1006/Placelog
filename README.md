@@ -2,33 +2,33 @@
 
 [English](README.md) · [简体中文](README.zh-Hans.md) · [繁體中文](README.zh-Hant.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [Español](README.es.md) · [Português](README.pt.md)
 
-# Placelog
+# Placelog – Location Journal
 
-**The places you visit tell your story.** See your day on a map, rediscover a trip through your photos, and plan where to go next. Placelog brings your visits and activities together in one timeline.
+**Remember the café, not the address.** Find a café from last summer through a photo, see how long you stayed and add it to your next trip. Placelog keeps your visits and routes together on one map.
 
-[App Store · Previous release](https://apps.apple.com/app/id6761982162) · [Privacy](privacy.html) · [Support](https://github.com/chentao1006/Placelog/issues)
+[Placelog](https://placelog.ct106.com/?lang=en) · [App Store · Previous release](https://apps.apple.com/app/id6761982162) · [Privacy](privacy.html) · [Support](https://github.com/chentao1006/Placelog/issues)
 
 <p align="center">
-  <img src="assets/app-store/en/iPhone/01.png" width="31%" alt="Record your day">
-  <img src="assets/app-store/en/iPhone/04.png" width="31%" alt="Plan a trip, day by day">
-  <img src="assets/app-store/en/iPhone/03.png" width="31%" alt="See your patterns">
+  <img src="assets/app-store/en/iPhone/01.png" width="31%" alt="Follow your day">
+  <img src="assets/app-store/en/iPhone/04.png" width="31%" alt="Plan the next trip">
+  <img src="assets/app-store/en/iPhone/03.png" width="31%" alt="See where your time goes">
 </p>
 
 [▶ Placelog · iPhone](assets/app-store/en/video/iPhone.mp4) · [iPad](assets/app-store/en/video/iPad.mp4) · [Duo](assets/app-store/en/video/Duo.mp4)
 
 ## Features
 
-- **Record your day**  Log visits automatically or add them yourself. Follow your day on a timeline and a map. Tag a visit as work, a meal, or a commute, or create your own activities.
+- **Follow your day**  With location recording on, Placelog logs where you stop and how long you stay. Open a date to see your stops in order and trace the route between them.
 
-- **Rediscover past moments**  Link photos to visits or use them to fill in gaps in your history. Find the places and cities you visited and the memories that go with them.
+- **Find a place through a photo**  Open a visit to see the photos you took there. Photos with location data can also fill gaps in your timeline from before you started recording.
 
-- **Plan a trip, day by day**  Browse trips that Placelog groups for you, add a past journey, or plan your next one. Organize stops by day and see the full itinerary on a map.
+- **Plan the next trip**  Look back through past trips by year. For your next one, choose cities for each day, arrange your stops and check the route on the map.
 
-- **See your patterns**  Compare daily distances, see where you spend time, and create a card to share a favorite experience. Check your progress on Apple Watch or the Lock Screen.
+- **See where your time goes**  Compare time spent on different activities and distances traveled each day. Check your progress on the Lock Screen or Apple Watch.
 
 ## Privacy
 
-You choose what to record and what to share. Manage location recording and optional iCloud sync in Settings.
+You can pause recording at any time. Your journal is stored on your device. You can turn on iCloud sync in Settings.
 
 ## Upgrading from the original app
 

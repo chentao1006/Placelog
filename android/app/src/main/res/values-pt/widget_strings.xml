@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_footprint_title">Pegadas de hoje</string>
+    <string name="widget_footprint_description">Veja o trajeto, os lugares e a distância de hoje na tela inicial e navegue pelos últimos 7 dias.</string>
+    <string name="widget_footprint_preview_stats">3 lugares · 12,4 km</string>
+</resources>

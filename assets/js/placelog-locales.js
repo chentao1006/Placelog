@@ -2,29 +2,29 @@ const placelogLocales = {
   "en": {
     "label": "English",
     "name": "Placelog",
-    "subtitle": "Automatic place journal",
-    "headline": "The places you visit tell your story.",
-    "promo": "See your day on a map, rediscover a trip through your photos, and plan where to go next. Placelog brings your visits and activities together in one timeline.",
+    "subtitle": "Map your day and plan trips",
+    "headline": "Remember the café, not the address.",
+    "promo": "Find a café from last summer through a photo, see how long you stayed and add it to your next trip. Placelog keeps your visits and routes together on one map.",
     "f": [
       [
-        "Record your day",
-        "Log visits automatically or add them yourself. Follow your day on a timeline and a map. Tag a visit as work, a meal, or a commute, or create your own activities."
+        "Follow your day",
+        "With location recording on, Placelog logs where you stop and how long you stay. Open a date to see your stops in order and trace the route between them."
       ],
       [
-        "Rediscover past moments",
-        "Link photos to visits or use them to fill in gaps in your history. Find the places and cities you visited and the memories that go with them."
+        "Find a place through a photo",
+        "Open a visit to see the photos you took there. Photos with location data can also fill gaps in your timeline from before you started recording."
       ],
       [
-        "Plan a trip, day by day",
-        "Browse trips that Placelog groups for you, add a past journey, or plan your next one. Organize stops by day and see the full itinerary on a map."
+        "Plan the next trip",
+        "Look back through past trips by year. For your next one, choose cities for each day, arrange your stops and check the route on the map."
       ],
       [
-        "See your patterns",
-        "Compare daily distances, see where you spend time, and create a card to share a favorite experience. Check your progress on Apple Watch or the Lock Screen."
+        "See where your time goes",
+        "Compare time spent on different activities and distances traveled each day. Check your progress on the Lock Screen or Apple Watch."
       ]
     ],
     "privacy": "Privacy",
-    "privacyText": "You choose what to record and what to share. Manage location recording and optional iCloud sync in Settings.",
+    "privacyText": "You can pause recording at any time. Your journal is stored on your device. You can turn on iCloud sync in Settings.",
     "features": "Features",
     "trips": "Trips",
     "download": "Download",
@@ -39,29 +39,29 @@ const placelogLocales = {
   "zh-Hans": {
     "label": "简体中文",
     "name": "地方客",
-    "subtitle": "生活足迹全自动记录仪",
-    "headline": "走过的地方，就是你的生活。",
-    "promo": "地方客帮你记录去过哪里、在那里做了什么，也帮你找回值得记住的日子。从每天的足迹，到一段旅程，再到长期的出行节奏，让生活留下清晰的线索。走过的地方，就是你的生活。",
+    "subtitle": "在地图上回看每天的路线，用照片找回去过的地方",
+    "headline": "去年旅行时，那家临湖的咖啡馆在哪儿？",
+    "promo": "从一张照片找到当时去过的店，看那天还去了哪里，再把喜欢的地方排进下次行程。地方客把每天的停留、路线和照片放在同一条时间线上。",
     "f": [
       [
-        "记录每天的足迹",
-        "自动或手动记录到访地点，在时间线和地图上回看一天的经历。为足迹标记工作、用餐、通勤等活动，也可以创建自己的活动类型。"
+        "回看一天怎么走过",
+        "开启定位记录后，地方客会自动记下到过的地方和停留时长。选一天，沿着地图上的路线，就能从早到晚回看每一站。"
       ],
       [
-        "找回过去的经历",
-        "将照片与足迹关联，用照片补充过去的记录。回顾去过的地点、城市和那些值得记住的片段，让散落的日常重新连起来。"
+        "从照片找到地点",
+        "点开一次到访，看看当时拍的照片。开始记录之前的旅行，也可以用带位置信息的照片补回足迹。"
       ],
       [
-        "整理与计划行程",
-        "查看自动整理的历史行程，也可以补记过去的旅行、创建未来的计划。按天安排地点，在地图上查看整段行程。"
+        "把想去的地方排进每一天",
+        "按年份翻看过去的旅程。计划下一次出发时，逐日选择城市、调整地点顺序，在地图上看看怎么走更顺路。"
       ],
       [
-        "看见自己的节奏",
-        "从生活地图和回顾中，看看自己走过的地方。通过每日里程观察出行节奏，制作分享卡片，也可以在 Apple Watch 和锁屏上查看行程进度。"
+        "看看时间花在哪儿",
+        "对比通勤、运动和休闲各用了多少时间，看看每天走了多远。出行时，在锁屏或 Apple Watch 上就能查看进度。"
       ]
     ],
     "privacy": "隐私政策",
-    "privacyText": "你可以自己决定记录什么、分享什么。定位记录和 iCloud 同步均可在设置中管理。",
+    "privacyText": "足迹保存在本机。你可以随时暂停记录，也可以选择通过 iCloud 同步。",
     "features": "功能",
     "trips": "行程",
     "download": "下载",
@@ -76,29 +76,29 @@ const placelogLocales = {
   "zh-Hant": {
     "label": "繁體中文",
     "name": "地方客",
-    "subtitle": "自動記錄生活足跡",
-    "headline": "走過的地方，藏著你的日常。",
-    "promo": "用時間軸串起每天的足跡，在地圖上重溫旅程，透過照片找回當時的回憶，再逐日規劃下一次出發。",
+    "subtitle": "用地圖回顧每日路線，從相片找回旅途中的每一站",
+    "headline": "還記得上次旅行時，湖邊那間咖啡店在哪裡嗎？",
+    "promo": "翻到一張相片，就能找回當時去過的店，看看那天還走了哪些地方，再把喜歡的景點排進下次行程。",
     "f": [
       [
-        "記錄每天的足跡",
-        "自動記錄到訪的地點，也能手動補上。對照地圖和時間軸回顧一天，標記工作、用餐、通勤，或自訂活動類型。"
+        "沿著時間軸回顧一天",
+        "開啟定位記錄後，地方客會自動記下你去過的地方和停留時間。選個日期，對照地圖上的路線，從早到晚重溫每一站。"
       ],
       [
-        "找回過去的時光",
-        "將照片連結到足跡，也能用照片補上過去的紀錄。重訪去過的城市和地點，找回當時的回憶。"
+        "從相片找回地點",
+        "點開一筆造訪記錄，就能看到當時拍的相片。開始記錄之前的旅程，也能用帶有位置資訊的相片補上足跡。"
       ],
       [
-        "整理與規劃旅程",
-        "查看自動整理的旅程，補記過去的旅行，或逐日安排下一趟旅程的停靠點，在地圖上查看完整路線。"
+        "逐日安排行程",
+        "按年份瀏覽過去的旅程。規劃下次旅行時，為每天選擇城市、調整景點順序，在地圖上確認怎麼走最順路。"
       ],
       [
         "看看時間花在哪裡",
-        "比較每日里程，看看自己最常停留的地方。製作分享卡片，或在 Apple Watch 和鎖定畫面查看行程進度。"
+        "比較通勤、運動和休閒的時間，查看每天的移動距離。出門在外，也能從鎖定畫面或 Apple Watch 掌握行程進度。"
       ]
     ],
     "privacy": "隱私權政策",
-    "privacyText": "由你決定要記錄和分享什麼。可在設定中管理定位紀錄與 iCloud 同步。",
+    "privacyText": "足跡儲存在裝置上。你可以隨時暫停記錄，也能自行選擇是否透過 iCloud 同步。",
     "features": "功能",
     "trips": "旅程",
     "download": "下載",
@@ -113,29 +113,29 @@ const placelogLocales = {
   "ja": {
     "label": "日本語",
     "name": "Placelog",
-    "subtitle": "訪れた場所を自動で記録",
-    "headline": "歩いた道から、一日がよみがえる。",
-    "promo": "訪れた場所とそこでの活動をタイムラインに。地図と写真で旅を振り返り、次の旅行は一日ずつ計画できます。",
+    "subtitle": "訪れた場所を自動で記録。写真と地図で旅を振り返る",
+    "headline": "あの旅で立ち寄ったカフェ、どこだっけ？",
+    "promo": "写真を手がかりに、もう一度行きたいお店を探してみませんか。立ち寄った場所や移動ルートを地図で振り返り、次の旅の予定に加えられます。",
     "f": [
       [
-        "一日の足取りを記録",
-        "訪れた場所を自動で記録し、手動でも追加できます。地図とタイムラインを見ながら、仕事や食事、通勤などの活動を設定。自分だけの分類も作れます。"
+        "一日の足取りをたどる",
+        "位置情報の記録をオンにすると、訪れた場所と滞在時間が自動で残ります。日付を選ぶと、その日の行き先をタイムラインと地図で確認できます。"
       ],
       [
         "写真から思い出を探す",
-        "写真を訪問記録に結び付けたり、写真から過去の記録を補ったりできます。訪れた街や場所から、あの日の思い出をたどれます。"
+        "訪問先をタップすると、そこで撮った写真が並びます。位置情報付きの写真があれば、記録を始める前の旅も振り返れます。"
       ],
       [
-        "一日ずつ旅を計画",
-        "自動でまとめられた旅を振り返り、過去の旅行を追加。次の旅行は日ごとに訪問先を並べて、ルート全体を地図で確認できます。"
+        "旅の予定を一日ずつ立てる",
+        "これまでの旅は年ごとに一覧で表示。次の旅は、日ごとに都市と立ち寄り先を選び、地図を見ながら回る順番を決められます。"
       ],
       [
-        "暮らしのリズムを知る",
-        "毎日の移動距離や滞在時間を比較し、思い出をカードにして共有。Apple Watch やロック画面でも旅の進み具合を確認できます。"
+        "時間の使い方を見直す",
+        "通勤や運動にかけた時間、一日ごとの移動距離を比較できます。旅行中はロック画面や Apple Watch でも進み具合を確認できます。"
       ]
     ],
     "privacy": "プライバシー",
-    "privacyText": "何を記録し、何を共有するかは自分で選べます。位置情報の記録と iCloud 同期は設定で管理できます。",
+    "privacyText": "記録は端末に保存され、いつでも一時停止できます。iCloud 同期は任意です。",
     "features": "機能",
     "trips": "旅行",
     "download": "ダウンロード",
@@ -150,29 +150,29 @@ const placelogLocales = {
   "ko": {
     "label": "한국어",
     "name": "Placelog",
-    "subtitle": "방문한 장소를 자동으로 기록",
-    "headline": "걸어온 길에서 하루를 돌아보세요.",
-    "promo": "방문한 장소와 활동이 하나의 타임라인에 모입니다. 지도와 사진으로 지난 여행을 되돌아보고 다음 여행을 하루씩 계획하세요.",
+    "subtitle": "방문한 곳을 자동으로 기록하고 사진으로 돌아보세요",
+    "headline": "지난 여행에서 들렀던 그 카페, 어디였을까요?",
+    "promo": "사진 한 장으로 다시 가고 싶은 곳을 찾아보세요. 그날 들른 장소와 이동 경로를 지도에서 확인하고 다음 여행 일정에 넣을 수 있어요.",
     "f": [
       [
-        "하루의 발자취 기록",
-        "방문한 장소를 자동으로 기록하거나 직접 추가하세요. 지도와 타임라인에서 하루를 돌아보고 업무, 식사, 출퇴근 등 활동을 지정하거나 새 유형을 만들 수 있습니다."
+        "하루를 지도에서 돌아보기",
+        "위치 기록을 켜면 방문한 장소와 머문 시간이 자동으로 기록돼요. 날짜를 선택하면 그날의 동선을 지도와 타임라인에서 한눈에 볼 수 있어요."
       ],
       [
-        "사진으로 만나는 추억",
-        "방문 기록에 사진을 연결하거나 사진으로 빠진 기록을 채우세요. 다녀온 도시와 장소를 따라 소중한 순간을 다시 찾을 수 있습니다."
+        "사진으로 장소 찾기",
+        "방문 기록을 열면 그곳에서 찍은 사진이 모여 있어요. 위치 정보가 담긴 사진으로 기록을 시작하기 전의 여행도 일지에 남길 수 있어요."
       ],
       [
-        "하루씩 여행 계획하기",
-        "자동으로 정리된 여행을 확인하고 지난 여행을 추가하세요. 다음 여행은 날짜별로 방문지를 정하고 전체 경로를 지도에서 살펴볼 수 있습니다."
+        "하루씩 여행 계획 세우기",
+        "지난 여행을 연도별로 살펴보세요. 다음 여행은 날짜별로 도시와 방문할 곳을 고르고 지도를 보며 순서를 바꿔 보세요."
       ],
       [
-        "생활 패턴 살펴보기",
-        "날마다 이동한 거리와 자주 머문 장소를 비교하고 추억을 카드로 공유하세요. Apple Watch와 잠금 화면에서도 여행 진행 상황을 확인할 수 있습니다."
+        "어디에 시간을 썼을까요?",
+        "출퇴근이나 운동에 쓴 시간과 하루 이동 거리를 비교해 보세요. 여행 중에는 잠금 화면이나 Apple Watch에서 진행 상황을 확인할 수 있어요."
       ]
     ],
     "privacy": "개인정보 처리방침",
-    "privacyText": "무엇을 기록하고 공유할지 직접 결정하세요. 설정에서 위치 기록과 iCloud 동기화를 관리할 수 있습니다.",
+    "privacyText": "기록은 기기에 저장되며 언제든지 일시 정지할 수 있어요. iCloud 동기화는 선택 사항이에요.",
     "features": "기능",
     "trips": "여행",
     "download": "다운로드",
@@ -187,29 +187,29 @@ const placelogLocales = {
   "de": {
     "label": "Deutsch",
     "name": "Placelog",
-    "subtitle": "Dein Ortstagebuch",
-    "headline": "Jeder Ort erzählt von deinem Tag.",
-    "promo": "Sieh deinen Tag auf der Karte, finde Reisen anhand deiner Fotos wieder und plane die nächste Etappe. Placelog verbindet Orte und Aktivitäten in einer Zeitleiste.",
+    "subtitle": "Orte automatisch festhalten",
+    "headline": "Wo war noch mal das kleine Café am See?",
+    "promo": "Ein Foto hilft dir, das Café vom letzten Urlaub wiederzufinden. Auf der Karte siehst du, wo du an dem Tag noch warst, und kannst den nächsten Besuch planen.",
     "f": [
       [
         "Dein Tag auf der Karte",
-        "Lass Besuche automatisch erfassen oder trage sie selbst ein. Ordne ihnen Arbeit, Essen oder Pendeln zu und erstelle eigene Aktivitäten. Karte und Zeitleiste zeigen deinen Tagesablauf."
+        "Wenn du die Standortaufzeichnung aktivierst, hält Placelog automatisch fest, wo du warst und wie lange du geblieben bist. Wähle ein Datum und folge deiner Route von Station zu Station."
       ],
       [
-        "Momente wiederfinden",
-        "Verknüpfe Fotos mit Besuchen oder ergänze frühere Einträge anhand deiner Bilder. Über Orte und Städte findest du besondere Momente wieder."
+        "Erinnerungen in Fotos",
+        "Tippe auf einen Besuch, um die Fotos von dort anzusehen. Mit Fotos, die Standortdaten enthalten, kannst du auch frühere Reisen in deiner Zeitleiste ergänzen."
       ],
       [
-        "Reisen Tag für Tag planen",
-        "Blättere durch automatisch zusammengestellte Reisen, trage frühere Ausflüge nach oder plane neue. Lege für jeden Tag Stationen fest und sieh dir die ganze Route auf der Karte an."
+        "Die nächste Reise planen",
+        "Blättere nach Jahren durch vergangene Reisen. Wähle für jeden Reisetag Städte und Ziele aus und lege auf der Karte fest, in welcher Reihenfolge du sie besuchst."
       ],
       [
-        "Dein Alltag in Zahlen",
-        "Vergleiche tägliche Strecken und Aufenthaltszeiten. Teile Erinnerungen als Karte und verfolge deine Reise auf der Apple Watch oder dem Sperrbildschirm."
+        "Wofür nimmst du dir Zeit?",
+        "Vergleiche deine täglichen Strecken und die Zeit, die du beim Pendeln oder beim Sport verbringst. Unterwegs siehst du deinen Fortschritt auf dem Sperrbildschirm oder der Apple Watch."
       ]
     ],
     "privacy": "Datenschutz",
-    "privacyText": "Du entscheidest, was du festhältst und teilst. Standortaufzeichnung und iCloud-Synchronisierung lassen sich in den Einstellungen verwalten.",
+    "privacyText": "Deine Aufzeichnungen bleiben auf deinem Gerät. Du kannst die Aufnahme jederzeit pausieren und die Synchronisierung über iCloud auf Wunsch aktivieren.",
     "features": "Funktionen",
     "trips": "Reisen",
     "download": "Laden",
@@ -224,29 +224,29 @@ const placelogLocales = {
   "fr": {
     "label": "Français",
     "name": "Placelog",
-    "subtitle": "Carnet de lieux automatique",
-    "headline": "Chaque lieu raconte un peu de votre vie.",
-    "promo": "Retrouvez votre journée sur une carte, revivez un voyage en photos et préparez le suivant. Placelog réunit vos visites et vos activités sur un même fil.",
+    "subtitle": "Vos étapes sur la carte",
+    "headline": "Où était ce petit café au bord du lac ?",
+    "promo": "Une photo suffit pour retrouver le café de vos vacances. Revoyez le parcours de cette journée et ajoutez une étape à votre prochain séjour.",
     "f": [
       [
         "Votre journée sur la carte",
-        "Enregistrez vos visites automatiquement ou ajoutez-les à la main. Sur la carte et dans la chronologie, associez travail, repas ou trajets à vos visites, ou créez vos propres activités."
+        "Activez l’enregistrement de votre position pour que Placelog note automatiquement vos arrêts et leur durée. Choisissez une date pour suivre votre itinéraire dans l’ordre de vos visites."
       ],
       [
-        "Retrouvez un souvenir",
-        "Associez vos photos à des visites ou complétez vos journées passées à partir des images. Explorez les villes et les lieux visités pour retrouver un moment précis."
+        "Vos souvenirs en photos",
+        "Ouvrez une visite pour voir les photos prises sur place. Les photos géolocalisées permettent aussi de compléter votre historique avec des voyages plus anciens."
       ],
       [
-        "Un voyage, jour après jour",
-        "Revoyez les voyages regroupés automatiquement, ajoutez un ancien séjour ou préparez le prochain. Choisissez les étapes de chaque journée et visualisez tout le parcours sur la carte."
+        "Un itinéraire jour par jour",
+        "Retrouvez vos voyages classés par année. Pour le prochain, choisissez les villes et les étapes de chaque journée, puis ajustez leur ordre en consultant la carte."
       ],
       [
-        "Votre rythme au quotidien",
-        "Comparez les distances et le temps passé dans vos lieux préférés. Partagez une carte souvenir et suivez votre progression sur l’Apple Watch ou l’écran verrouillé."
+        "Du temps pour chaque activité",
+        "Comparez les distances parcourues chaque jour et le temps consacré aux trajets ou au sport. Suivez votre progression sur l’écran verrouillé ou sur votre Apple Watch."
       ]
     ],
     "privacy": "Confidentialité",
-    "privacyText": "Vous choisissez ce que vous enregistrez et partagez. Gérez la localisation et la synchronisation iCloud dans les réglages.",
+    "privacyText": "Vos données sont enregistrées sur votre appareil. Vous pouvez suspendre l’enregistrement à tout moment et choisir de synchroniser vos visites avec iCloud.",
     "features": "Fonctions",
     "trips": "Voyages",
     "download": "Télécharger",
@@ -261,29 +261,29 @@ const placelogLocales = {
   "es": {
     "label": "Español",
     "name": "Placelog",
-    "subtitle": "Diario automático de lugares",
-    "headline": "Cada lugar cuenta parte de tu historia.",
-    "promo": "Sigue tu día en el mapa, revive un viaje con tus fotos y organiza la próxima salida. Placelog reúne tus visitas y actividades en una cronología.",
+    "subtitle": "Tus rutas y fotos en el mapa",
+    "headline": "¿Dónde estaba aquel café junto al lago?",
+    "promo": "Encuentra el café de tus últimas vacaciones a partir de una foto. Repasa el recorrido de aquel día y añade una parada a tu próximo viaje.",
     "f": [
       [
         "Tu día en el mapa",
-        "Registra tus visitas de forma automática o añádelas a mano. Consulta el mapa y la cronología. Asigna actividades como trabajo, comida o desplazamientos y crea tus propias categorías."
+        "Activa el registro de ubicación para que Placelog guarde automáticamente dónde paras y cuánto tiempo te quedas. Elige una fecha y sigue tu recorrido en orden cronológico."
       ],
       [
-        "Recupera tus recuerdos",
-        "Vincula fotos a tus visitas o completa tu historial con imágenes. Busca entre los lugares y las ciudades que visitaste para volver a esos momentos."
+        "Recuerdos de cada lugar",
+        "Abre una visita para ver las fotos que hiciste allí. Con las fotos que incluyen la ubicación también puedes completar tu historial con viajes anteriores."
       ],
       [
-        "Organiza tu viaje por días",
-        "Consulta los viajes agrupados automáticamente, añade uno anterior o prepara el siguiente. Ordena las paradas de cada día y consulta el itinerario completo en el mapa."
+        "Organiza el viaje día a día",
+        "Consulta tus viajes por año. Elige las ciudades y las paradas de cada día y cambia el orden de las visitas mientras miras el mapa."
       ],
       [
-        "Conoce tus rutinas",
-        "Compara las distancias diarias y el tiempo que pasas en cada lugar. Comparte una tarjeta de recuerdo y sigue tu viaje en el Apple Watch o la pantalla de bloqueo."
+        "¿A qué dedicas tu tiempo?",
+        "Compara las distancias que recorres cada día y el tiempo que dedicas al deporte o a ir al trabajo. Sigue tu recorrido en la pantalla de bloqueo o en el Apple Watch."
       ]
     ],
     "privacy": "Privacidad",
-    "privacyText": "Tú decides qué registrar y compartir. Gestiona el registro de ubicación y la sincronización con iCloud en Ajustes.",
+    "privacyText": "Tus registros se guardan en el dispositivo. Puedes pausarlos cuando quieras y activar la sincronización con iCloud si lo deseas.",
     "features": "Funciones",
     "trips": "Viajes",
     "download": "Descargar",
@@ -298,29 +298,29 @@ const placelogLocales = {
   "pt": {
     "label": "Português",
     "name": "Placelog",
-    "subtitle": "Diário automático de lugares",
-    "headline": "Cada lugar conta um pouco da sua história.",
-    "promo": "Veja seu dia no mapa, relembre viagens pelas fotos e planeje o próximo passeio. O Placelog reúne visitas e atividades em uma linha do tempo.",
+    "subtitle": "Seus trajetos e fotos no mapa",
+    "headline": "Onde ficava aquele café à beira do lago?",
+    "promo": "Use uma foto para encontrar o café das últimas férias. Veja por onde você passou naquele dia e inclua uma parada na próxima viagem.",
     "f": [
       [
         "Seu dia no mapa",
-        "Registre visitas automaticamente ou adicione cada uma à mão. Confira a linha do tempo e o mapa. Marque trabalho, refeições e deslocamentos ou crie suas próprias atividades."
+        "Ative o registro de localização para que o Placelog salve automaticamente os lugares que você visitou e quanto tempo ficou em cada um. Escolha uma data e acompanhe o trajeto na linha do tempo."
       ],
       [
-        "Relembre momentos",
-        "Vincule fotos às visitas ou use as imagens para completar registros antigos. Explore as cidades e os lugares por onde passou para reencontrar momentos especiais."
+        "Fotos de cada lugar",
+        "Abra uma visita para ver as fotos que tirou ali. Com fotos que incluem a localização, você também pode acrescentar viagens antigas ao histórico."
       ],
       [
-        "Planeje a viagem dia a dia",
-        "Veja viagens agrupadas automaticamente, registre viagens passadas ou planeje a próxima. Organize as paradas de cada dia e veja o roteiro completo no mapa."
+        "Monte seu roteiro dia a dia",
+        "Reveja as viagens por ano. Para a próxima, escolha as cidades e as paradas de cada dia e ajuste a ordem das visitas com o mapa à vista."
       ],
       [
-        "Conheça sua rotina",
-        "Compare as distâncias diárias e o tempo em cada lugar. Compartilhe cartões de recordações e acompanhe a viagem pelo Apple Watch ou pela tela bloqueada."
+        "Como você usa seu tempo?",
+        "Compare as distâncias percorridas a cada dia e o tempo dedicado ao esporte ou ao deslocamento para o trabalho. Acompanhe o progresso na Tela Bloqueada ou no Apple Watch."
       ]
     ],
     "privacy": "Privacidade",
-    "privacyText": "Você decide o que registrar e compartilhar. Gerencie o registro de localização e a sincronização com o iCloud nos Ajustes.",
+    "privacyText": "Os registros ficam no seu dispositivo. Você pode pausar a gravação a qualquer momento e escolher se deseja sincronizar os dados pelo iCloud.",
     "features": "Recursos",
     "trips": "Viagens",
     "download": "Baixar",

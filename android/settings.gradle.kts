@@ -36,5 +36,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "DiFangKe"
+rootProject.name = "Placelog"
 include(":app")

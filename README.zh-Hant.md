@@ -2,15 +2,15 @@
 
 [English](README.md) · [简体中文](README.zh-Hans.md) · [繁體中文](README.zh-Hant.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [Español](README.es.md) · [Português](README.pt.md)
 
-# 地方客
+# 地方客 – 自動記錄生活足跡
 
-**走過的地方，藏著你的日常。** 用時間軸串起每天的足跡，在地圖上重溫旅程，透過照片找回當時的回憶，再逐日規劃下一次出發。
+**還記得上次旅行時，湖邊那間咖啡店在哪裡嗎？** 翻到一張相片，就能找回當時去過的店，看看那天還走了哪些地方，再把喜歡的景點排進下次行程。
 
-[App Store · 舊版下載](https://apps.apple.com/app/id6761982162) · [隱私權政策](privacy.html) · [聯絡支援](https://github.com/chentao1006/Placelog/issues)
+[地方客](https://placelog.ct106.com/?lang=zh-Hant) · [App Store · 舊版下載](https://apps.apple.com/app/id6761982162) · [隱私權政策](privacy.html) · [聯絡支援](https://github.com/chentao1006/Placelog/issues)
 
 <p align="center">
-  <img src="assets/app-store/zh-Hans/iPhone/01-自动记录足迹.png" width="31%" alt="記錄每天的足跡">
-  <img src="assets/app-store/zh-Hans/iPhone/04-看清下一站.png" width="31%" alt="整理與規劃旅程">
+  <img src="assets/app-store/zh-Hans/iPhone/01-自动记录足迹.png" width="31%" alt="沿著時間軸回顧一天">
+  <img src="assets/app-store/zh-Hans/iPhone/04-看清下一站.png" width="31%" alt="逐日安排行程">
   <img src="assets/app-store/zh-Hans/iPhone/03-时间都去哪了.png" width="31%" alt="看看時間花在哪裡">
 </p>
 
@@ -18,17 +18,17 @@
 
 ## 功能
 
-- **記錄每天的足跡**  自動記錄到訪的地點，也能手動補上。對照地圖和時間軸回顧一天，標記工作、用餐、通勤，或自訂活動類型。
+- **沿著時間軸回顧一天**  開啟定位記錄後，地方客會自動記下你去過的地方和停留時間。選個日期，對照地圖上的路線，從早到晚重溫每一站。
 
-- **找回過去的時光**  將照片連結到足跡，也能用照片補上過去的紀錄。重訪去過的城市和地點，找回當時的回憶。
+- **從相片找回地點**  點開一筆造訪記錄，就能看到當時拍的相片。開始記錄之前的旅程，也能用帶有位置資訊的相片補上足跡。
 
-- **整理與規劃旅程**  查看自動整理的旅程，補記過去的旅行，或逐日安排下一趟旅程的停靠點，在地圖上查看完整路線。
+- **逐日安排行程**  按年份瀏覽過去的旅程。規劃下次旅行時，為每天選擇城市、調整景點順序，在地圖上確認怎麼走最順路。
 
-- **看看時間花在哪裡**  比較每日里程，看看自己最常停留的地方。製作分享卡片，或在 Apple Watch 和鎖定畫面查看行程進度。
+- **看看時間花在哪裡**  比較通勤、運動和休閒的時間，查看每天的移動距離。出門在外，也能從鎖定畫面或 Apple Watch 掌握行程進度。
 
 ## 隱私權政策
 
-由你決定要記錄和分享什麼。可在設定中管理定位紀錄與 iCloud 同步。
+足跡儲存在裝置上。你可以隨時暫停記錄，也能自行選擇是否透過 iCloud 同步。
 
 ## 從舊版移轉
 

@@ -1215,14 +1215,6 @@ final class DFKMapSnapshotCache {
         scheduleCleanupIfNeeded(force: false)
     }
 
-    func removeImage(for key: String) {
-        memoryCache.removeObject(forKey: key as NSString)
-        let url = cacheURL(for: key)
-        ioQueue.async {
-            try? FileManager.default.removeItem(at: url)
-        }
-    }
-
     func removeAllMemoryImages() {
         memoryCache.removeAllObjects()
     }
@@ -1564,7 +1556,6 @@ extension EnvironmentValues {
 }
 
 struct DFKMapView: View {
-    @Environment(\.momentMap) private var momentMap
     @Environment(\.pastMemoryPresentation) private var pastMemoryPresentation
     @Binding var cameraPosition: MapCameraPosition
     var isInteractive: Bool = false
@@ -2393,7 +2384,6 @@ struct DFKMapView: View {
                                     }
                                 }
                                 .onMapCameraChange(frequency: .continuous) { context in
-                                    if let momentMap, !momentMap.targets.isEmpty { momentMap.cameraRevision &+= 1 }
                                     onCameraChanging?(context.camera, context.region)
                                 }
                                 .onMapCameraChange(frequency: .onEnd) { context in
@@ -2431,11 +2421,6 @@ struct DFKMapView: View {
                                         }
                                         MapCompass()
                                         MapScaleView()
-                                    }
-                                }
-                                .overlay {
-                                    if let momentMap, !momentMap.targets.isEmpty {
-                                        MomentMapOverlay(state: momentMap, proxy: mapProxy, window: mapWindowInsets)
                                     }
                                 }
                                 .safeAreaPadding(.top, currentTopSafeAreaInset)
@@ -4184,34 +4169,6 @@ extension Array where Element == CLLocationCoordinate2D {
         return longestRun.distanceMidpoint
     }
 
-    /// 寻找给定坐标点在该数组中距离最近的元素索引
-    func indexOfClosestPoint(to target: CLLocationCoordinate2D) -> Int {
-        var minDistanceSq = Double.infinity
-        var index = 0
-        for (i, p) in enumerated() {
-            let dLat = p.latitude - target.latitude
-            let dLon = p.longitude - target.longitude
-            let distSq = dLat * dLat + dLon * dLon
-            if distSq < minDistanceSq {
-                minDistanceSq = distSq
-                index = i
-            }
-        }
-        return index
-    }
-    
-    /// 从当前轨迹中截取从 start 点到 end 点对应的子路段
-    func subpath(from start: CLLocationCoordinate2D, to end: CLLocationCoordinate2D) -> [CLLocationCoordinate2D] {
-        guard count >= 2 else { return [] }
-        let startIndex = self.indexOfClosestPoint(to: start)
-        let endIndex = self.indexOfClosestPoint(to: end)
-        
-        let lower = Swift.min(startIndex, endIndex)
-        let upper = Swift.max(startIndex, endIndex)
-        
-        guard upper - lower >= 1 else { return [] }
-        return Array(self[lower...upper])
-    }
 }
 
 

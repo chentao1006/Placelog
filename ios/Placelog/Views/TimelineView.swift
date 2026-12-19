@@ -308,13 +308,6 @@ private final class ContinuousTimelineCache {
 /// Owns record data and map coordination. The app shell chooses where its
 /// map and record surfaces are hosted; this feature does not own app navigation.
 struct TimelineScene<Content: View>: View {
-    let tripContainer: ModelContainer?
-    let moments: MomentPresentation
-    let showingDashboard: Bool
-    @AppStorage("momentHistory") private var showsHistory = true
-    @AppStorage("momentForecast") private var showsForecast = true
-    @AppStorage("momentDay") private var memoryDay = MemoryDay.automatic
-    @AppStorage("momentCustom") private var memoryCustom = Date.distantPast.timeIntervalSince1970
     var initialDate: Date?
     let isActive: Bool
     let isSideBySide: Bool
@@ -1230,7 +1223,6 @@ struct TimelineScene<Content: View>: View {
     @ViewBuilder
     private var timelineNavigationContent: some View {
         TimelineView(
-            moments: moments,
             dates: timelineDates,
             timelinesByDate: timelinesByDate,
             initialTimelineLoadCompleted: hasCompletedInitialTimelineLoad,
@@ -1276,7 +1268,6 @@ struct TimelineScene<Content: View>: View {
             isActive: isActive,
             selectedMapPhotoAssetID: $selectedMapPhotoAssetID
         )
-        .modifier(MomentSheet(state: moments, trips: tripContainer, open: openDate))
         // The same native sheet hosts navigation on both iPhone and iPad.
         // It is therefore the common presenter for a persisted denied location
         // permission on every layout.
@@ -1289,7 +1280,6 @@ struct TimelineScene<Content: View>: View {
         GeometryReader { geometry in
             ZStack(alignment: .bottom) {
                 mapContent
-                    .environment(\.momentMap, moments)
                 if isPreparingDayPlayback {
                     ProgressView("正在准备全天轨迹…")
                         .padding(.horizontal, 16)
@@ -1480,82 +1470,7 @@ struct TimelineScene<Content: View>: View {
     }
 
     var body: some View {
-        let timelineEligible = Calendar.current.isDateInToday(activeTimelineDate) && dayPlaybackDate == nil &&
-            selectedFootprint == nil && selectedTransport == nil && selectedFootprintGroup == nil
-        let options = MomentOptions(
-            enabled: isActive && scenePhase == .active && hasCompletedInitialTimelineLoad &&
-                (showingDashboard || timelineEligible),
-            timelineDate: showingDashboard ? Calendar.current.startOfDay(for: .now) : activeTimelineDate,
-            currentPlaceID: locationManager.matchedPlace?.placeID,
-            past: !showingDashboard && showsHistory && !moments.hidden.contains(.history),
-            future: showsForecast && isTrackingEnabled,
-            selection: memoryDay, custom: Date(timeIntervalSince1970: memoryCustom), revision: moments.revision, hidden: moments.hidden)
         timelineSceneSystemEvents
-            .onChange(of: isSideBySide, initial: true) { _, columns in moments.columns = columns }
-            .onChange(of: isActive) { _, active in
-                if !active { moments.hidden.removeAll() }
-                else { moments.revision &+= 1 }
-            }
-            .onChange(of: scenePhase) { _, phase in
-                if phase == .active { moments.revision &+= 1 }
-            }
-            .onChange(of: locationManager.uiIsMoving) { _, _ in
-                if options.enabled && options.future { moments.revision &+= 1 }
-            }
-            .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave).receive(on: RunLoop.main)) { note in
-                guard options.enabled, options.future, let tripContainer,
-                      (note.object as? ModelContext)?.container === tripContainer else { return }
-                moments.revision &+= 1
-            }
-            .onChange(of: moments.history?.id) { _, _ in
-                guard let request = moments.history else { return }
-                moments.history = nil
-                openDate(request)
-            }
-            .onChange(of: moments.photo) { _, asset in
-                guard let asset else { return }
-                moments.photo = nil
-                selectedMapPhotoAssetID = asset
-            }
-            .onChange(of: moments.focus?.id) { _, _ in
-                guard let target = moments.focus else { return }
-                moments.focus = nil
-                lockVisibleTimelineMapForInteraction()
-                Task { @MainActor in
-                    let coordinate = target.coordinate
-                    let targetSpan = displayedMapRegion?.span ?? renderedMapRegion?.span
-                    let region = await Task.detached(priority: .userInitiated) {
-                        let local = [coordinate].boundingRegion(paddingFactor: 1.4)
-                        guard let targetSpan, let local else { return local }
-                        return MKCoordinateRegion(center: coordinate, span: MKCoordinateSpan(
-                            latitudeDelta: min(targetSpan.latitudeDelta, local.span.latitudeDelta),
-                            longitudeDelta: min(targetSpan.longitudeDelta, local.span.longitudeDelta)))
-                    }.value
-                    guard let targetRegion = await adjustedMapRegion(fromBoundingRegion: region),
-                          isActive, dayPlaybackDate == nil, Calendar.current.isDateInToday(activeTimelineDate) else { return }
-                    if accessibilityReduceMotion {
-                        animateMapCameraForDetent(to: targetRegion)
-                    } else {
-                        moveMapCamera(to: targetRegion, animated: true)
-                    }
-                    moments.show(target)
-                }
-            }
-            .task(id: options) {
-                guard options.enabled, options.past || options.future else {
-                    moments.targets = []
-                    return
-                }
-                while !Task.isCancelled {
-                    let result = await moments.reader.read(options, core: modelContext.container,
-                        trips: tripContainer, location: locationManager.lastLocation,
-                        anchor: locationManager.potentialStopStartLocation, moving: locationManager.uiIsMoving,
-                        dates: availableTimelineDates)
-                    guard !Task.isCancelled else { return }
-                    moments.targets = result
-                    try? await Task.sleep(for: .seconds(AppConfig.shared.currentStayRefreshInterval))
-                }
-            }
     }
 
     private var timelineSceneLifecycle: AnyView {
@@ -1816,7 +1731,6 @@ struct TimelineScene<Content: View>: View {
             guard !Task.isCancelled else { return }
             reloadLoadedTimeline()
             _ = await refreshAvailableTimelineDateCache()
-            moments.revision &+= 1
         }
     }
 
@@ -2478,8 +2392,7 @@ struct TimelineScene<Content: View>: View {
         var cityNames: [String] = []
         for index in chronologicalOrder {
             guard case .footprint(let footprint, _) = entries[index],
-                  let cityName = footprint.cityName?.trimmingCharacters(in: .whitespacesAndNewlines),
-                  !cityName.isEmpty,
+                  let cityName = ConfiguredTripCity.displayName(footprint.cityName, countryCode: footprint.countryCode),
                   seenCityNames.insert(cityName).inserted else { continue }
             cityNames.append(cityName)
         }
@@ -3073,15 +2986,6 @@ struct TimelineScene<Content: View>: View {
         }
     }
 
-    private func unlockVisibleTimelineMapAfterInteraction() {
-        guard mapInteractionLockedVisibleDates != nil else {
-            refreshVisibleTimelineMap()
-            return
-        }
-        mapInteractionLockedVisibleDates = nil
-        refreshVisibleTimelineMap(delayNanoseconds: 120_000_000)
-    }
-
     private func refreshVisibleTimelineMap(for visibleDates: Set<Date>? = nil, delayNanoseconds: UInt64 = 360_000_000) {
         guard isActive else { return }
         guard isSideBySide || mapInteractionLockedVisibleDates == nil else { return }
@@ -3568,7 +3472,6 @@ struct TimelineScene<Content: View>: View {
 
 
 private struct TimelineView: View {
-    let moments: MomentPresentation
     private enum ScrollTarget: Hashable {
         case date(Date)
         case now
@@ -4554,8 +4457,10 @@ private struct TimelineView: View {
                             .font(.system(size: 10, weight: .bold))
                             .foregroundColor(.secondary.opacity(0.5))
                     }
-                    Text(limitedSecondaryHeader)
+                    Text(secondaryHeader)
                         .font(.caption)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
                         .foregroundColor(.secondary)
                 }
                 .foregroundColor(.primary)
@@ -4893,13 +4798,6 @@ private struct TimelineView: View {
         return cityNames.isEmpty ? weekdayRange : "\(weekdayRange) · \(cityNames.joined(separator: "、"))"
     }
 
-    private var limitedSecondaryHeader: String {
-        let characterLimit = 16
-        let header = secondaryHeader
-        guard header.count > characterLimit else { return header }
-        return String(header.prefix(characterLimit)) + "…"
-    }
-
     private func timelineDateSecondaryTitleWithCity(for display: Date) -> String {
         let dateTitle = timelineDateSecondaryTitle(for: display)
         let cityNames = uniqueTimelineCityNames(for: [display])
@@ -5092,31 +4990,6 @@ private struct TimelineView: View {
             }
         }
         return content
-    }
-
-    private func bottomVisibleDate(in frames: [Date: CGRect], viewportHeight: CGFloat) -> Date? {
-        let bandTop: CGFloat = 52
-        let bottomContentProbeY = max(bandTop, viewportHeight - 132)
-        var probeDate: Date?
-        var probeMinY = -CGFloat.infinity
-        var fallbackDate: Date?
-        var fallbackMinY = -CGFloat.infinity
-
-        for (date, frame) in frames {
-            if frame.minY <= bottomContentProbeY,
-               frame.maxY >= bottomContentProbeY,
-               frame.minY > probeMinY {
-                probeDate = date
-                probeMinY = frame.minY
-            }
-            if frame.maxY > bandTop,
-               frame.minY < viewportHeight,
-               frame.minY > fallbackMinY {
-                fallbackDate = date
-                fallbackMinY = frame.minY
-            }
-        }
-        return probeDate ?? fallbackDate
     }
 
     private func headerVisibleDate(in frames: [Date: CGRect], viewportHeight: CGFloat) -> Date? {
@@ -5386,7 +5259,6 @@ private struct TimelineView: View {
                 case .currentStay:
                     CurrentStayTimelineCard(locationManager: locationManager, openDashboard: openDashboard)
                         .id(ScrollTarget.now)
-                    MomentRows(state: moments)
                         
                     if !isImportantPlaceGuideDismissed && !allPlaces.contains(where: { $0.isUserDefined }) {
                         HStack(alignment: .top, spacing: 0) {
@@ -8045,28 +7917,12 @@ private struct ContinuousTimelineRow: View {
         }
     }
 
-    private var markerForeground: Color {
-        item.isTransport ? .dfkAccent : (colorScheme == .dark ? .black : .white)
-    }
-
     private var markerBackground: Color {
         item.isTransport ? Color(uiColor: .systemBackground) : tint
     }
 
-    private var markerStroke: Color {
-        item.isTransport ? .dfkAccent : .clear
-    }
-
-    private var markerStrokeWidth: CGFloat {
-        item.isTransport ? 1.2 : 0
-    }
-
     private var markerSize: CGFloat {
         item.isTransport ? ContinuousTimelineLayout.markerSize - 4 : ContinuousTimelineLayout.markerSize
-    }
-
-    private var markerIconFont: Font {
-        item.isTransport ? .system(size: 9, weight: .bold) : .caption.weight(.bold)
     }
 
     private var titleFont: Font {

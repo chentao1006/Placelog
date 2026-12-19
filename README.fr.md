@@ -2,33 +2,33 @@
 
 [English](README.md) · [简体中文](README.zh-Hans.md) · [繁體中文](README.zh-Hant.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [Español](README.es.md) · [Português](README.pt.md)
 
-# Placelog
+# Placelog – Carnet de voyage
 
-**Chaque lieu raconte un peu de votre vie.** Retrouvez votre journée sur une carte, revivez un voyage en photos et préparez le suivant. Placelog réunit vos visites et vos activités sur un même fil.
+**Où était ce petit café au bord du lac ?** Une photo suffit pour retrouver le café de vos vacances. Revoyez le parcours de cette journée et ajoutez une étape à votre prochain séjour.
 
-[App Store · Ancienne version](https://apps.apple.com/app/id6761982162) · [Confidentialité](privacy.html) · [Assistance](https://github.com/chentao1006/Placelog/issues)
+[Placelog](https://placelog.ct106.com/?lang=fr) · [App Store · Ancienne version](https://apps.apple.com/app/id6761982162) · [Confidentialité](privacy.html) · [Assistance](https://github.com/chentao1006/Placelog/issues)
 
 <p align="center">
   <img src="assets/app-store/en/iPhone/01.png" width="31%" alt="Votre journée sur la carte">
-  <img src="assets/app-store/en/iPhone/04.png" width="31%" alt="Un voyage, jour après jour">
-  <img src="assets/app-store/en/iPhone/03.png" width="31%" alt="Votre rythme au quotidien">
+  <img src="assets/app-store/en/iPhone/04.png" width="31%" alt="Un itinéraire jour par jour">
+  <img src="assets/app-store/en/iPhone/03.png" width="31%" alt="Du temps pour chaque activité">
 </p>
 
 [▶ Placelog · iPhone](assets/app-store/en/video/iPhone.mp4) · [iPad](assets/app-store/en/video/iPad.mp4) · [Duo](assets/app-store/en/video/Duo.mp4)
 
 ## Fonctions
 
-- **Votre journée sur la carte**  Enregistrez vos visites automatiquement ou ajoutez-les à la main. Sur la carte et dans la chronologie, associez travail, repas ou trajets à vos visites, ou créez vos propres activités.
+- **Votre journée sur la carte**  Activez l’enregistrement de votre position pour que Placelog note automatiquement vos arrêts et leur durée. Choisissez une date pour suivre votre itinéraire dans l’ordre de vos visites.
 
-- **Retrouvez un souvenir**  Associez vos photos à des visites ou complétez vos journées passées à partir des images. Explorez les villes et les lieux visités pour retrouver un moment précis.
+- **Vos souvenirs en photos**  Ouvrez une visite pour voir les photos prises sur place. Les photos géolocalisées permettent aussi de compléter votre historique avec des voyages plus anciens.
 
-- **Un voyage, jour après jour**  Revoyez les voyages regroupés automatiquement, ajoutez un ancien séjour ou préparez le prochain. Choisissez les étapes de chaque journée et visualisez tout le parcours sur la carte.
+- **Un itinéraire jour par jour**  Retrouvez vos voyages classés par année. Pour le prochain, choisissez les villes et les étapes de chaque journée, puis ajustez leur ordre en consultant la carte.
 
-- **Votre rythme au quotidien**  Comparez les distances et le temps passé dans vos lieux préférés. Partagez une carte souvenir et suivez votre progression sur l’Apple Watch ou l’écran verrouillé.
+- **Du temps pour chaque activité**  Comparez les distances parcourues chaque jour et le temps consacré aux trajets ou au sport. Suivez votre progression sur l’écran verrouillé ou sur votre Apple Watch.
 
 ## Confidentialité
 
-Vous choisissez ce que vous enregistrez et partagez. Gérez la localisation et la synchronisation iCloud dans les réglages.
+Vos données sont enregistrées sur votre appareil. Vous pouvez suspendre l’enregistrement à tout moment et choisir de synchroniser vos visites avec iCloud.
 
 ## Passer à la nouvelle app
 

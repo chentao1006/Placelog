@@ -1,13 +1,13 @@
 {
   "locale": "de-DE",
-  "name": "Placelog",
-  "subtitle": "Dein Ortstagebuch",
-  "promotionalText": "Sieh deinen Tag auf der Karte, finde Reisen anhand deiner Fotos wieder und plane die nächste Etappe. Placelog verbindet Orte und Aktivitäten in einer Zeitleiste.",
-  "description": "Jeder Ort erzählt von deinem Tag.\n\nDein Tag auf der Karte\nLass Besuche automatisch erfassen oder trage sie selbst ein. Ordne ihnen Arbeit, Essen oder Pendeln zu und erstelle eigene Aktivitäten. Karte und Zeitleiste zeigen deinen Tagesablauf.\n\nMomente wiederfinden\nVerknüpfe Fotos mit Besuchen oder ergänze frühere Einträge anhand deiner Bilder. Über Orte und Städte findest du besondere Momente wieder.\n\nReisen Tag für Tag planen\nBlättere durch automatisch zusammengestellte Reisen, trage frühere Ausflüge nach oder plane neue. Lege für jeden Tag Stationen fest und sieh dir die ganze Route auf der Karte an.\n\nDein Alltag in Zahlen\nVergleiche tägliche Strecken und Aufenthaltszeiten. Teile Erinnerungen als Karte und verfolge deine Reise auf der Apple Watch oder dem Sperrbildschirm.\n\nDu entscheidest, was du festhältst und teilst. Standortaufzeichnung und iCloud-Synchronisierung lassen sich in den Einstellungen verwalten.",
-  "keywords": "Reise,Tagebuch,Karte,Standort,Verlauf,Route,Planer,Erinnerungen,Fotos,Orte,Statistik",
+  "name": "Placelog – Mein Reisetagebuch",
+  "subtitle": "Orte automatisch festhalten",
+  "promotionalText": "Ein Foto hilft dir, das Café vom letzten Urlaub wiederzufinden. Auf der Karte siehst du, wo du an dem Tag noch warst, und kannst den nächsten Besuch planen.",
+  "description": "Wo war noch mal das kleine Café am See?\n\nDein Tag auf der Karte\nWenn du die Standortaufzeichnung aktivierst, hält Placelog automatisch fest, wo du warst und wie lange du geblieben bist. Wähle ein Datum und folge deiner Route von Station zu Station.\n\nErinnerungen in Fotos\nTippe auf einen Besuch, um die Fotos von dort anzusehen. Mit Fotos, die Standortdaten enthalten, kannst du auch frühere Reisen in deiner Zeitleiste ergänzen.\n\nDie nächste Reise planen\nBlättere nach Jahren durch vergangene Reisen. Wähle für jeden Reisetag Städte und Ziele aus und lege auf der Karte fest, in welcher Reihenfolge du sie besuchst.\n\nWofür nimmst du dir Zeit?\nVergleiche deine täglichen Strecken und die Zeit, die du beim Pendeln oder beim Sport verbringst. Unterwegs siehst du deinen Fortschritt auf dem Sperrbildschirm oder der Apple Watch.\n\nDeine Aufzeichnungen bleiben auf deinem Gerät. Du kannst die Aufnahme jederzeit pausieren und die Synchronisierung über iCloud auf Wunsch aktivieren.",
+  "keywords": "Karte,Reiseplan,Standort,Route,Fotos,Zeitleiste,Wege,Erinnerungen,Tagebuch,Strecke,Ausflug",
   "supportURL": "https://github.com/chentao1006/Placelog",
-  "marketingURL": "https://difangke.cn",
-  "privacyPolicyURL": "https://difangke.cn/privacy.html",
+  "marketingURL": "https://placelog.ct106.com",
+  "privacyPolicyURL": "https://placelog.ct106.com/privacy.html",
   "copyright": "2026 网遐",
   "media": "en"
 }

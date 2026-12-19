@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_footprint_title">今日の足あと</string>
+    <string name="widget_footprint_description">今日のルート、訪れた場所の数、移動距離をホーム画面で確認。過去 7 日間も切り替えて表示できます。</string>
+    <string name="widget_footprint_preview_stats">3 か所 · 12.4 km</string>
+</resources>

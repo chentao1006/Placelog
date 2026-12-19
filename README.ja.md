@@ -2,33 +2,33 @@
 
 [English](README.md) · [简体中文](README.zh-Hans.md) · [繁體中文](README.zh-Hant.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [Español](README.es.md) · [Português](README.pt.md)
 
-# Placelog
+# Placelog – おでかけ記録
 
-**歩いた道から、一日がよみがえる。** 訪れた場所とそこでの活動をタイムラインに。地図と写真で旅を振り返り、次の旅行は一日ずつ計画できます。
+**あの旅で立ち寄ったカフェ、どこだっけ？** 写真を手がかりに、もう一度行きたいお店を探してみませんか。立ち寄った場所や移動ルートを地図で振り返り、次の旅の予定に加えられます。
 
-[App Store · 旧版](https://apps.apple.com/app/id6761982162) · [プライバシー](privacy.html) · [サポート](https://github.com/chentao1006/Placelog/issues)
+[Placelog](https://placelog.ct106.com/?lang=ja) · [App Store · 旧版](https://apps.apple.com/app/id6761982162) · [プライバシー](privacy.html) · [サポート](https://github.com/chentao1006/Placelog/issues)
 
 <p align="center">
-  <img src="assets/app-store/en/iPhone/01.png" width="31%" alt="一日の足取りを記録">
-  <img src="assets/app-store/en/iPhone/04.png" width="31%" alt="一日ずつ旅を計画">
-  <img src="assets/app-store/en/iPhone/03.png" width="31%" alt="暮らしのリズムを知る">
+  <img src="assets/app-store/en/iPhone/01.png" width="31%" alt="一日の足取りをたどる">
+  <img src="assets/app-store/en/iPhone/04.png" width="31%" alt="旅の予定を一日ずつ立てる">
+  <img src="assets/app-store/en/iPhone/03.png" width="31%" alt="時間の使い方を見直す">
 </p>
 
 [▶ Placelog · iPhone](assets/app-store/en/video/iPhone.mp4) · [iPad](assets/app-store/en/video/iPad.mp4) · [Duo](assets/app-store/en/video/Duo.mp4)
 
 ## 機能
 
-- **一日の足取りを記録**  訪れた場所を自動で記録し、手動でも追加できます。地図とタイムラインを見ながら、仕事や食事、通勤などの活動を設定。自分だけの分類も作れます。
+- **一日の足取りをたどる**  位置情報の記録をオンにすると、訪れた場所と滞在時間が自動で残ります。日付を選ぶと、その日の行き先をタイムラインと地図で確認できます。
 
-- **写真から思い出を探す**  写真を訪問記録に結び付けたり、写真から過去の記録を補ったりできます。訪れた街や場所から、あの日の思い出をたどれます。
+- **写真から思い出を探す**  訪問先をタップすると、そこで撮った写真が並びます。位置情報付きの写真があれば、記録を始める前の旅も振り返れます。
 
-- **一日ずつ旅を計画**  自動でまとめられた旅を振り返り、過去の旅行を追加。次の旅行は日ごとに訪問先を並べて、ルート全体を地図で確認できます。
+- **旅の予定を一日ずつ立てる**  これまでの旅は年ごとに一覧で表示。次の旅は、日ごとに都市と立ち寄り先を選び、地図を見ながら回る順番を決められます。
 
-- **暮らしのリズムを知る**  毎日の移動距離や滞在時間を比較し、思い出をカードにして共有。Apple Watch やロック画面でも旅の進み具合を確認できます。
+- **時間の使い方を見直す**  通勤や運動にかけた時間、一日ごとの移動距離を比較できます。旅行中はロック画面や Apple Watch でも進み具合を確認できます。
 
 ## プライバシー
 
-何を記録し、何を共有するかは自分で選べます。位置情報の記録と iCloud 同期は設定で管理できます。
+記録は端末に保存され、いつでも一時停止できます。iCloud 同期は任意です。
 
 ## 旧版からの移行
 

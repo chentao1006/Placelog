@@ -293,7 +293,7 @@ struct ActivityTypeEditorView: View {
     
     init(activity: ActivityType? = nil) {
         self.activity = activity
-        self._name = State(initialValue: activity?.name ?? "")
+        self._name = State(initialValue: activity?.displayName ?? "")
         self._icon = State(initialValue: activity?.icon ?? "tag.fill")
         self._selectedColor = State(initialValue: activity?.color ?? .blue)
     }
@@ -417,7 +417,7 @@ struct ActivityTypeEditorView: View {
     
     private func save() {
         if let activity = activity {
-            activity.name = name
+            if name != activity.displayName { activity.name = name }
             activity.icon = icon
             activity.colorHex = selectedColor.toHex()
         } else {

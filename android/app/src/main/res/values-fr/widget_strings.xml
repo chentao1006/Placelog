@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_footprint_title">Traces d’aujourd’hui</string>
+    <string name="widget_footprint_description">Consultez vos traces, le nombre de lieux et la distance du jour sur l’écran d’accueil, et basculez sur les 7 derniers jours.</string>
+    <string name="widget_footprint_preview_stats">3 lieux · 12,4 km</string>
+</resources>

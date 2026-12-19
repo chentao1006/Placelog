@@ -1,13 +1,13 @@
 {
   "locale": "es-ES",
-  "name": "Placelog",
-  "subtitle": "Diario automático de lugares",
-  "promotionalText": "Sigue tu día en el mapa, revive un viaje con tus fotos y organiza la próxima salida. Placelog reúne tus visitas y actividades en una cronología.",
-  "description": "Cada lugar cuenta parte de tu historia.\n\nTu día en el mapa\nRegistra tus visitas de forma automática o añádelas a mano. Consulta el mapa y la cronología. Asigna actividades como trabajo, comida o desplazamientos y crea tus propias categorías.\n\nRecupera tus recuerdos\nVincula fotos a tus visitas o completa tu historial con imágenes. Busca entre los lugares y las ciudades que visitaste para volver a esos momentos.\n\nOrganiza tu viaje por días\nConsulta los viajes agrupados automáticamente, añade uno anterior o prepara el siguiente. Ordena las paradas de cada día y consulta el itinerario completo en el mapa.\n\nConoce tus rutinas\nCompara las distancias diarias y el tiempo que pasas en cada lugar. Comparte una tarjeta de recuerdo y sigue tu viaje en el Apple Watch o la pantalla de bloqueo.\n\nTú decides qué registrar y compartir. Gestiona el registro de ubicación y la sincronización con iCloud en Ajustes.",
-  "keywords": "viajes,diario,mapa,lugares,rutas,ubicación,fotos,recuerdos,historial,itinerario,visitas",
+  "name": "Placelog – Diario de viajes",
+  "subtitle": "Tus rutas y fotos en el mapa",
+  "promotionalText": "Encuentra el café de tus últimas vacaciones a partir de una foto. Repasa el recorrido de aquel día y añade una parada a tu próximo viaje.",
+  "description": "¿Dónde estaba aquel café junto al lago?\n\nTu día en el mapa\nActiva el registro de ubicación para que Placelog guarde automáticamente dónde paras y cuánto tiempo te quedas. Elige una fecha y sigue tu recorrido en orden cronológico.\n\nRecuerdos de cada lugar\nAbre una visita para ver las fotos que hiciste allí. Con las fotos que incluyen la ubicación también puedes completar tu historial con viajes anteriores.\n\nOrganiza el viaje día a día\nConsulta tus viajes por año. Elige las ciudades y las paradas de cada día y cambia el orden de las visitas mientras miras el mapa.\n\n¿A qué dedicas tu tiempo?\nCompara las distancias que recorres cada día y el tiempo que dedicas al deporte o a ir al trabajo. Sigue tu recorrido en la pantalla de bloqueo o en el Apple Watch.\n\nTus registros se guardan en el dispositivo. Puedes pausarlos cuando quieras y activar la sincronización con iCloud si lo deseas.",
+  "keywords": "itinerario,lugares,ubicación,historial,visitas,recuerdos,distancia,recorrido,agenda,escapada",
   "supportURL": "https://github.com/chentao1006/Placelog",
-  "marketingURL": "https://difangke.cn",
-  "privacyPolicyURL": "https://difangke.cn/privacy.html",
+  "marketingURL": "https://placelog.ct106.com",
+  "privacyPolicyURL": "https://placelog.ct106.com/privacy.html",
   "copyright": "2026 网遐",
   "media": "en"
 }

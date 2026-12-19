@@ -438,21 +438,6 @@ class PhotoService: NSObject, ObservableObject, PHPhotoLibraryChangeObserver {
         }
     }
 
-    /// Called only by the background timeline reader. Never request permission here.
-    static func momentPhoto(at time: Date, tolerance: TimeInterval) -> (String, CLLocation, Date)? {
-        let status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
-        guard status == .authorized || status == .limited else { return nil }
-        let assets = matchingAssets(startTime: time.addingTimeInterval(-tolerance),
-                                    endTime: time.addingTimeInterval(tolerance), near: nil,
-                                    maxDistance: defaultAssetMatchDistance)
-        return assets.compactMap { asset -> (String, CLLocation, Date)? in
-            guard let date = asset.creationDate, let location = asset.location,
-                  location.horizontalAccuracy >= 0,
-                  location.horizontalAccuracy <= AppConfig.shared.stayDistanceThreshold else { return nil }
-            return (asset.localIdentifier, location.gcj02, date)
-        }.min { abs($0.2.timeIntervalSince(time)) < abs($1.2.timeIntervalSince(time)) }
-    }
-
     /// Synchronous core of `fetchAssets`; call only off the main thread.
     private static func matchingAssets(startTime: Date, endTime: Date, near location: CLLocationCoordinate2D?, maxDistance: CLLocationDistance) -> [PHAsset] {
         let options = PHFetchOptions()
@@ -624,12 +609,6 @@ class PhotoService: NSObject, ObservableObject, PHPhotoLibraryChangeObserver {
         if assetIDs.isEmpty { return true }
         return await Task.detached(priority: .userInitiated) { [self] in
             validateAssetIDs(assetIDs)
-        }.value
-    }
-
-    func fetchCountAsync(startTime: Date, endTime: Date) async -> Int {
-        await Task.detached(priority: .userInitiated) { [self] in
-            fetchCount(startTime: startTime, endTime: endTime)
         }.value
     }
 
@@ -1007,7 +986,7 @@ class PhotoService: NSObject, ObservableObject, PHPhotoLibraryChangeObserver {
                         )
                     } else {
                         let geocoder = CLGeocoder()
-                        geocoder.reverseGeocodeLocation(firstLoc) { [geocoder] placemarks, _ in
+                        geocoder.reverseGeocodeLocation(firstLoc, preferredLocale: AppLanguage.locale) { [geocoder] placemarks, _ in
                             // Capturing geocoder keeps it alive until this handler fires;
                             // CLGeocoder cancels the in-flight request if it deallocates first.
                             _ = geocoder
@@ -1078,7 +1057,7 @@ class PhotoService: NSObject, ObservableObject, PHPhotoLibraryChangeObserver {
                     // still needs the same country/city fields as every other
                     // imported footprint. Do not defer that work to Statistics.
                     let geocoder = CLGeocoder()
-                    geocoder.reverseGeocodeLocation(firstLoc) { [geocoder] placemarks, _ in
+                    geocoder.reverseGeocodeLocation(firstLoc, preferredLocale: AppLanguage.locale) { [geocoder] placemarks, _ in
                         // Capturing geocoder keeps it alive until this handler fires;
                         // CLGeocoder cancels the in-flight request if it deallocates first.
                         _ = geocoder
