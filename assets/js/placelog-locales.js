@@ -2,9 +2,9 @@ const placelogLocales = {
   "en": {
     "label": "English",
     "name": "Placelog",
-    "subtitle": "Map your day and plan trips",
-    "headline": "Remember the café, not the address.",
-    "promo": "Find a café from last summer through a photo, see how long you stayed and add it to your next trip. Placelog keeps your visits and routes together on one map.",
+    "subtitle": "Daily routes, stops, and photos",
+    "headline": "Automatically track your daily routes",
+    "promo": "Placelog logs where you stop and how long you stay. Choose a date to see your route on the map and browse photos from each stop.",
     "f": [
       [
         "Follow your day",
@@ -40,8 +40,8 @@ const placelogLocales = {
     "label": "简体中文",
     "name": "地方客",
     "subtitle": "在地图上回看每天的路线，用照片找回去过的地方",
-    "headline": "去年旅行时，那家临湖的咖啡馆在哪儿？",
-    "promo": "从一张照片找到当时去过的店，看那天还去了哪里，再把喜欢的地方排进下次行程。地方客把每天的停留、路线和照片放在同一条时间线上。",
+    "headline": "自动记录每天的出行轨迹",
+    "promo": "地方客会记录你去过的地点和每次停留的时长。选择日期，就能在地图上回看当天的路线，点开任一站，还能查看当时拍的照片。",
     "f": [
       [
         "回看一天怎么走过",
@@ -77,8 +77,8 @@ const placelogLocales = {
     "label": "繁體中文",
     "name": "地方客",
     "subtitle": "用地圖回顧每日路線，從相片找回旅途中的每一站",
-    "headline": "還記得上次旅行時，湖邊那間咖啡店在哪裡嗎？",
-    "promo": "翻到一張相片，就能找回當時去過的店，看看那天還走了哪些地方，再把喜歡的景點排進下次行程。",
+    "headline": "自動記錄每天的移動路線",
+    "promo": "地方客會記錄你去過的地點和每次停留的時間。選擇日期，就能在地圖上回顧當天的路線。點選任一地點，還能查看當時拍的相片。",
     "f": [
       [
         "沿著時間軸回顧一天",
@@ -114,8 +114,8 @@ const placelogLocales = {
     "label": "日本語",
     "name": "Placelog",
     "subtitle": "訪れた場所を自動で記録。写真と地図で旅を振り返る",
-    "headline": "あの旅で立ち寄ったカフェ、どこだっけ？",
-    "promo": "写真を手がかりに、もう一度行きたいお店を探してみませんか。立ち寄った場所や移動ルートを地図で振り返り、次の旅の予定に加えられます。",
+    "headline": "毎日の移動ルートを自動で記録",
+    "promo": "Placelogは訪れた場所と滞在時間を記録します。日付を選ぶと、その日のルートを地図で確認できます。訪れた場所をタップすると、そこで撮った写真も見られます。",
     "f": [
       [
         "一日の足取りをたどる",
@@ -151,8 +151,8 @@ const placelogLocales = {
     "label": "한국어",
     "name": "Placelog",
     "subtitle": "방문한 곳을 자동으로 기록하고 사진으로 돌아보세요",
-    "headline": "지난 여행에서 들렀던 그 카페, 어디였을까요?",
-    "promo": "사진 한 장으로 다시 가고 싶은 곳을 찾아보세요. 그날 들른 장소와 이동 경로를 지도에서 확인하고 다음 여행 일정에 넣을 수 있어요.",
+    "headline": "매일 이동한 경로를 자동으로 기록하세요",
+    "promo": "Placelog는 방문한 장소와 각 장소에 머문 시간을 기록합니다. 날짜를 선택하면 그날의 이동 경로를 지도에서 확인할 수 있습니다. 방문한 장소를 누르면 그곳에서 찍은 사진도 볼 수 있습니다.",
     "f": [
       [
         "하루를 지도에서 돌아보기",
@@ -188,8 +188,8 @@ const placelogLocales = {
     "label": "Deutsch",
     "name": "Placelog",
     "subtitle": "Orte automatisch festhalten",
-    "headline": "Wo war noch mal das kleine Café am See?",
-    "promo": "Ein Foto hilft dir, das Café vom letzten Urlaub wiederzufinden. Auf der Karte siehst du, wo du an dem Tag noch warst, und kannst den nächsten Besuch planen.",
+    "headline": "Deine täglichen Wege automatisch aufzeichnen",
+    "promo": "Placelog hält fest, wo du anhältst und wie lange du bleibst. Wähle ein Datum, um deine Route für diesen Tag auf der Karte zu sehen. Tippe auf einen Ort, um die Fotos anzusehen, die du dort aufgenommen hast.",
     "f": [
       [
         "Dein Tag auf der Karte",
@@ -225,8 +225,8 @@ const placelogLocales = {
     "label": "Français",
     "name": "Placelog",
     "subtitle": "Vos étapes sur la carte",
-    "headline": "Où était ce petit café au bord du lac ?",
-    "promo": "Une photo suffit pour retrouver le café de vos vacances. Revoyez le parcours de cette journée et ajoutez une étape à votre prochain séjour.",
+    "headline": "Enregistrement automatique de vos trajets quotidiens",
+    "promo": "Placelog enregistre vos arrêts et leur durée. Choisissez une date pour voir votre trajet du jour sur la carte. Touchez un lieu pour retrouver les photos prises sur place.",
     "f": [
       [
         "Votre journée sur la carte",
@@ -262,8 +262,8 @@ const placelogLocales = {
     "label": "Español",
     "name": "Placelog",
     "subtitle": "Tus rutas y fotos en el mapa",
-    "headline": "¿Dónde estaba aquel café junto al lago?",
-    "promo": "Encuentra el café de tus últimas vacaciones a partir de una foto. Repasa el recorrido de aquel día y añade una parada a tu próximo viaje.",
+    "headline": "Registro automático de tus recorridos diarios",
+    "promo": "Placelog registra dónde paras y cuánto tiempo pasas en cada lugar. Elige una fecha para ver el recorrido de ese día en el mapa. Toca una parada para ver las fotos que tomaste allí.",
     "f": [
       [
         "Tu día en el mapa",
@@ -299,8 +299,8 @@ const placelogLocales = {
     "label": "Português",
     "name": "Placelog",
     "subtitle": "Seus trajetos e fotos no mapa",
-    "headline": "Onde ficava aquele café à beira do lago?",
-    "promo": "Use uma foto para encontrar o café das últimas férias. Veja por onde você passou naquele dia e inclua uma parada na próxima viagem.",
+    "headline": "Registro automático dos seus trajetos diários",
+    "promo": "O Placelog registra onde você parou e quanto tempo ficou em cada lugar. Escolha uma data para ver o trajeto daquele dia no mapa. Toque em uma parada para ver as fotos que você tirou lá.",
     "f": [
       [
         "Seu dia no mapa",
