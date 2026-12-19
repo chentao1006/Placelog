@@ -14,8 +14,8 @@
         text('.hero-title', t.headline);
         text('.hero-subtitle', t.promo);
         text('.dynamic-download', t.download);
-        all('a[href*="id6761982162"]').forEach(link => {
-            link.title = 'App Store · ' + t.old;
+        all('a[href*="id6848995583"]').forEach(link => {
+            link.title = 'App Store';
             link.setAttribute('aria-label', link.title);
         });
         text('.modal-title', t.scan);

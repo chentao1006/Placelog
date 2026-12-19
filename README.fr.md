@@ -6,7 +6,7 @@
 
 **Où était ce petit café au bord du lac ?** Une photo suffit pour retrouver le café de vos vacances. Revoyez le parcours de cette journée et ajoutez une étape à votre prochain séjour.
 
-[Placelog](https://placelog.ct106.com/?lang=fr) · [App Store · Ancienne version](https://apps.apple.com/app/id6761982162) · [Confidentialité](privacy.html) · [Assistance](https://github.com/chentao1006/Placelog/issues)
+[Placelog](https://placelog.ct106.com/?lang=fr) · [App Store](https://apps.apple.com/app/id6848995583) · [Confidentialité](privacy.html) · [Assistance](https://github.com/chentao1006/Placelog/issues)
 
 <p align="center">
   <img src="assets/app-store/en/iPhone/01.png" width="31%" alt="Votre journée sur la carte">

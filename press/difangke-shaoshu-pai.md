@@ -75,7 +75,7 @@
 
 **地方客官网：** [difangke.cn](https://difangke.cn)
 
-**下载：** [App Store](https://apps.apple.com/cn/app/%E5%9C%B0%E6%96%B9%E5%AE%A2/id6761982162) · [Google Play](https://play.google.com/store/apps/details?id=com.ct106.difangke)
+**下载：** [App Store](https://apps.apple.com/cn/app/%E5%9C%B0%E6%96%B9%E5%AE%A2/id6848995583) · [Google Play](https://play.google.com/store/apps/details?id=com.ct106.difangke)
 
 ---
 

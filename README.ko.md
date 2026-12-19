@@ -6,7 +6,7 @@
 
 **지난 여행에서 들렀던 그 카페, 어디였을까요?** 사진 한 장으로 다시 가고 싶은 곳을 찾아보세요. 그날 들른 장소와 이동 경로를 지도에서 확인하고 다음 여행 일정에 넣을 수 있어요.
 
-[Placelog](https://placelog.ct106.com/?lang=ko) · [App Store · 이전 버전](https://apps.apple.com/app/id6761982162) · [개인정보 처리방침](privacy.html) · [지원](https://github.com/chentao1006/Placelog/issues)
+[Placelog](https://placelog.ct106.com/?lang=ko) · [App Store](https://apps.apple.com/app/id6848995583) · [개인정보 처리방침](privacy.html) · [지원](https://github.com/chentao1006/Placelog/issues)
 
 <p align="center">
   <img src="assets/app-store/en/iPhone/01.png" width="31%" alt="하루를 지도에서 돌아보기">

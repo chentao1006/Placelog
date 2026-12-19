@@ -33,8 +33,7 @@ const placelogLocales = {
     "scan": "Scan with your phone",
     "close": "Close",
     "language": "Language",
-    "media": "en",
-    "old": "Previous release"
+    "media": "en"
   },
   "zh-Hans": {
     "label": "简体中文",
@@ -70,8 +69,7 @@ const placelogLocales = {
     "scan": "用手机扫码下载",
     "close": "关闭",
     "language": "语言",
-    "media": "zh-Hans",
-    "old": "旧版下载"
+    "media": "zh-Hans"
   },
   "zh-Hant": {
     "label": "繁體中文",
@@ -107,8 +105,7 @@ const placelogLocales = {
     "scan": "使用手機掃描下載",
     "close": "關閉",
     "language": "語言",
-    "media": "zh-Hans",
-    "old": "舊版下載"
+    "media": "zh-Hans"
   },
   "ja": {
     "label": "日本語",
@@ -144,8 +141,7 @@ const placelogLocales = {
     "scan": "スマートフォンでスキャン",
     "close": "閉じる",
     "language": "言語",
-    "media": "en",
-    "old": "旧版"
+    "media": "en"
   },
   "ko": {
     "label": "한국어",
@@ -181,8 +177,7 @@ const placelogLocales = {
     "scan": "휴대폰으로 스캔하세요",
     "close": "닫기",
     "language": "언어",
-    "media": "en",
-    "old": "이전 버전"
+    "media": "en"
   },
   "de": {
     "label": "Deutsch",
@@ -218,8 +213,7 @@ const placelogLocales = {
     "scan": "Mit dem Smartphone scannen",
     "close": "Schließen",
     "language": "Sprache",
-    "media": "en",
-    "old": "Alte Version"
+    "media": "en"
   },
   "fr": {
     "label": "Français",
@@ -255,8 +249,7 @@ const placelogLocales = {
     "scan": "Scanner avec le téléphone",
     "close": "Fermer",
     "language": "Langue",
-    "media": "en",
-    "old": "Ancienne version"
+    "media": "en"
   },
   "es": {
     "label": "Español",
@@ -292,8 +285,7 @@ const placelogLocales = {
     "scan": "Escanea con el móvil",
     "close": "Cerrar",
     "language": "Idioma",
-    "media": "en",
-    "old": "Versión anterior"
+    "media": "en"
   },
   "pt": {
     "label": "Português",
@@ -329,8 +321,7 @@ const placelogLocales = {
     "scan": "Escaneie com o celular",
     "close": "Fechar",
     "language": "Idioma",
-    "media": "en",
-    "old": "Versão anterior"
+    "media": "en"
   }
 };
 

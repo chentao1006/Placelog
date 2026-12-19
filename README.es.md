@@ -6,7 +6,7 @@
 
 **¿Dónde estaba aquel café junto al lago?** Encuentra el café de tus últimas vacaciones a partir de una foto. Repasa el recorrido de aquel día y añade una parada a tu próximo viaje.
 
-[Placelog](https://placelog.ct106.com/?lang=es) · [App Store · Versión anterior](https://apps.apple.com/app/id6761982162) · [Privacidad](privacy.html) · [Soporte](https://github.com/chentao1006/Placelog/issues)
+[Placelog](https://placelog.ct106.com/?lang=es) · [App Store](https://apps.apple.com/app/id6848995583) · [Privacidad](privacy.html) · [Soporte](https://github.com/chentao1006/Placelog/issues)
 
 <p align="center">
   <img src="assets/app-store/en/iPhone/01.png" width="31%" alt="Tu día en el mapa">

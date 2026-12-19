@@ -6,7 +6,7 @@
 
 **去年旅行时，那家临湖的咖啡馆在哪儿？** 地方客帮你记录去过哪里、在那里做了什么，也帮你找回值得记住的日子。从每天的足迹，到一段旅程，再到长期的出行节奏，让生活留下清晰的线索。去年旅行时，那家临湖的咖啡馆在哪儿？
 
-[地方客](https://placelog.ct106.com/?lang=zh-Hans) · [App Store · 旧版下载](https://apps.apple.com/app/id6761982162) · [隐私政策](privacy.html) · [联系支持](https://github.com/chentao1006/Placelog/issues)
+[地方客](https://placelog.ct106.com/?lang=zh-Hans) · [App Store](https://apps.apple.com/app/id6848995583) · [隐私政策](privacy.html) · [联系支持](https://github.com/chentao1006/Placelog/issues)
 
 <p align="center">
   <img src="assets/app-store/zh-Hans/iPhone/01-自动记录足迹.png" width="31%" alt="回看一天怎么走过">
