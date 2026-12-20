@@ -5,10 +5,10 @@
     function display(code, t) {
         const guides = document.getElementById('nav-guides');
         const guideLocales = {
-          'zh-Hans': ['zh', '使用指南'], 'zh-Hant': ['zh', '使用指南'],
+          'zh-Hans': ['zh', '使用指南'], 'zh-Hant': ['zh-hant', '使用指南'],
           'ja': ['ja', '使い方'], 'de': ['de', 'Anleitungen'], 'fr': ['fr', 'Guides'],
-          'en': ['en', 'Guides'], 'es': ['en', 'Guías (EN)'],
-          'pt': ['en', 'Guias (EN)'], 'ko': ['en', '가이드 (EN)']
+          'en': ['en', 'Guides'], 'es': ['es', 'Guías'],
+          'pt': ['pt', 'Guias'], 'ko': ['ko', '가이드']
         };
         if (guides) {
           const [path, name] = guideLocales[code] ?? guideLocales.en;
