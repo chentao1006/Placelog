@@ -3,6 +3,18 @@
     const all = selector => document.querySelectorAll(selector);
 
     function display(code, t) {
+        const guides = document.getElementById('nav-guides');
+        const guideLocales = {
+          'zh-Hans': ['zh', '使用指南'], 'zh-Hant': ['zh', '使用指南'],
+          'ja': ['ja', '使い方'], 'de': ['de', 'Anleitungen'], 'fr': ['fr', 'Guides'],
+          'en': ['en', 'Guides'], 'es': ['en', 'Guías (EN)'],
+          'pt': ['en', 'Guias (EN)'], 'ko': ['en', '가이드 (EN)']
+        };
+        if (guides) {
+          const [path, name] = guideLocales[code] ?? guideLocales.en;
+          guides.href = '/' + path + '/guides/';
+          guides.textContent = name;
+        }
         const folder = 'assets/screenshots/' + t.media;
         document.title = t.name + ' · ' + t.subtitle;
         one('meta[name=description]').content = t.promo;
