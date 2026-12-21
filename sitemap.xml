@@ -37,4 +37,14 @@
   <url><loc>https://placelog.ct106.com/zh-hant/guides/</loc></url>
   <url><loc>https://placelog.ct106.com/zh-hant/location-timeline/</loc></url>
   <url><loc>https://placelog.ct106.com/zh-hant/find-places-from-photos/</loc></url>
+  <!-- localized homepages -->
+  <url><loc>https://placelog.ct106.com/zh-hant/</loc></url>
+  <url><loc>https://placelog.ct106.com/en/</loc></url>
+  <url><loc>https://placelog.ct106.com/ja/</loc></url>
+  <url><loc>https://placelog.ct106.com/ko/</loc></url>
+  <url><loc>https://placelog.ct106.com/de/</loc></url>
+  <url><loc>https://placelog.ct106.com/fr/</loc></url>
+  <url><loc>https://placelog.ct106.com/es/</loc></url>
+  <url><loc>https://placelog.ct106.com/pt/</loc></url>
+  <!-- end localized homepages -->
 </urlset>
