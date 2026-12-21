@@ -127,7 +127,7 @@ def render(code, path):
     links = []
     for tag in ROUTES:
         active = ' aria-current="page"' if tag == code else ''
-        links.append(f'<li><a href="{homepage(tag)}" hreflang="{tag}" lang="{tag}"{active}>{esc(locales[tag]["label"])}</a></li>')
+        links.append(f'<li><a href="/{ROUTES[tag][0]}/" data-site-locale="{tag}" hreflang="{tag}" lang="{tag}"{active}>{esc(locales[tag]["label"])}</a></li>')
     menu = f'<details class="locale-menu"><summary aria-label="{esc(t["language"])}">{esc(t["label"])}</summary><ul>'+"".join(links)+'</ul></details>'
     assert '<select id="locale" aria-label="语言"></select>' in result
     result = result.replace('<select id="locale" aria-label="语言"></select>', menu)
@@ -135,24 +135,40 @@ def render(code, path):
     result = re.sub(r'((?:href|src)=")(?:\./)?(assets/|download/|privacy\.html(?=")|favicon\.ico(?="))', r'\1/\2', result)
     result = result.replace('const androidLink = "download/', 'const androidLink = "/download/')
     result = re.sub(r'    <script src="/assets/js/placelog-(?:locales|site)\.js[^"]*"></script>\n', '', result)
-    if path == "/":
-        mapping = {tag.lower(): homepage(tag) for tag in ROUTES}
-        bridge = f"""    <script>
-    // Old links stored the language in ?lang=. Only the unlocalized entry interprets it.
+    mapping = {tag.lower(): "/"+parts[0]+"/" for tag, parts in ROUTES.items()}
+    bridge = f"""    <script>
     (() => {{
+        const key = 'placelogLanguage';
+        document.addEventListener('click', event => {{
+            const link = event.target.closest('.locale-menu [data-site-locale]');
+            if (link) {{
+                try {{ localStorage.setItem(key, link.dataset.siteLocale); }} catch {{}}
+            }}
+        }});
+        // Redirect only the default entry. Explicit locale URLs are fixed.
         if (location.pathname !== '/' && location.pathname !== '/index.html') return;
         const url = new URL(location.href);
-        const input = (url.searchParams.get('lang') || '').toLowerCase();
         const paths = {json.dumps(mapping, ensure_ascii=True)};
-        const code = /^zh(?:-|$)/.test(input) ? (/hant|tw|hk|mo/.test(input) ? 'zh-hant' : 'zh-hans') : input.split('-')[0];
-        if (!Object.hasOwn(paths, code)) return;
-        url.searchParams.delete('lang');
-        url.pathname = paths[code];
-        location.replace(url.href);
+        function supported(value) {{
+            const input = (value || '').trim().toLowerCase().replace(/_/g, '-');
+            const code = /^zh(?:-|$)/.test(input)
+                ? (/(?:^|-)(hant|tw|hk|mo)(?:-|$)/.test(input) ? 'zh-hant' : 'zh-hans')
+                : input.split('-')[0];
+            return Object.prototype.hasOwnProperty.call(paths, code) ? code : '';
+        }}
+        let selected = '';
+        try {{ selected = supported(localStorage.getItem(key)); }} catch {{}}
+        const legacy = supported(url.searchParams.get('lang'));
+        const system = [...(navigator.languages || []), navigator.language].map(supported).find(Boolean);
+        const code = legacy || selected || system || 'zh-hans';
+        if (!legacy && code === 'zh-hans' && url.pathname === '/') return;
+        if (legacy) url.searchParams.delete('lang');
+        url.pathname = (legacy || code !== 'zh-hans') ? paths[code] : '/';
+        if (url.href !== location.href) location.replace(url.href);
     }})();
     </script>
 """
-        result = result.replace("</head>", bridge+"</head>")
+    result = result.replace("</head>", bridge+"</head>")
     return result
 
 

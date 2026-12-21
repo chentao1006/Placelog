@@ -725,6 +725,37 @@
         @media(max-width:980px) { header nav a.nav-guides {display:inline-block} }
         @media(max-width:425px) { .logo span {display:none} .nav-guides {font-size:13px} }
     </style>
+    <script>
+    (() => {
+        const key = 'placelogLanguage';
+        document.addEventListener('click', event => {
+            const link = event.target.closest('.locale-menu [data-site-locale]');
+            if (link) {
+                try { localStorage.setItem(key, link.dataset.siteLocale); } catch {}
+            }
+        });
+        // Redirect only the default entry. Explicit locale URLs are fixed.
+        if (location.pathname !== '/' && location.pathname !== '/index.html') return;
+        const url = new URL(location.href);
+        const paths = {"zh-hans": "/zh/", "zh-hant": "/zh-hant/", "en": "/en/", "ja": "/ja/", "ko": "/ko/", "de": "/de/", "fr": "/fr/", "es": "/es/", "pt": "/pt/"};
+        function supported(value) {
+            const input = (value || '').trim().toLowerCase().replace(/_/g, '-');
+            const code = /^zh(?:-|$)/.test(input)
+                ? (/(?:^|-)(hant|tw|hk|mo)(?:-|$)/.test(input) ? 'zh-hant' : 'zh-hans')
+                : input.split('-')[0];
+            return Object.prototype.hasOwnProperty.call(paths, code) ? code : '';
+        }
+        let selected = '';
+        try { selected = supported(localStorage.getItem(key)); } catch {}
+        const legacy = supported(url.searchParams.get('lang'));
+        const system = [...(navigator.languages || []), navigator.language].map(supported).find(Boolean);
+        const code = legacy || selected || system || 'zh-hans';
+        if (!legacy && code === 'zh-hans' && url.pathname === '/') return;
+        if (legacy) url.searchParams.delete('lang');
+        url.pathname = (legacy || code !== 'zh-hans') ? paths[code] : '/';
+        if (url.href !== location.href) location.replace(url.href);
+    })();
+    </script>
 </head>
 <body>
     <div class="map-background" aria-hidden="true">
@@ -761,7 +792,7 @@
         <nav>
             <a href="#features">Fonctions</a>
             <a id="nav-guides" class="nav-guides" href="/fr/guides/">Guides</a>
-            <details class="locale-menu"><summary aria-label="Langue">Français</summary><ul><li><a href="/" hreflang="zh-Hans" lang="zh-Hans">简体中文</a></li><li><a href="/zh-hant/" hreflang="zh-Hant" lang="zh-Hant">繁體中文</a></li><li><a href="/en/" hreflang="en" lang="en">English</a></li><li><a href="/ja/" hreflang="ja" lang="ja">日本語</a></li><li><a href="/ko/" hreflang="ko" lang="ko">한국어</a></li><li><a href="/de/" hreflang="de" lang="de">Deutsch</a></li><li><a href="/fr/" hreflang="fr" lang="fr" aria-current="page">Français</a></li><li><a href="/es/" hreflang="es" lang="es">Español</a></li><li><a href="/pt/" hreflang="pt" lang="pt">Português</a></li></ul></details>
+            <details class="locale-menu"><summary aria-label="Langue">Français</summary><ul><li><a href="/zh/" data-site-locale="zh-Hans" hreflang="zh-Hans" lang="zh-Hans">简体中文</a></li><li><a href="/zh-hant/" data-site-locale="zh-Hant" hreflang="zh-Hant" lang="zh-Hant">繁體中文</a></li><li><a href="/en/" data-site-locale="en" hreflang="en" lang="en">English</a></li><li><a href="/ja/" data-site-locale="ja" hreflang="ja" lang="ja">日本語</a></li><li><a href="/ko/" data-site-locale="ko" hreflang="ko" lang="ko">한국어</a></li><li><a href="/de/" data-site-locale="de" hreflang="de" lang="de">Deutsch</a></li><li><a href="/fr/" data-site-locale="fr" hreflang="fr" lang="fr" aria-current="page">Français</a></li><li><a href="/es/" data-site-locale="es" hreflang="es" lang="es">Español</a></li><li><a href="/pt/" data-site-locale="pt" hreflang="pt" lang="pt">Português</a></li></ul></details>
             <a href="/privacy.html">Confidentialité</a>
             <a href="#" class="btn-download-nav dynamic-download">Télécharger</a>
         </nav>
