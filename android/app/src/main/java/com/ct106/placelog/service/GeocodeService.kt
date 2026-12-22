@@ -4,10 +4,13 @@ import android.net.Uri
 import android.location.Location
 import android.location.Geocoder
 import android.util.Log
+import com.ct106.placelog.AppConfig
+import com.ct106.placelog.AppLanguage
 import com.ct106.placelog.BuildConfig
 import com.ct106.placelog.PlacelogApp
 import com.ct106.placelog.tr
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -19,7 +22,7 @@ import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * 腾讯位置服务的地理编码与 POI 搜索。
+ * Domestic and international place lookup.
  */
 class GeocodeService private constructor() {
 
@@ -61,7 +64,8 @@ class GeocodeService private constructor() {
         val latitude: Double,
         val longitude: Double,
         val isSavedPlace: Boolean = false,
-        val placeID: String? = null
+        val placeID: String? = null,
+        val details: ReverseGeocodeResult? = null
     )
 
     data class ReverseGeocodeResult(
@@ -104,7 +108,7 @@ class GeocodeService private constructor() {
         val globalResults = runCatching {
             @Suppress("DEPRECATION")
             fun addresses(locale: Locale) = Geocoder(PlacelogApp.instance, locale)
-                .getFromLocationName(query, 20).orEmpty()
+                .getFromLocationName(query, AppConfig.PLACE_SUGGESTION_PAGE_SIZE).orEmpty()
 
             val english = addresses(Locale.ENGLISH).filter { !it.countryCode.equals("CN", ignoreCase = true) }
             val simplifiedChinese = addresses(Locale.SIMPLIFIED_CHINESE).filter { it.countryCode.equals("CN", ignoreCase = true) }
@@ -127,9 +131,9 @@ class GeocodeService private constructor() {
                 }
         }.getOrDefault(emptyList())
 
-        val json = getJson("/place/v1/suggestion?keyword=${Uri.encode(query)}&region=${Uri.encode("全国")}&region_fix=0&page_size=20")
+        val suggestions = placeSuggestions(query)
         val domesticResults = buildList {
-            val data = json?.optJSONArray("data") ?: return@buildList
+            val data = suggestions ?: return@buildList
             for (index in 0 until data.length()) {
                 val item = data.optJSONObject(index) ?: continue
                 val info = item.optJSONObject("ad_info") ?: continue
@@ -164,7 +168,15 @@ class GeocodeService private constructor() {
                     .lowercase(Locale.getDefault())
                     .contains(foldedQuery)
             }
-        (globalResults + matchingDomesticResults)
+        val international = if (matchingDomesticResults.isEmpty() &&
+            globalResults.none { it.cityName.contains(query, ignoreCase = true) }) {
+            photon(query, citiesOnly = true).orEmpty().mapNotNull { result ->
+                val info = result.details ?: return@mapNotNull null
+                CitySearchResult(result.name, info.countryCode.orEmpty(), info.countryName.orEmpty(),
+                    result.latitude, result.longitude, info.cityIdentifier)
+            }
+        } else emptyList()
+        (international + globalResults + matchingDomesticResults)
             .distinctBy { it.cityIdentifier ?: "${it.countryCode.uppercase()}|${it.cityName.lowercase()}" }
     }
 
@@ -230,7 +242,8 @@ class GeocodeService private constructor() {
     ): String? = withContext(Dispatchers.IO) {
         val cacheKey = String.format(Locale.US, "%.4f,%.4f", lat, lon)
         cityIdentityCache[cacheKey]?.let { return@withContext it }
-        val tencent = getJson("/geocoder/v1/?location=$lat,$lon&get_poi=0")
+        val tencent = if (countryCode.isNotBlank() && !countryCode.equals("CN", true)) null else
+            getJson("/geocoder/v1/?location=$lat,$lon&get_poi=0")
             ?.optJSONObject("result")
             ?.optJSONObject("ad_info")
         val adcode = normalizedTencentCityCode(
@@ -346,31 +359,142 @@ class GeocodeService private constructor() {
         radiusMeters: Int = 10000 // 搜索模式下范围扩大到 10km
     ): List<SearchResult> = searchTencentPois(keyword, centerLat, centerLon, radiusMeters)
 
-    /** Global standard-place lookup used when a trip has no meaningful nearby center yet. */
-    suspend fun searchPlaces(keyword: String): List<SearchResult> = withContext(Dispatchers.IO) {
+    private fun placeSuggestions(query: String, region: String = "全国"): JSONArray? =
+        getJson("/place/v1/suggestion?keyword=${Uri.encode(query)}&region=${Uri.encode(region)}" +
+            "&region_fix=0&page_size=${AppConfig.PLACE_SUGGESTION_PAGE_SIZE}")?.optJSONArray("data")
+
+    private fun JSONArray.places(): List<SearchResult> = buildList {
+        for (index in 0 until length()) {
+            val poi = optJSONObject(index) ?: continue
+            val location = poi.optJSONObject("location") ?: continue
+            val name = poi.optString("title").trim()
+            val lat = location.optDouble("lat")
+            val lon = location.optDouble("lng")
+            if (name.isNotEmpty() && lat.isFinite() && lon.isFinite()) {
+                add(SearchResult(name, poi.optString("address"), lat, lon))
+            }
+        }
+    }
+
+    data class SearchArea(
+        val city: String,
+        val country: String = "",
+        val latitude: Double? = null,
+        val longitude: Double? = null,
+        val identifier: String? = null
+    )
+
+    // Photon accepts location bias, not a required country restriction. Users
+    // can add a stop across a border without changing the day first.
+    private fun photon(query: String, area: SearchArea? = null, citiesOnly: Boolean = false): List<SearchResult>? {
+        val language = when (val tag = AppLanguage.identifier) {
+            "de", "fr" -> tag
+            else -> "en"
+        }
+        val url = Uri.parse(AppConfig.PHOTON_URL).buildUpon().appendPath("api")
+            .appendQueryParameter("q", query)
+            .appendQueryParameter("lang", language)
+            .appendQueryParameter("limit", AppConfig.PLACE_SUGGESTION_PAGE_SIZE.toString())
+        if (citiesOnly) url.appendQueryParameter("layer", "city")
+        if (area?.latitude != null && area.longitude != null) {
+            url.appendQueryParameter("lat", area.latitude.toString())
+                .appendQueryParameter("lon", area.longitude.toString())
+        }
+        val features = try {
+            val request = Request.Builder().url(url.build().toString())
+                .header("User-Agent", "Placelog/${BuildConfig.VERSION_NAME} (Android; ${BuildConfig.APPLICATION_ID})")
+                .build()
+            httpClient.newCall(request).execute().use {
+                if (!it.isSuccessful) {
+                    Log.w(TAG, "International lookup HTTP ${it.code}")
+                    return null
+                }
+                JSONObject(it.body?.string() ?: return null).optJSONArray("features") ?: return null
+            }
+        } catch (error: java.io.IOException) {
+            Log.w(TAG, "International lookup failed: ${error.javaClass.simpleName}")
+            return null
+        } catch (_: org.json.JSONException) {
+            return null
+        }
+        return buildList {
+            for (index in 0 until features.length()) {
+                val feature = features.optJSONObject(index) ?: continue
+                val point = feature.optJSONObject("geometry")?.optJSONArray("coordinates") ?: continue
+                val lon = point.optDouble(0)
+                val lat = point.optDouble(1)
+                if (lat !in -90.0..90.0 || lon !in -180.0..180.0) continue
+                val fields = feature.optJSONObject("properties") ?: continue
+                fun field(key: String) = (fields.opt(key) as? String)?.trim()?.takeIf { it.isNotEmpty() }
+                val code = field("countrycode")?.uppercase(Locale.ROOT) ?: continue
+                if (code == "CN" || code.length != 2) continue
+                val name = field("name") ?: field("street") ?: continue
+                val city = if (field("type") == "city") name else
+                    field("city") ?: field("district") ?: field("county") ?: field("state") ?: continue
+                val country = AppLanguage.countryName(code, field("country").orEmpty())
+                val address = listOfNotNull(field("housenumber"), field("street"), field("district"),
+                    city, field("state"), country).distinct().filterNot { it == name }
+                    .joinToString(if (AppLanguage.isChinese) "，" else ", ")
+                val sameCity = area?.takeIf { it.country.equals(code, true) &&
+                    (it.city.equals(city, true) || AppLanguage.tripCityName(it.city).equals(city, true)) }
+                val details = ReverseGeocodeResult(address, code, country, sameCity?.city ?: city, sameCity?.identifier)
+                val distance = FloatArray(1)
+                if (any { other: SearchResult ->
+                        other.name.equals(name, true) && other.address == address &&
+                            run {
+                                Location.distanceBetween(lat, lon, other.latitude, other.longitude, distance)
+                                distance[0] <= AppConfig.DEDUP_SAME_NAME_DISTANCE_THRESHOLD
+                            }
+                    }) continue
+                add(SearchResult(name, address, lat, lon, details = details))
+            }
+        }
+    }
+
+    suspend fun searchPlaces(keyword: String, preferred: SearchArea? = null): List<SearchResult> = withContext(Dispatchers.IO) {
         val query = keyword.trim()
         if (query.isEmpty()) return@withContext emptyList()
+        val city = preferred?.city?.trim().orEmpty()
+        val configured = if (city.isEmpty()) null else AppConfig.TRIP_MAJOR_CITIES.firstOrNull { entry ->
+            (preferred?.country.isNullOrEmpty() || entry.countryCode.equals(preferred?.country, true)) &&
+                (entry.cityName.equals(city, true) || entry.searchAliases.any { it.equals(city, true) })
+        }
+        val area = configured?.let { SearchArea(it.cityName, it.countryCode, it.latitude, it.longitude, preferred?.identifier) } ?: preferred
+        val abroad = area != null && area.country.isNotEmpty() && !area.country.equals("CN", true)
+        val internationalQuery = abroad || query.any { it in 'A'..'Z' || it in 'a'..'z' } ||
+            AppConfig.TRIP_MAJOR_CITIES.any { entry ->
+                entry.countryCode != "CN" && entry.searchAliases.any { it.isNotBlank() && query.startsWith(it) }
+            }
+        val overseas = if (internationalQuery) async { photon(query, area?.takeIf { abroad }) } else null
+        val suggestions = if (abroad) null else placeSuggestions(query, city.ifEmpty { "全国" })
+        val domestic = suggestions?.places().orEmpty()
+        val international = if (overseas != null) overseas.await() else if (domestic.isEmpty()) photon(query) else null
+        val results = domestic + international.orEmpty()
+        if (results.isNotEmpty()) return@withContext results
+            .distinctBy { Triple(it.name, it.latitude, it.longitude) }
+            .sortedByDescending { it.name.equals(query, ignoreCase = true) }
+
+        // Android's geocoder takes a free-form address, unlike Tencent's region parameter.
+        val addressQuery = if (!internationalQuery && city.isNotEmpty() && !query.startsWith(city.removeSuffix("市"))) "$city $query" else query
         val platformResults = runCatching {
             @Suppress("DEPRECATION")
             Geocoder(PlacelogApp.instance, if (query.any { it.code > 127 }) Locale.SIMPLIFIED_CHINESE else Locale.ENGLISH)
-                .getFromLocationName(query, 20).orEmpty()
+                .getFromLocationName(addressQuery, AppConfig.PLACE_SUGGESTION_PAGE_SIZE).orEmpty()
                 .mapNotNull { address ->
                     val name = sequenceOf(address.featureName, address.locality, address.subAdminArea, address.adminArea)
                         .mapNotNull { it?.trim()?.takeIf(String::isNotEmpty) }.firstOrNull() ?: return@mapNotNull null
-                    SearchResult(name, address.getAddressLine(0).orEmpty(), address.latitude, address.longitude)
+                    val code = address.countryCode.orEmpty()
+                    if (abroad && code.equals("CN", true)) return@mapNotNull null
+                    if (internationalQuery && !name.contains(query, true) &&
+                        !address.getAddressLine(0).orEmpty().contains(query, true)) return@mapNotNull null
+                    val cityName = address.locality ?: address.subAdminArea ?: address.adminArea
+                    val details = if (code.length == 2 && !code.equals("CN", true) && !cityName.isNullOrBlank())
+                        ReverseGeocodeResult(address.getAddressLine(0), code, address.countryName, cityName, null) else null
+                    SearchResult(name, address.getAddressLine(0).orEmpty(), address.latitude, address.longitude, details = details)
                 }
         }.getOrDefault(emptyList())
-        val json = getJson("/place/v1/suggestion?keyword=${Uri.encode(query)}&region=${Uri.encode("全国")}&region_fix=0&page_size=30")
-        val domesticResults = buildList {
-            val data = json?.optJSONArray("data") ?: return@buildList
-            for (index in 0 until data.length()) {
-                val poi = data.optJSONObject(index) ?: continue
-                val location = poi.optJSONObject("location") ?: continue
-                val name = poi.optString("title").trim()
-                if (name.isNotEmpty()) add(SearchResult(name, poi.optString("address"), location.optDouble("lat"), location.optDouble("lng")))
-            }
-        }
-        (platformResults + domesticResults).distinctBy { "${it.name}|${it.latitude}|${it.longitude}" }
+        if ((suggestions == null || internationalQuery) && international == null && platformResults.isEmpty()) throw java.io.IOException("Place lookup unavailable")
+        platformResults.distinctBy { Triple(it.name, it.latitude, it.longitude) }
     }
 
     private suspend fun searchTencentPois(keyword: String, lat: Double, lon: Double, radius: Int): List<SearchResult> =
@@ -379,13 +503,7 @@ class GeocodeService private constructor() {
             val json = getJson("/place/v1/search?keyword=$encodedKeyword&boundary=nearby($lat,$lon,$radius)&page_size=30")
                 ?: return@withContext emptyList()
             val data = json.optJSONArray("data") ?: return@withContext emptyList()
-            buildList {
-                for (index in 0 until data.length()) {
-                    val poi = data.optJSONObject(index) ?: continue
-                    val location = poi.optJSONObject("location") ?: continue
-                    add(SearchResult(poi.optString("title"), poi.optString("address"), location.optDouble("lat"), location.optDouble("lng")))
-                }
-            }.nearbyOnly(lat, lon, radius)
+            data.places().nearbyOnly(lat, lon, radius)
         }
 
     /** The service may return relevance-ranked results outside `boundary`; the

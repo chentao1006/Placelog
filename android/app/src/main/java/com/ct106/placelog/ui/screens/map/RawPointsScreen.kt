@@ -41,7 +41,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.tencent.tencentmap.mapsdk.maps.TencentMap
 import com.tencent.tencentmap.mapsdk.maps.CameraUpdateFactory
-import com.tencent.tencentmap.mapsdk.maps.TextureMapView
 import com.tencent.tencentmap.mapsdk.maps.model.BitmapDescriptorFactory
 import com.tencent.tencentmap.mapsdk.maps.model.CircleOptions
 import com.tencent.tencentmap.mapsdk.maps.model.LatLng
@@ -364,7 +363,7 @@ private fun RawPointsMapPreview(
     Box(modifier = Modifier.fillMaxWidth().height(220.dp)) {
         AndroidView(
             factory = { ctx ->
-                TextureMapView(ctx).apply {
+                createPlacelogMapView(ctx).apply {
                     map.uiSettings.isZoomControlsEnabled = false
                     onMapReady(map)
                 }
@@ -391,7 +390,7 @@ private fun RawPointsMapPreview(
                 val drawKey = listOf(model, selectedPoint, allPlaces, isDark, primaryColor)
                 if (holder.lastDrawKey != drawKey) {
                     holder.lastDrawKey = drawKey
-                    map.clear()
+                    map.clearPlacelogOverlays()
                     map.addImportantPlaceCircles(allPlaces)
 
                     if (model.hasEntries) {

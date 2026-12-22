@@ -2,6 +2,8 @@
 
 package com.ct106.placelog.ui.screens.statistics
 
+import com.ct106.placelog.ui.screens.map.clearPlacelogOverlays
+import com.ct106.placelog.ui.screens.map.createPlacelogMapView
 import android.graphics.Bitmap
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -155,7 +157,7 @@ fun ReviewMapView(
 
     Box(modifier = modifier) {
         AndroidView(
-            factory = { ctx -> TextureMapView(ctx).apply { onResume() } },
+            factory = { ctx -> createPlacelogMapView(ctx).apply { onResume() } },
             modifier = Modifier.fillMaxSize().onSizeChanged { if (!interactive) previewSize = it },
             onRelease = { view ->
                 view.onPause()
@@ -165,7 +167,7 @@ fun ReviewMapView(
             val map = view.map
             if (!holder.listenerInstalled) {
                 holder.listenerInstalled = true
-                map.setOnCameraChangeListener(object : TencentMap.OnCameraChangeListener {
+                view.setCameraListener(object : TencentMap.OnCameraChangeListener {
                     override fun onCameraChange(p0: CameraPosition?) {}
                     override fun onCameraChangeFinished(p0: CameraPosition?) {
                         // iOS onMapCameraChange(frequency: .onEnd): re-cluster when the camera settles.
@@ -202,7 +204,7 @@ fun ReviewMapView(
             holder.lastDark = isDark
             if (needsRedraw) {
                 holder.lastRender = currentRender
-                map.clear()
+                map.clearPlacelogOverlays()
                 holder.userMarker = null
                 holder.lastUser = null
                 if (currentRender != null) {

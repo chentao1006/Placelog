@@ -95,7 +95,66 @@ private val CollapsedSheetHeight = 76.dp
 /** iOS ContinuousTimelineView.timelineVisibleDateBatchSize. */
 private const val TIMELINE_DATE_BATCH_SIZE = 30
 
-private enum class SheetDetent { COLLAPSED, MEDIUM, LARGE }
+internal enum class SheetDetent { COLLAPSED, MEDIUM, LARGE }
+
+internal class TimelinePanel(
+    val height: Dp, val heightPx: Int, val targetPx: Int,
+    val collapsed: Boolean, val header: Modifier
+)
+
+@Composable
+internal fun timelinePanel(
+    maxHeight: Dp,
+    detent: SheetDetent,
+    onDetent: (SheetDetent) -> Unit,
+    sideBySide: Boolean = false,
+    collapsedHeight: Dp = CollapsedSheetHeight
+): TimelinePanel {
+    val density = LocalDensity.current
+    val topMargin = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 12.dp
+    val largePx = with(density) { (maxHeight - topMargin).toPx() }.coerceAtLeast(0f)
+    val collapsedPx = with(density) { collapsedHeight.toPx() }.coerceAtMost(largePx)
+    val mediumPx = with(density) { (maxHeight * 0.5f).toPx() }.coerceIn(collapsedPx, largePx)
+    fun detentPx(d: SheetDetent) = when (d) {
+        SheetDetent.COLLAPSED -> collapsedPx
+        SheetDetent.MEDIUM -> mediumPx
+        SheetDetent.LARGE -> largePx
+    }
+
+    // The header and map read the same live height. A new drag interrupts
+    // settling at the current frame, including after a window resize.
+    var sheetHeightPx by remember(sideBySide) { mutableFloatStateOf(detentPx(detent)) }
+    var dragging by remember(sideBySide) { mutableStateOf(false) }
+    val dragState = rememberDraggableState { delta ->
+        dragging = true
+        sheetHeightPx = (sheetHeightPx - delta).coerceIn(collapsedPx, largePx)
+    }
+    val targetHeightPx = detentPx(detent)
+    val needsSettle = !sideBySide && !dragging && sheetHeightPx != targetHeightPx
+    LaunchedEffect(needsSettle, targetHeightPx) {
+        if (!needsSettle) return@LaunchedEffect
+        animate(
+            initialValue = sheetHeightPx,
+            targetValue = targetHeightPx,
+            animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing)
+        ) { height, _ ->
+            if (!dragging) sheetHeightPx = height
+        }
+    }
+    val sheetHeight = with(density) { sheetHeightPx.toDp() }
+    val isCollapsed = !sideBySide && !dragging && sheetHeightPx <= collapsedPx
+
+    val header = Modifier.fillMaxWidth().draggable(
+        state = dragState,
+        orientation = Orientation.Vertical,
+        enabled = !sideBySide,
+        onDragStopped = {
+            onDetent(SheetDetent.entries.minBy { kotlin.math.abs(detentPx(it) - sheetHeightPx) })
+            dragging = false
+        }
+    )
+    return TimelinePanel(sheetHeight, sheetHeightPx.toInt(), targetHeightPx.toInt(), isCollapsed, header)
+}
 
 /**
  * iOS TimelineView → ContinuousTimelineView: a full-screen map canvas with the
@@ -465,46 +524,15 @@ private fun ContinuousTimelineScreen(
     BackHandler(enabled = isActive && inlineDetail != null) { selection = null }
 
     BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).background(if (isSystemInDarkTheme()) Color.Black else Color(0xFFE7EEF0))) {
-        val density = LocalDensity.current
         val sidebarWidth by animateDpAsState(
             targetValue = (if (playingDay) 260.dp else 340.dp).coerceAtMost(maxWidth / 2),
             label = "Timeline sidebar"
         )
-        val topMargin = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 12.dp
-        val largePx = with(density) { (maxHeight - topMargin).toPx() }.coerceAtLeast(0f)
-        val collapsedPx = with(density) { CollapsedSheetHeight.toPx() }.coerceAtMost(largePx)
-        val mediumPx = with(density) { (maxHeight * 0.5f).toPx() }.coerceIn(collapsedPx, largePx)
         var detent by remember { mutableStateOf(SheetDetent.MEDIUM) }
         var detentBeforePlayback by remember { mutableStateOf<SheetDetent?>(null) }
         var startDayPlayback by remember { mutableStateOf<(() -> Unit)?>(null) }
-        fun detentPx(d: SheetDetent) = when (d) {
-            SheetDetent.COLLAPSED -> collapsedPx
-            SheetDetent.MEDIUM -> mediumPx
-            SheetDetent.LARGE -> largePx
-        }
-
-        // The header and map read the same live height. A new drag interrupts
-        // settling at the current frame, including after a window resize.
-        var sheetHeightPx by remember(sideBySide) { mutableFloatStateOf(detentPx(detent)) }
-        var dragging by remember(sideBySide) { mutableStateOf(false) }
-        val dragState = rememberDraggableState { delta ->
-            dragging = true
-            sheetHeightPx = (sheetHeightPx - delta).coerceIn(collapsedPx, largePx)
-        }
-        val targetHeightPx = detentPx(detent)
-        val needsSettle = !sideBySide && !dragging && sheetHeightPx != targetHeightPx
-        LaunchedEffect(needsSettle, targetHeightPx) {
-            if (!needsSettle) return@LaunchedEffect
-            animate(
-                initialValue = sheetHeightPx,
-                targetValue = targetHeightPx,
-                animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing)
-            ) { height, _ ->
-                if (!dragging) sheetHeightPx = height
-            }
-        }
-        val sheetHeight = with(density) { sheetHeightPx.toDp() }
-        val isCollapsed = !sideBySide && !dragging && sheetHeightPx <= collapsedPx
+        val panel = timelinePanel(maxHeight, detent, { detent = it }, sideBySide)
+        val isCollapsed = panel.collapsed
 
         // iOS handleSelectedFootprintChange: selecting an item parks the
         // timeline at half height so the focused map stays visible.
@@ -522,8 +550,8 @@ private fun ContinuousTimelineScreen(
             viewModel = viewModel,
             activityTypes = activityTypes,
             allPlaces = allPlaces,
-            bottomPaddingPx = if (sideBySide) 0 else sheetHeightPx.toInt(),
-            fitSheetHeightPx = if (sideBySide) 0 else targetHeightPx.toInt(),
+            bottomPaddingPx = if (sideBySide) 0 else panel.heightPx,
+            fitSheetHeightPx = if (sideBySide) 0 else panel.targetPx,
             isRoutePlaybackRunning = playingDay,
             onPlaybackChanged = { running ->
                 playingDay = running
@@ -543,7 +571,7 @@ private fun ContinuousTimelineScreen(
 
         Surface(
             modifier = if (sideBySide) Modifier.align(Alignment.CenterStart).width(sidebarWidth).fillMaxHeight()
-                else Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(sheetHeight),
+                else Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(panel.height),
             shape = if (sideBySide) RoundedCornerShape(0.dp) else RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp),
             color = if (isSystemInDarkTheme()) Color(0xFF1C1C1E) else Color(0xFFF2F2F7),
             contentColor = MaterialTheme.colorScheme.onSurface,
@@ -552,15 +580,7 @@ private fun ContinuousTimelineScreen(
             Box(Modifier.fillMaxSize().then(if (sideBySide) Modifier.statusBarsPadding() else Modifier)) {
                 Column(Modifier.fillMaxSize()) {
                     Column(
-                        Modifier.fillMaxWidth().draggable(
-                            state = dragState,
-                            orientation = Orientation.Vertical,
-                            enabled = !sideBySide,
-                            onDragStopped = {
-                                detent = SheetDetent.entries.minBy { kotlin.math.abs(detentPx(it) - sheetHeightPx) }
-                                dragging = false
-                            }
-                        )
+                        panel.header
                     ) {
                         if (!sideBySide) SheetDragHandle()
                         val previousDate = adjacentRecordedDate(forward = false)
@@ -824,7 +844,7 @@ private fun SelectedTimelineDetail(current: TimelineSelection, onDismiss: () -> 
 }
 
 @Composable
-private fun SheetDragHandle() {
+internal fun SheetDragHandle() {
     Box(
         Modifier
             .fillMaxWidth()

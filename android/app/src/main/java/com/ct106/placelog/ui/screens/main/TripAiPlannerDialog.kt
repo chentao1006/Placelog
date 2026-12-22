@@ -13,6 +13,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
@@ -49,7 +50,10 @@ internal fun TripAiPlannerDialog(
     var input by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }
     var inputInitialized by rememberSaveable { mutableStateOf(false) }
     val scroll = rememberLazyListState()
+    var applyingID by remember { mutableStateOf<String?>(null) }
+    val notices = remember { mutableStateMapOf<String, String>() }
     val busy = request != null
+    val idle = !busy && applyingID == null
 
     LaunchedEffect(tripID) {
         try {
@@ -64,11 +68,11 @@ internal fun TripAiPlannerDialog(
         catch (_: Exception) { storageError = tr("请稍后重试。") }
     }
 
-    val rows by produceState(emptyList<PlannerRow>(), messages, draft, undo) {
+    val rows by produceState(emptyList<PlannerRow>(), messages, draft, undo, home) {
         value = withContext(Dispatchers.Default) {
             val current = draft.ordered()
             messages.map { message ->
-                PlannerRow(message, message.preview(current), undo?.id == message.id && undo.after == current)
+                PlannerRow(message, message.preview(current, home), undo?.id == message.id && undo.after == current)
             }
         }
     }
@@ -95,7 +99,7 @@ internal fun TripAiPlannerDialog(
     }
 
     fun send(text: String, retry: Boolean = false) {
-        if (!ready || request != null || text.isBlank()) return
+        if (!ready || request != null || applyingID != null || text.isBlank()) return
         val history = if (retry) messages.dropLast(2) else messages
         val question = text.trim()
         val sent = history + TripAiMessage(true, question)
@@ -121,9 +125,34 @@ internal fun TripAiPlannerDialog(
 
     fun apply(row: PlannerRow) {
         val message = row.message
-        val after = message.after ?: return
-        if (row.preview?.applicable != true) return
-        onChange(after, TripAiUndo(message.id, draft, after))
+        val preview = row.preview ?: return
+        if (request != null || applyingID != null || !preview.applicable || preview.changes.isEmpty()) return
+        applyingID = message.id
+        notices.remove(message.id)
+        scope.launch {
+            try {
+                val result = withContext(Dispatchers.Default) {
+                    val after = message.applyTripPlan(draft, home, preview)
+                    if (after == preview.base) return@withContext null
+                    val updated = message.copy(after = after, appliedFrom = preview.base)
+                    val history = messages.map { if (it.id == message.id) updated else it }
+                    after to history
+                }
+                ensureActive()
+                if (result == null) notices[message.id] = tr("当前行程无需调整。")
+                else {
+                    onChange(result.first, TripAiUndo(message.id, draft, result.first))
+                    replaceHistory(result.second)
+                }
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (missing: MissingPlace) {
+                notices[message.id] = tr("未能恢复「%@」，本次未应用任何调整。", missing.place)
+            } catch (_: Exception) {
+                notices[message.id] = tr("请稍后重试。")
+            } finally {
+                applyingID = null
+            }
+        }
     }
 
     Dialog(
@@ -140,7 +169,7 @@ internal fun TripAiPlannerDialog(
                         IconButton(onClick = { stop(); onDismiss() }) { Icon(Icons.Default.Close, tr("完成")) }
                     },
                     actions = {
-                        IconButton(enabled = ready && !busy && messages.isNotEmpty(), onClick = { clearing = true }) {
+                        IconButton(enabled = ready && idle && messages.isNotEmpty(), onClick = { clearing = true }) {
                             Icon(Icons.Default.DeleteOutline, tr("清空对话记录"))
                         }
                     }
@@ -156,7 +185,7 @@ internal fun TripAiPlannerDialog(
                             placeholder = { Text(tr("输入你的偏好或要求")) }
                         )
                         FilledIconButton(
-                            enabled = busy || (ready && input.text.isNotBlank()),
+                            enabled = busy || (ready && idle && input.text.isNotBlank()),
                             onClick = {
                                 if (busy) stop() else {
                                     focus.clearFocus()
@@ -220,14 +249,15 @@ internal fun TripAiPlannerDialog(
                                 Text(tr("没有在地图上找到「%@」，行程没有变化。可以换个说法再问问。", it))
                             }
                             row.preview?.let { preview ->
-                                TripPlanCard(preview, enabled = !busy, canUndo = row.undoable,
+                                TripPlanCard(preview, enabled = idle, canUndo = row.undoable,
+                                    applying = applyingID == message.id, notice = notices[message.id],
                                     onUndo = { undo?.let { onChange(it.before, null) } },
                                     onApply = {
                                         if (preview.removals > 0) pending = PendingRemoval(row, preview.removals)
                                         else apply(row)
                                     })
                             }
-                            if (!busy && (message.failed || message.stopped || message.missingPlace != null) && messages.lastOrNull() === message) {
+                            if (idle && (message.failed || message.stopped || message.missingPlace != null) && messages.lastOrNull() === message) {
                                 messages.getOrNull(messages.lastIndex - 1)?.takeIf { it.user }?.let { last ->
                                     TextButton(onClick = { send(last.text, retry = true) }) { Text(tr("重试")) }
                                 }
@@ -266,20 +296,54 @@ internal fun TripAiPlannerDialog(
 
 @Composable
 private fun TripPlanCard(
-    preview: TripAiPreview, enabled: Boolean, canUndo: Boolean, onUndo: () -> Unit, onApply: () -> Unit
+    preview: TripAiPreview, enabled: Boolean, canUndo: Boolean, applying: Boolean, notice: String?,
+    onUndo: () -> Unit, onApply: () -> Unit
 ) {
     Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(if (preview.applied) tr("已应用的调整") else tr("建议的调整"), style = MaterialTheme.typography.titleMedium)
-            preview.changes.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Default.AutoAwesome, null, tint = MaterialTheme.colorScheme.primary)
+                Text(if (preview.applied) tr("已应用的调整") else tr("建议的调整"),
+                    Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                if (preview.changes.isNotEmpty()) Text(tr("%@ 项", preview.changes.size.toString()),
+                    style = MaterialTheme.typography.labelMedium)
+            }
+            preview.changes.forEach { change ->
+                val icon = when (change.kind) {
+                    TripAiKind.ADD -> Icons.Default.AddCircle
+                    TripAiKind.REMOVE -> Icons.Default.RemoveCircle
+                    TripAiKind.MOVE -> Icons.Default.ArrowForward
+                    TripAiKind.REORDER -> Icons.Default.SwapVert
+                    TripAiKind.TRANSPORT -> Icons.Default.DirectionsCar
+                    TripAiKind.TIME -> Icons.Default.AccessTime
+                    TripAiKind.NOTES -> Icons.Default.ChatBubbleOutline
+                }
+                val tint = when (change.kind) {
+                    TripAiKind.ADD -> Color(0xFF22A447)
+                    TripAiKind.REMOVE -> MaterialTheme.colorScheme.error
+                    else -> MaterialTheme.colorScheme.primary
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(icon, null, Modifier.size(20.dp), tint = tint)
+                    Text(change.text, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            preview.warnings.forEach { Text(it, color = MaterialTheme.colorScheme.error) }
+            notice?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             when {
-                preview.changes.isEmpty() -> Text(tr("当前行程已经是这样安排的，无需调整。"))
+                applying -> {
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                    Text(tr("正在应用到行程安排…"))
+                }
+                preview.changes.isEmpty() -> if (preview.warnings.isEmpty()) {
+                    Text(tr("当前行程已经是这样安排的，无需调整。"))
+                }
                 preview.applied -> {
                     Text(tr("已应用到行程安排"), color = MaterialTheme.colorScheme.primary)
                     if (canUndo) OutlinedButton(onClick = onUndo, enabled = enabled) { Text(tr("撤销")) }
                 }
                 preview.applicable -> Button(onClick = onApply, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
-                    Text(tr("应用建议"))
+                    Text(if (preview.reapply) tr("重新应用") else tr("应用建议"))
                 }
                 else -> Text(tr("行程已更改，请根据最新安排重新生成建议。"), style = MaterialTheme.typography.bodySmall)
             }

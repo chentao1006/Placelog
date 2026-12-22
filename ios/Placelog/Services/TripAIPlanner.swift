@@ -920,7 +920,11 @@ enum TripAIPlanner {
             var entries: [TripAIResolvedPlan.Entry] = []
             for entry in planDay.entries {
                 var itemID: UUID?
-                if let ref = entry.ref {
+                // Only the request snapshot assigns refs. A numbered new POI still has a usable name.
+                let hasPlaceName = entry.name.map { name in
+                    refPattern.firstMatch(in: name, range: NSRange(name.startIndex..., in: name)) == nil
+                } ?? false
+                if let ref = entry.ref, stopRefs[ref] != nil || stopSnapshots[ref] != nil || !hasPlaceName {
                     if let id = stopRefs[ref], located[id] != nil {
                         itemID = id
                     } else if let original = stopSnapshots[ref] {

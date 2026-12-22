@@ -197,6 +197,7 @@ internal fun TimelineMapPane(
             overlays = overlays,
             cameraFit = cameraFit,
             bottomPaddingPx = fitSheetHeightPx,
+            creditOffsetPx = bottomPaddingPx / 2,
             suspendCameraUpdates = suspendCameraUpdates || isRoutePlaybackRunning,
             userLocation = userLocation,
             isFollowingUser = isFollowingUser,

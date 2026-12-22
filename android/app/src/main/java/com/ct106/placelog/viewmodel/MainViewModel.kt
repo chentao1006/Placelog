@@ -176,6 +176,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val allPlaces: StateFlow<List<com.ct106.placelog.data.db.entity.PlaceEntity>> = db.placeDao().observeAll()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    val homePlaceIds = allPlaces.map { places ->
+        places.asSequence().filter { it.isHome }.map { it.placeID }.toSet()
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
+
     private val _dailyTrajectory = MutableStateFlow<String?>(null)
     val dailyTrajectory: StateFlow<String?> = _dailyTrajectory.asStateFlow()
 

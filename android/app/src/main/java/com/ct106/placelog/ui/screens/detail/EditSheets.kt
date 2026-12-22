@@ -2,6 +2,8 @@
 
 package com.ct106.placelog.ui.screens.detail
 
+import com.ct106.placelog.ui.screens.map.clearPlacelogOverlays
+import com.ct106.placelog.ui.screens.map.createPlacelogMapView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -31,7 +33,6 @@ import com.ct106.placelog.tr
 import com.ct106.placelog.ui.shared.TimelineEditActions
 import com.tencent.tencentmap.mapsdk.maps.CameraUpdateFactory
 import com.tencent.tencentmap.mapsdk.maps.TencentMap
-import com.tencent.tencentmap.mapsdk.maps.TextureMapView
 import com.tencent.tencentmap.mapsdk.maps.model.CircleOptions
 import com.tencent.tencentmap.mapsdk.maps.model.LatLng
 import com.tencent.tencentmap.mapsdk.maps.model.MarkerOptions
@@ -397,7 +398,7 @@ fun PlaceRadiusMap(latitude: Double, longitude: Double, radius: Float, modifier:
     var lastRadius by remember { mutableStateOf(-1f) }
     var lastCenter by remember { mutableStateOf<Pair<Double, Double>?>(null) }
     AndroidView(
-        factory = { ctx -> TextureMapView(ctx).apply { onResume() } },
+        factory = { ctx -> createPlacelogMapView(ctx).apply { onResume() } },
         modifier = modifier,
         onRelease = { it.onPause(); it.onDestroy() }
     ) { view ->
@@ -411,7 +412,7 @@ fun PlaceRadiusMap(latitude: Double, longitude: Double, radius: Float, modifier:
             isScrollGesturesEnabled = interactive
             isZoomGesturesEnabled = interactive
         }
-        map.clear()
+        map.clearPlacelogOverlays()
         val center = LatLng(latitude, longitude)
         val orange = Color(0xFFFF9500)
         map.addCircle(
@@ -428,7 +429,7 @@ fun PlaceRadiusMap(latitude: Double, longitude: Double, radius: Float, modifier:
             lastCenter = newCenter
         }
         if (onCameraCenter != null) {
-            map.setOnCameraChangeListener(object : TencentMap.OnCameraChangeListener {
+            view.setCameraListener(object : TencentMap.OnCameraChangeListener {
                 override fun onCameraChange(p0: com.tencent.tencentmap.mapsdk.maps.model.CameraPosition?) {}
                 override fun onCameraChangeFinished(p0: com.tencent.tencentmap.mapsdk.maps.model.CameraPosition?) {
                     p0?.target?.let {

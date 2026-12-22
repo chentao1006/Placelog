@@ -2,6 +2,8 @@
 
 package com.ct106.placelog.ui.screens.detail
 
+import com.ct106.placelog.ui.screens.map.clearPlacelogOverlays
+import com.ct106.placelog.ui.screens.map.createPlacelogMapView
 import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -356,7 +358,7 @@ fun TransportDetailMapView(
     val drawn = remember { TransportDetailDrawState() }
     AndroidView(
             factory = { ctx ->
-                com.tencent.tencentmap.mapsdk.maps.TextureMapView(ctx).apply {
+                createPlacelogMapView(ctx).apply {
                     onResume()
                 }
             },
@@ -390,7 +392,7 @@ fun TransportDetailMapView(
         drawn.startLocation = startLocation
         drawn.endLocation = endLocation
 
-        amap.clear()
+        amap.clearPlacelogOverlays()
         amap.addImportantPlaceCircles(allPlaces)
         if (points.isNotEmpty()) {
 

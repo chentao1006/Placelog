@@ -96,7 +96,7 @@ fun DFKMapScreen(
     ) { padding ->
         AndroidView(
             factory = { ctx ->
-                com.tencent.tencentmap.mapsdk.maps.TextureMapView(ctx).apply {
+                createPlacelogMapView(ctx).apply {
                     onResume()
                 }
             },
@@ -184,7 +184,7 @@ fun DFKMapScreen(
             val model = displayModel
             if (model != null && model !== drawnModel.value) {
                 drawnModel.value = model
-                amap.clear()
+                amap.clearPlacelogOverlays()
                 amap.addImportantPlaceCircles(model.places)
                 amap.addPreparedFootprintMarkers(
                     model.markers,

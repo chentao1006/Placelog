@@ -2,6 +2,8 @@
 
 package com.ct106.placelog.ui.screens.detail
 
+import com.ct106.placelog.ui.screens.map.clearPlacelogOverlays
+import com.ct106.placelog.ui.screens.map.createPlacelogMapView
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -39,7 +41,6 @@ import com.ct106.placelog.ui.components.decodeSampledPhotoBitmap
 import com.ct106.placelog.ui.components.getIconForName
 import com.tencent.tencentmap.mapsdk.maps.CameraUpdateFactory
 import com.tencent.tencentmap.mapsdk.maps.TencentMap
-import com.tencent.tencentmap.mapsdk.maps.TextureMapView
 import com.tencent.tencentmap.mapsdk.maps.model.BitmapDescriptorFactory
 import com.tencent.tencentmap.mapsdk.maps.model.LatLng
 import com.tencent.tencentmap.mapsdk.maps.model.LatLngBounds
@@ -116,7 +117,7 @@ fun TrackPreviewMap(
     var lastFit by remember { mutableStateOf<Any?>(Unit) }
     val drawn = remember { TrackPreviewDrawState() }
     AndroidView(
-        factory = { ctx -> TextureMapView(ctx).apply { onResume() } },
+        factory = { ctx -> createPlacelogMapView(ctx).apply { onResume() } },
         modifier = modifier,
         onRelease = { it.onPause(); it.onDestroy() }
     ) { view ->
@@ -139,7 +140,7 @@ fun TrackPreviewMap(
         drawn.marker = marker
         drawn.markerColor = markerColor
         drawn.isDark = isDark
-        map.clear()
+        map.clearPlacelogOverlays()
         segments.filter { it.points.size >= 2 }.forEach { s ->
             val opts = PolylineOptions().addAll(s.points).width(s.width).color(s.color.toArgb())
             if (s.dashed) opts.lineType(PolylineOptions.LineType.LINE_TYPE_DOTTEDLINE)

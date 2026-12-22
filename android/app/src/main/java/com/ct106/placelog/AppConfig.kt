@@ -38,6 +38,11 @@ data class RawDeletionPeriod(
 
 /** 对应 iOS 的 Config.plist + AppConfig.swift 所有算法阈值与服务配置集中在此处 */
 object AppConfig {
+    const val WORLD_MAP_STYLE = "https://tiles.openfreemap.org/styles/liberty"
+    const val WORLD_MAP_TILE_TIMEOUT_MS = 15_000L
+    const val WORLD_MAP_TILE_VERSION = 2
+    const val WORLD_MAP_CACHE_BLOCKS = 4
+
     /** 新建重要地点（含“家”）的默认感知半径（米），对应 iOS `newImportantPlaceRadius`。 */
     const val NEW_IMPORTANT_PLACE_RADIUS = 80f
     /** 引导完成后待提示设置“家”的标记，对应 iOS `pendingHomeSetupKey`。 */
@@ -67,6 +72,9 @@ object AppConfig {
     const val TRIP_PLAN_ARRIVAL_RADIUS_METERS = 200.0
     const val TRIP_PLAN_ARRIVAL_CHECK_INTERVAL_SECONDS = 15.0
 
+    val PHOTON_URL = BuildConfig.PHOTON_URL
+    // Tencent place suggestions reject larger pages (status 348).
+    const val PLACE_SUGGESTION_PAGE_SIZE = 20
     /** 选城市页顶部国家快捷项数量，对应 iOS `tripCountryShortcutLimit`。 */
     const val TRIP_COUNTRY_SHORTCUT_LIMIT = 10
     private val TRIP_COUNTRY_FILTER_GROUPS = mapOf("TW" to "CN")

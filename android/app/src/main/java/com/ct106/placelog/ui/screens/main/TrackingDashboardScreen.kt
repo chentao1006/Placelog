@@ -1,5 +1,6 @@
 package com.ct106.placelog.ui.screens.main
 
+import com.ct106.placelog.ui.screens.map.createPlacelogMapView
 import com.ct106.placelog.tr
 import android.content.Context
 import androidx.compose.foundation.clickable
@@ -33,7 +34,6 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.ct106.placelog.AppConfig
 import com.ct106.placelog.service.LocationTrackingService
 import com.tencent.tencentmap.mapsdk.maps.CameraUpdateFactory
-import com.tencent.tencentmap.mapsdk.maps.TextureMapView
 import com.tencent.tencentmap.mapsdk.maps.model.BitmapDescriptorFactory
 import com.tencent.tencentmap.mapsdk.maps.model.LatLng
 import com.tencent.tencentmap.mapsdk.maps.model.Marker
@@ -193,7 +193,7 @@ private fun DashboardRouteMap(points: List<LatLng>, modifier: Modifier = Modifie
     val routeColor = MaterialTheme.colorScheme.primary
     val holder = remember { DashboardMapHolder() }
     AndroidView(
-        factory = { context -> TextureMapView(context).apply { onResume() } },
+        factory = { context -> createPlacelogMapView(context).apply { onResume() } },
         modifier = modifier,
         onRelease = { view -> view.onPause(); view.onDestroy() }
     ) { view ->

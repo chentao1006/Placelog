@@ -1,5 +1,6 @@
 package com.ct106.placelog.ui.screens.main
 
+import com.ct106.placelog.AppLanguage
 import com.ct106.placelog.tr
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -187,7 +188,8 @@ internal fun ContinuousTimelineRow(
                         modifier = Modifier.weight(1f).padding(top = 5.dp)
                     )
                 } else if (footprint != null) {
-                    FootprintRowText(footprint, activityTypes, isResolving, Modifier.weight(1f))
+                    val homeIds by viewModel.homePlaceIds.collectAsState()
+                    FootprintRowText(footprint, activityTypes, isResolving, footprint.placeID in homeIds, Modifier.weight(1f))
                     val photos = remember(footprint.photoAssetIDsJson) { footprintPhotos(footprint) }
                     // iOS ContinuousTimelinePhotoThumbnail: show the latest taken.
                     val context = androidx.compose.ui.platform.LocalContext.current
@@ -239,6 +241,7 @@ private fun FootprintRowText(
     footprint: FootprintEntity,
     activityTypes: List<ActivityTypeEntity>,
     isResolving: Boolean,
+    isHome: Boolean,
     modifier: Modifier
 ) {
     val pulse = rememberInfiniteTransition(label = "unresolved_place")
@@ -248,7 +251,8 @@ private fun FootprintRowText(
         animationSpec = infiniteRepeatable(tween(800, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "unresolved_alpha"
     )
-    val title = footprint.address?.trim()?.takeIf { it.isNotEmpty() } ?: tr("未知地点")
+    val title = if (isHome) tr("家") else footprint.address?.trim()?.takeIf { it.isNotEmpty() }
+        ?.let(AppLanguage::placeLabel) ?: tr("未知地点")
     val duration = formattedTimelineDuration((footprint.endTime.time - footprint.startTime.time) / 1000)
     val activityName = activityTypes.firstOrNull { it.id == footprint.activityTypeValue }?.displayName
     val detail = activityName?.let { "$it · $duration" } ?: duration

@@ -63,6 +63,7 @@ android {
             "\"${localProperties.getProperty("TENCENT_MAP_SECRET") ?: ""}\""
         )
 
+        buildConfigField("String", "PHOTON_URL", "\"${localProperties.getProperty("PHOTON_URL") ?: "https://photon.komoot.io"}\"")
         buildConfigField("String", "SERVICE_SECRET", "\"${localProperties.getProperty("SERVICE_SECRET") ?: ""}\"")
         buildConfigField("String", "PUBLIC_SERVICE_URL", "\"${localProperties.getProperty("PUBLIC_SERVICE_URL") ?: ""}\"")
         buildConfigField("String", "APTABASE_APP_KEY", "\"${localProperties.getProperty("APTABASE_APP_KEY") ?: ""}\"")
@@ -351,6 +352,7 @@ dependencies {
     implementation("com.google.code.gson:gson:2.11.0")
 
     // 腾讯地图与定位 SDK
+    implementation("org.maplibre.gl:android-sdk:13.8.0")
     implementation("com.tencent.map:tencent-map-vector-sdk:5.10.0")
     implementation("com.tencent.map.geolocation:TencentLocationSdk-openplatform:7.6.1.12")
 

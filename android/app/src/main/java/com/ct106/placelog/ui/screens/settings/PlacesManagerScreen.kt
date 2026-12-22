@@ -2,6 +2,8 @@
 
 package com.ct106.placelog.ui.screens.settings
 
+import com.ct106.placelog.ui.screens.map.clearPlacelogOverlays
+import com.ct106.placelog.ui.screens.map.createPlacelogMapView
 import androidx.compose.foundation.background
 import com.ct106.placelog.AppConfig
 import com.ct106.placelog.AppLanguage
@@ -296,7 +298,7 @@ fun PlaceEditorDialog(
                     Box(modifier = Modifier.fillMaxSize()) {
                         AndroidView(
                             factory = { ctx ->
-                                com.tencent.tencentmap.mapsdk.maps.TextureMapView(ctx).apply {
+                                createPlacelogMapView(ctx).apply {
                                     onResume()
                                 }
                             },
@@ -314,7 +316,7 @@ fun PlaceEditorDialog(
                                 amap.moveCamera(com.tencent.tencentmap.mapsdk.maps.CameraUpdateFactory.newLatLngZoom(center, 15f))
                             }
                             
-                            amap.clear()
+                            amap.clearPlacelogOverlays()
                             // 移除 Marker，因为现在以中心十字准星为准
                             amap.addCircle(
                                 com.tencent.tencentmap.mapsdk.maps.model.CircleOptions()
@@ -326,7 +328,7 @@ fun PlaceEditorDialog(
                             )
                             
                             // 平移地图即定坐标
-                            amap.setOnCameraChangeListener(object : com.tencent.tencentmap.mapsdk.maps.TencentMap.OnCameraChangeListener {
+                            view.setCameraListener(object : com.tencent.tencentmap.mapsdk.maps.TencentMap.OnCameraChangeListener {
                                 override fun onCameraChange(pos: com.tencent.tencentmap.mapsdk.maps.model.CameraPosition) = Unit
                                 override fun onCameraChangeFinished(pos: com.tencent.tencentmap.mapsdk.maps.model.CameraPosition) {
                                     lat = pos.target.latitude

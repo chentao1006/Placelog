@@ -2,6 +2,8 @@
 
 package com.ct106.placelog.ui.screens.detail
 
+import com.ct106.placelog.ui.screens.map.clearPlacelogOverlays
+import com.ct106.placelog.ui.screens.map.createPlacelogMapView
 import android.Manifest
 import android.content.ContentValues
 import android.content.Intent
@@ -648,7 +650,7 @@ fun DetailMapView(
     }
     val drawn = remember { DetailMapDrawState() }
     AndroidView(
-        factory = { ctx -> com.tencent.tencentmap.mapsdk.maps.TextureMapView(ctx).apply { onResume() } },
+        factory = { ctx -> createPlacelogMapView(ctx).apply { onResume() } },
         modifier = Modifier.fillMaxSize(),
         onRelease = { view -> view.onPause(); view.onDestroy() }
     ) { view ->
@@ -666,7 +668,7 @@ fun DetailMapView(
         drawn.allPlaces = allPlaces
         drawn.primaryColor = primaryColor
         val points = current.points
-        amap.clear()
+        amap.clearPlacelogOverlays()
         amap.addImportantPlaceCircles(allPlaces)
         if (points.isNotEmpty()) {
             if (points.size > 1) {

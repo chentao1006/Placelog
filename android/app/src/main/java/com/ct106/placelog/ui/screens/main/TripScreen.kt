@@ -2,6 +2,8 @@
 
 package com.ct106.placelog.ui.screens.main
 
+import com.ct106.placelog.ui.screens.map.clearPlacelogOverlays
+import com.ct106.placelog.ui.screens.map.createPlacelogMapView
 import android.content.Context
 import android.content.Intent
 import android.location.Location
@@ -64,7 +66,6 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -1061,8 +1062,7 @@ private fun PlannedTripScreen(
     var routeSelection by remember { mutableStateOf<TripPlanRouteSelection?>(null) }
     var placeSelection by remember { mutableStateOf<TripPlaceDetailSelection?>(null) }
     var routePreferenceVersion by remember { mutableIntStateOf(0) }
-    var isPlanPanelCollapsed by remember { mutableStateOf(false) }
-    var planPanelDragDistance by remember { mutableFloatStateOf(0f) }
+
     val planListState = rememberLazyListState()
     val compactPlanListState = rememberLazyListState()
     var mapFocusedItem by remember { mutableStateOf<TripItemEntity?>(null) }
@@ -1121,43 +1121,41 @@ private fun PlannedTripScreen(
     val nextDestinationID = plan.nextDestinationID
     val nextDestination = plan.nextDestination
     val nextDestinationDayIndex = plan.nextDestinationDayIndex
-    val configuration = LocalConfiguration.current
-    val density = LocalDensity.current
-    val planPanelHeight = if (isPlanPanelCollapsed) 176.dp else configuration.screenHeightDp.dp * 0.68f
-    val mapBottomPaddingPx = with(density) { planPanelHeight.roundToPx() }
-
     LaunchedEffect(orderedDays, storedPlanItems) {
         val legacy = storedPlanItems.filter { it.kindRaw == "transport" }
         if (legacy.isNotEmpty()) {
             dao.replacePlanItems(trip.id, items)
         }
     }
-    LaunchedEffect(trip.stateRaw, nextDestinationID, isPlanPanelCollapsed) {
-        if (trip.state == TripState.ACTIVE && nextDestinationDayIndex >= 0 && !isPlanPanelCollapsed) {
-            planListState.animateScrollToItem(nextDestinationDayIndex + 1)
-            nextDestinationBringIntoViewRequester.bringIntoView()
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        var detent by remember { mutableStateOf(SheetDetent.MEDIUM) }
+        val panel = timelinePanel(maxHeight, detent, { detent = it }, collapsedHeight = 176.dp)
+        val isPlanPanelCollapsed = panel.collapsed
+        LaunchedEffect(trip.stateRaw, nextDestinationID, isPlanPanelCollapsed) {
+            if (trip.state == TripState.ACTIVE && nextDestinationDayIndex >= 0 && !isPlanPanelCollapsed) {
+                planListState.animateScrollToItem(nextDestinationDayIndex + 1)
+                nextDestinationBringIntoViewRequester.bringIntoView()
+            }
         }
-    }
-    LaunchedEffect(planListState, isPlanPanelCollapsed, userDidScrollPlanTimeline) {
-        if (isPlanPanelCollapsed || !userDidScrollPlanTimeline) return@LaunchedEffect
-        snapshotFlow { planListState.firstVisibleItemIndex to planListState.firstVisibleItemScrollOffset }
-            .collect { (lazyIndex, _) ->
-                val day = orderedDays.getOrNull((lazyIndex - 1).coerceAtLeast(0))
-                mapFocusedItem = day?.let { visibleDay ->
-                    items.firstOrNull { it.tripDayID == visibleDay.id && it.latitude != null && it.longitude != null }
+        LaunchedEffect(planListState, isPlanPanelCollapsed, userDidScrollPlanTimeline) {
+            if (isPlanPanelCollapsed || !userDidScrollPlanTimeline) return@LaunchedEffect
+            snapshotFlow { planListState.firstVisibleItemIndex to planListState.firstVisibleItemScrollOffset }
+                .collect { (lazyIndex, _) ->
+                    val day = orderedDays.getOrNull((lazyIndex - 1).coerceAtLeast(0))
+                    mapFocusedItem = day?.let { visibleDay ->
+                        items.firstOrNull { it.tripDayID == visibleDay.id && it.latitude != null && it.longitude != null }
+                    }
                 }
-            }
-    }
-    LaunchedEffect(compactPlanListState, isPlanPanelCollapsed, userDidScrollPlanTimeline) {
-        if (!isPlanPanelCollapsed || !userDidScrollPlanTimeline) return@LaunchedEffect
-        snapshotFlow { compactPlanListState.firstVisibleItemIndex to compactPlanListState.firstVisibleItemScrollOffset }
-            .collect { (itemIndex, _) ->
-                mapFocusedItem = orderedPlanItems.getOrNull(itemIndex)
-                    ?.takeIf { it.latitude != null && it.longitude != null }
-            }
-    }
+        }
+        LaunchedEffect(compactPlanListState, isPlanPanelCollapsed, userDidScrollPlanTimeline) {
+            if (!isPlanPanelCollapsed || !userDidScrollPlanTimeline) return@LaunchedEffect
+            snapshotFlow { compactPlanListState.firstVisibleItemIndex to compactPlanListState.firstVisibleItemScrollOffset }
+                .collect { (itemIndex, _) ->
+                    mapFocusedItem = orderedPlanItems.getOrNull(itemIndex)
+                        ?.takeIf { it.latitude != null && it.longitude != null }
+                }
+        }
 
-    Box(Modifier.fillMaxSize()) {
         TripMap(
             cities = cities,
             items = items,
@@ -1165,7 +1163,7 @@ private fun PlannedTripScreen(
             activityTypes = activityTypes,
             transportRecords = transportRecords,
             selectedItem = mapFocusedItem,
-            bottomPaddingPx = mapBottomPaddingPx,
+            bottomPaddingPx = panel.targetPx,
             homeCity = homeCity,
             routePreferenceVersion = routePreferenceVersion,
             onOpenFootprint = { },
@@ -1196,44 +1194,29 @@ private fun PlannedTripScreen(
             }
         }
         Surface(
-            modifier = Modifier.fillMaxWidth().height(planPanelHeight).align(Alignment.BottomCenter),
+            modifier = Modifier.fillMaxWidth().height(panel.height).align(Alignment.BottomCenter),
             shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
             color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
             tonalElevation = 6.dp,
             shadowElevation = 12.dp
         ) {
             Column {
-                Box(
-                    Modifier.fillMaxWidth().height(28.dp)
-                        .clickable { isPlanPanelCollapsed = !isPlanPanelCollapsed }
-                        .pointerInput(isPlanPanelCollapsed) {
-                            detectVerticalDragGestures(
-                                onDragStart = { planPanelDragDistance = 0f },
-                                onVerticalDrag = { change, dragAmount ->
-                                    change.consume()
-                                    planPanelDragDistance += dragAmount
-                                },
-                                onDragEnd = {
-                                    if (planPanelDragDistance > 24f) isPlanPanelCollapsed = true
-                                    if (planPanelDragDistance < -24f) isPlanPanelCollapsed = false
-                                    planPanelDragDistance = 0f
-                                },
-                                onDragCancel = { planPanelDragDistance = 0f }
-                            )
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Box(Modifier.width(38.dp).height(5.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)))
-                }
-                Box(Modifier.weight(1f)) {
+                Column(panel.header) {
+                    Box(Modifier.fillMaxWidth().height(28.dp).clickable {
+                        detent = if (isPlanPanelCollapsed) SheetDetent.MEDIUM else SheetDetent.COLLAPSED
+                    }, contentAlignment = Alignment.Center) { SheetDragHandle() }
                     if (isPlanPanelCollapsed) {
-                    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(trip.title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold)
                             if (trip.datesUserEdited) {
                                 Text(plannedTripStatus(trip), color = DfkAccent, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
                             }
                         }
+                    }
+                }
+                Box(Modifier.weight(1f)) {
+                    if (isPlanPanelCollapsed) {
+                    Column(Modifier.fillMaxSize().padding(top = 8.dp)) {
                         LazyRow(
                             modifier = Modifier.nestedScroll(planTimelineScrollObserver),
                             state = compactPlanListState,
@@ -1302,7 +1285,7 @@ private fun PlannedTripScreen(
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                 item {
-                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.94f))) {
+                    Card(modifier = panel.header, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.94f))) {
                         Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                             Text(trip.title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                             if (trip.datesUserEdited) {
@@ -1704,7 +1687,7 @@ private data class TripRouteLoadState(
 @Composable
 private fun TripPlaceDetailDialog(selection: TripPlaceDetailSelection, onDismiss: () -> Unit) {
     val context = LocalContext.current
-    val mapView = remember { TextureMapView(context) }
+    val mapView = remember { createPlacelogMapView(context) }
     DisposableEffect(mapView) {
         mapView.onStart()
         mapView.onResume()
@@ -1730,10 +1713,10 @@ private fun TripPlaceDetailDialog(selection: TripPlaceDetailSelection, onDismiss
                         val map = view.map
                         map.uiSettings.isZoomControlsEnabled = false
                         map.uiSettings.isMyLocationButtonEnabled = false
-                        map.clear()
+                        map.clearPlacelogOverlays()
                         selection.coordinate?.let { coordinate ->
                             map.addMarker(MarkerOptions().position(coordinate).title(selection.title))
-                            map.moveCamera(CameraUpdateFactory.newLatLngZoom(coordinate, 16f))
+                            map.animateCamera(CameraUpdateFactory.newLatLngZoom(coordinate, 16f))
                         }
                     }
                 )
@@ -1817,7 +1800,7 @@ private fun TripPlanRouteDialog(
     val context = LocalContext.current
     val preferences = remember { AppPreferences(context) }
     val scope = rememberCoroutineScope()
-    val mapView = remember { TextureMapView(context) }
+    val mapView = remember { createPlacelogMapView(context) }
     val accent = DfkAccent.toArgb()
     val markerBackground = MaterialTheme.colorScheme.surface.toArgb()
     var transportMenuExpanded by remember { mutableStateOf(false) }
@@ -1909,7 +1892,7 @@ private fun TripPlanRouteDialog(
                         val map = view.map
                         map.uiSettings.isZoomControlsEnabled = false
                         map.uiSettings.isMyLocationButtonEnabled = false
-                        map.clear()
+                        map.clearPlacelogOverlays()
                         val endpointPoints = listOfNotNull(selection.origin, selection.destination)
                         selection.origin?.let {
                             map.addMarker(
@@ -1971,7 +1954,7 @@ private fun TripPlanRouteDialog(
                                 runCatching { map.animateCamera(CameraUpdateFactory.newLatLngBounds(selectedBounds, 180)) }
                             } else {
                                 val bounds = LatLngBounds.Builder().also { builder -> navigationRoute.forEach(builder::include) }.build()
-                                runCatching { map.moveCamera(CameraUpdateFactory.newLatLngBounds(bounds, 140)) }
+                                runCatching { map.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds, 140)) }
                             }
                         } else if (endpointPoints.size == 2) {
                             map.addPolyline(
@@ -1990,7 +1973,7 @@ private fun TripPlanRouteDialog(
                                 )
                             }
                         } else if (endpointPoints.size == 1) {
-                            map.moveCamera(CameraUpdateFactory.newLatLngZoom(endpointPoints[0], 15f))
+                            map.animateCamera(CameraUpdateFactory.newLatLngZoom(endpointPoints[0], 15f))
                         }
                     }
                 )
@@ -2283,32 +2266,76 @@ private fun TripDetailScreen(
     var isRoutePlaybackRunning by remember { mutableStateOf(false) }
     var routeForVideo by remember { mutableStateOf(emptyList<GeoPoint>()) }
     var showingRouteVideoExport by remember { mutableStateOf(false) }
-    val sheetState = rememberStandardBottomSheetState(initialValue = SheetValue.Expanded, skipHiddenState = true)
     val sheetScrollState = rememberScrollState()
-    val detailSheetHeight = LocalConfiguration.current.screenHeightDp.dp * 0.5f
-    val detailSheetHeightPx = with(LocalDensity.current) { detailSheetHeight.roundToPx() }
     var showingEditor by remember { mutableStateOf(false) }
-
-    BottomSheetScaffold(
-        scaffoldState = rememberBottomSheetScaffoldState(sheetState),
-        sheetPeekHeight = 72.dp,
-        sheetContent = {
-            val isExpanded = sheetState.currentValue == SheetValue.Expanded
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .height(detailSheetHeight)
-            ) {
-                CenterAlignedTopAppBar(
-                    title = {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(trip.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(tripHeaderSubtitle(trip), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    },
-                    actions = { IconButton(onClick = { showingEditor = true }) { Icon(Icons.Default.Edit, tr("编辑行程")) } }
-                )
-                if (isExpanded) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        var detent by remember { mutableStateOf(SheetDetent.MEDIUM) }
+        val panel = timelinePanel(maxHeight, detent, { detent = it })
+        Box(Modifier.fillMaxSize()) {
+            TripMap(
+                cities = cities,
+                items = items,
+                footprints = allFootprints,
+                activityTypes = activityTypes,
+                transportRecords = transportRecords,
+                selectedItem = selectedTimelineItem,
+                bottomPaddingPx = panel.targetPx,
+                playbackRequest = routePlaybackRequest,
+                onPlaybackStateChange = { isRoutePlaybackRunning = it },
+                onRoutePrepared = { routeForVideo = it },
+                onOpenFootprint = { footprintID -> selectedFootprintID = footprintID }
+            )
+            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                FloatingActionButton(onClick = onBack, modifier = Modifier.size(44.dp)) { Icon(Icons.Default.ArrowBack, tr("返回")) }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    FloatingActionButton(
+                        onClick = {
+                            context.startActivity(Intent.createChooser(
+                                Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_TEXT, shareText)
+                                },
+                                tr("分享行程")
+                            ))
+                        },
+                        modifier = Modifier.size(44.dp)
+                    ) { Icon(Icons.Default.Share, tr("分享行程")) }
+                    FloatingActionButton(
+                        onClick = { if (routeForVideo.size > 1) showingRouteVideoExport = true },
+                        modifier = Modifier.size(44.dp)
+                    ) {
+                        Icon(Icons.Default.Movie, tr("导出路线视频"))
+                    }
+                    FloatingActionButton(
+                        onClick = { if (canPlayRoute && !isRoutePlaybackRunning) routePlaybackRequest++ },
+                        modifier = Modifier.size(44.dp)
+                    ) {
+                        if (isRoutePlaybackRunning) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                        else Icon(Icons.Default.PlayArrow, tr("播放行程轨迹"))
+                    }
+                }
+            }
+        }
+        Surface(
+            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(panel.height),
+            shape = BottomSheetDefaults.ExpandedShape,
+            color = BottomSheetDefaults.ContainerColor
+        ) {
+            Column {
+                Column(panel.header) {
+                    SheetDragHandle()
+                    CenterAlignedTopAppBar(
+                        windowInsets = WindowInsets(0, 0, 0, 0),
+                        title = {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(trip.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(tripHeaderSubtitle(trip), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        },
+                        actions = { IconButton(onClick = { showingEditor = true }) { Icon(Icons.Default.Edit, tr("编辑行程")) } }
+                    )
+                }
+                if (!panel.collapsed) {
                     Column(
                         Modifier.fillMaxWidth().weight(1f).verticalScroll(sheetScrollState).padding(horizontal = 18.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -2349,52 +2376,6 @@ private fun TripDetailScreen(
                         }
                     }
                     Spacer(Modifier.height(20.dp))
-                    }
-                }
-            }
-        }
-    ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) {
-            TripMap(
-                cities = cities,
-                items = items,
-                footprints = allFootprints,
-                activityTypes = activityTypes,
-                transportRecords = transportRecords,
-                selectedItem = selectedTimelineItem,
-                bottomPaddingPx = detailSheetHeightPx,
-                playbackRequest = routePlaybackRequest,
-                onPlaybackStateChange = { isRoutePlaybackRunning = it },
-                onRoutePrepared = { routeForVideo = it },
-                onOpenFootprint = { footprintID -> selectedFootprintID = footprintID }
-            )
-            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                FloatingActionButton(onClick = onBack, modifier = Modifier.size(44.dp)) { Icon(Icons.Default.ArrowBack, tr("返回")) }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    FloatingActionButton(
-                        onClick = {
-                            context.startActivity(Intent.createChooser(
-                                Intent(Intent.ACTION_SEND).apply {
-                                    type = "text/plain"
-                                    putExtra(Intent.EXTRA_TEXT, shareText)
-                                },
-                                tr("分享行程")
-                            ))
-                        },
-                        modifier = Modifier.size(44.dp)
-                    ) { Icon(Icons.Default.Share, tr("分享行程")) }
-                    FloatingActionButton(
-                        onClick = { if (routeForVideo.size > 1) showingRouteVideoExport = true },
-                        modifier = Modifier.size(44.dp)
-                    ) {
-                        Icon(Icons.Default.Movie, tr("导出路线视频"))
-                    }
-                    FloatingActionButton(
-                        onClick = { if (canPlayRoute && !isRoutePlaybackRunning) routePlaybackRequest++ },
-                        modifier = Modifier.size(44.dp)
-                    ) {
-                        if (isRoutePlaybackRunning) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                        else Icon(Icons.Default.PlayArrow, tr("播放行程轨迹"))
                     }
                 }
             }
@@ -2544,7 +2525,9 @@ private fun tripInclusiveDayCount(start: Date, end: Date): Int {
 }
 
 private data class TripItemEditTarget(val day: TripDayEntity, val item: TripItemEntity)
-private data class TripPlaceTarget(val day: TripDayEntity, val item: TripItemEntity?)
+private data class TripPlaceTarget(
+    val day: TripDayEntity, val item: TripItemEntity?, val area: GeocodeService.SearchArea?
+)
 internal data class TripPlaceSelection(val result: GeocodeService.SearchResult, val details: GeocodeService.ReverseGeocodeResult)
 private data class TripPlaceUpdate(val selection: TripPlaceSelection?, val arrivalTime: Date?)
 private data class TripEditorCityGroup(
@@ -2558,7 +2541,8 @@ private data class TripEditorCityGroup(
 private class TripEditorDayLayout(
     val day: TripDayEntity,
     val stops: List<TripItemEntity>,
-    val cityGroups: List<TripEditorCityGroup>
+    val cityGroups: List<TripEditorCityGroup>,
+    val searchArea: GeocodeService.SearchArea?
 )
 
 private class TripEditorLayout(
@@ -2604,7 +2588,7 @@ private fun buildTripEditorLayout(
                 cityGroups += TripEditorCityGroup("$key#empty", key, city.cityName, city.id, emptyList())
             }
         }
-        TripEditorDayLayout(day, stops, cityGroups)
+        TripEditorDayLayout(day, stops, cityGroups, storedCities.lastOrNull()?.searchArea())
     }
     return TripEditorLayout(orderedDraftStops, dayLayouts)
 }
@@ -2941,7 +2925,7 @@ private fun TripEditorScreen(
                                         }
                                         .zIndex(if (draggedDraftItemID == stop.id) 10f else 0f)
                                         .combinedClickable(
-                                            onClick = { placeTarget = TripPlaceTarget(day, stop) },
+                                            onClick = { placeTarget = TripPlaceTarget(day, stop, dayLayout.searchArea) },
                                             onLongClick = { stopMenu = true }
                                         )
                                 ) {
@@ -2994,7 +2978,7 @@ private fun TripEditorScreen(
                         Text(tr("还没有安排，先添加一个想去的地点。"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     TripAddPlaceCard(
-                        onClick = { placeTarget = TripPlaceTarget(day, null) },
+                        onClick = { placeTarget = TripPlaceTarget(day, null, dayLayout.searchArea) },
                         modifier = Modifier.onGloballyPositioned { draftDayDropBounds[day.id] = it.boundsInRoot() }
                     )
                     HorizontalDivider()
@@ -3082,11 +3066,12 @@ private fun TripEditorScreen(
     }
 
     placeTarget?.let { target ->
-        val preferredCityName = target.item?.cityName ?: allCities
-            .filter { it.tripDayID == target.day.id }
-            .maxByOrNull { it.orderIndex }
-            ?.cityName
-        TripPlaceEditorDialog(target = target, preferredCityName = preferredCityName, onDismiss = { placeTarget = null }) { update ->
+        val preferredArea = remember(target) {
+            target.item?.let { item -> item.cityName?.let {
+                GeocodeService.SearchArea(it, item.countryCode.orEmpty(), identifier = item.cityIdentifier)
+            } } ?: target.area
+        }
+        TripPlaceEditorDialog(target = target, preferredArea = preferredArea, onDismiss = { placeTarget = null }) { update ->
             val selection = update.selection
             val base = target.item ?: TripItemEntity(tripDayID = target.day.id, kindRaw = "stop", orderIndex = allItems.count { it.tripDayID == target.day.id })
             val updatedItem = (selection?.let { base.withTripPlace(it) } ?: base).copy(
@@ -3173,15 +3158,12 @@ internal fun MutableList<TripDayCityEntity>.includeTripCity(item: TripItemEntity
     }
 }
 
-internal suspend fun resolveTripPlace(result: GeocodeService.SearchResult): TripPlaceSelection? {
-    val details = GeocodeService.shared.reverseGeocodeDetails(result.latitude, result.longitude) ?: return null
-    return if (details.cityName.isNullOrBlank()) null else TripPlaceSelection(result, details)
-}
+internal fun TripDayCityEntity.searchArea() =
+    GeocodeService.SearchArea(cityName, countryCode, latitude, longitude, cityIdentifier)
 
-internal suspend fun searchTripPlaces(value: String, preferredCityName: String?): List<GeocodeService.SearchResult> {
-    val city = preferredCityName?.trim().orEmpty()
-    val keyword = if (city.isNotEmpty() && !value.startsWith(city.removeSuffix("市"))) "$city $value" else value
-    return GeocodeService.shared.searchPlaces(keyword)
+internal suspend fun resolveTripPlace(result: GeocodeService.SearchResult): TripPlaceSelection? {
+    val details = result.details ?: GeocodeService.shared.reverseGeocodeDetails(result.latitude, result.longitude) ?: return null
+    return if (details.cityName.isNullOrBlank()) null else TripPlaceSelection(result, details)
 }
 
 @Composable
@@ -3379,7 +3361,7 @@ private fun tripItemEditorTitle(item: TripItemEntity): String = if (item.kindRaw
 @Composable
 private fun TripPlaceEditorDialog(
     target: TripPlaceTarget,
-    preferredCityName: String?,
+    preferredArea: GeocodeService.SearchArea?,
     onDismiss: () -> Unit,
     onSave: (TripPlaceUpdate) -> Unit
 ) {
@@ -3474,7 +3456,9 @@ private fun TripPlaceEditorDialog(
 
     if (showingSearch) {
         TripPlaceSearchDialog(
-            preferredCityName = selectedPlace?.details?.cityName ?: preferredCityName,
+            preferredArea = selectedPlace?.details?.let {
+                GeocodeService.SearchArea(it.cityName.orEmpty(), it.countryCode.orEmpty(), identifier = it.cityIdentifier)
+            } ?: preferredArea,
             onDismiss = { showingSearch = false }
         ) { selection ->
             selectedPlace = selection
@@ -3485,7 +3469,7 @@ private fun TripPlaceEditorDialog(
 
 @Composable
 private fun TripPlaceSearchDialog(
-    preferredCityName: String?,
+    preferredArea: GeocodeService.SearchArea?,
     onDismiss: () -> Unit,
     onSelect: (TripPlaceSelection) -> Unit
 ) {
@@ -3495,11 +3479,24 @@ private fun TripPlaceSearchDialog(
     var searching by remember { mutableStateOf(false) }
     var resolving by remember { mutableStateOf(false) }
     var resolutionError by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(query.text) {
+    val searchCity = remember { preferredArea }
+    var retry by remember { mutableIntStateOf(0) }
+    var searchFailed by remember { mutableStateOf(false) }
+    LaunchedEffect(query.text, retry) {
         val value = query.text.trim()
-        if (value.isEmpty()) { results = emptyList(); searching = false; return@LaunchedEffect }
-        kotlinx.coroutines.delay(400); searching = true
-        results = runCatching { searchTripPlaces(value, preferredCityName) }.getOrDefault(emptyList())
+        results = emptyList()
+        searchFailed = false
+        resolutionError = null
+        searching = value.isNotEmpty()
+        if (!searching) return@LaunchedEffect
+        kotlinx.coroutines.delay(AppConfig.UI_DEBOUNCE_INTERVAL_MS)
+        try {
+            results = GeocodeService.shared.searchPlaces(value, searchCity)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            searchFailed = true
+        }
         searching = false
     }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -3511,6 +3508,13 @@ private fun TripPlaceSearchDialog(
                 }
                 OutlinedTextField(query, { query = it }, placeholder = { Text(tr("搜索地点")) }, leadingIcon = { Icon(Icons.Default.Search, null) }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
                 if (searching || resolving) LinearProgressIndicator(Modifier.fillMaxWidth())
+                else if (query.text.isNotBlank() && results.isEmpty()) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(if (searchFailed) tr("暂时未获取到当前城市的地点，请重试或搜索地点名称。") else tr("未找到地点"),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (searchFailed) TextButton(onClick = { retry++ }) { Text(tr("重试")) }
+                    }
+                }
                 resolutionError?.let {
                     Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                 }
@@ -3878,7 +3882,7 @@ private fun TripMap(
     DisposableEffect(Unit) { onDispose { mapView.value?.onPause(); mapView.value?.onDestroy() } }
     AndroidView(
         modifier = Modifier.fillMaxSize(),
-        factory = { ctx -> TextureMapView(ctx).also { it.onResume(); mapView.value = it } },
+        factory = { ctx -> createPlacelogMapView(ctx).also { it.onResume(); mapView.value = it } },
         update = { view ->
             val map = view.map
             val current = display ?: return@AndroidView
@@ -3886,7 +3890,7 @@ private fun TripMap(
                 holder.display = current
                 if (holder.overlayKey != current.overlayKey) {
                     holder.overlayKey = current.overlayKey
-                    map.clear()
+                    map.clearPlacelogOverlays()
                     current.cityMarkers.forEach { (position, title) ->
                         map.addMarker(MarkerOptions(position).title(title))
                     }
@@ -3937,12 +3941,12 @@ private fun TripMap(
                         map.animateCamera(CameraUpdateFactory.newLatLngBoundsRect(builder.build(), side, side, side, bottomPaddingPx))
                     }
                     selectedCoordinate != null -> map.animateCamera(CameraUpdateFactory.newLatLngZoom(selectedCoordinate, 16f))
-                    allCoordinates.size == 1 -> map.moveCamera(CameraUpdateFactory.newLatLngZoom(allCoordinates.first(), 13f))
+                    allCoordinates.size == 1 -> map.animateCamera(CameraUpdateFactory.newLatLngZoom(allCoordinates.first(), 13f))
                     allCoordinates.size > 1 -> runCatching {
                         val builder = LatLngBounds.Builder()
                         allCoordinates.forEach(builder::include)
                         val side = (24 * view.context.resources.displayMetrics.density).toInt()
-                        map.moveCamera(CameraUpdateFactory.newLatLngBoundsRect(builder.build(), side, side, side, bottomPaddingPx))
+                        map.animateCamera(CameraUpdateFactory.newLatLngBoundsRect(builder.build(), side, side, side, bottomPaddingPx))
                     }
                 }
             }

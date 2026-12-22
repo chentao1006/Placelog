@@ -2,6 +2,8 @@
 
 package com.ct106.placelog.ui.screens.main
 
+import com.ct106.placelog.ui.screens.map.clearPlacelogOverlays
+import com.ct106.placelog.ui.screens.map.createPlacelogMapView
 import com.ct106.placelog.tr
 import android.graphics.Bitmap
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -106,6 +108,7 @@ fun TimelineMapView(
     overlays: TimelineMapOverlays,
     cameraFit: TimelineCameraFit?,
     bottomPaddingPx: Int,
+    creditOffsetPx: Int,
     suspendCameraUpdates: Boolean,
     userLocation: LatLng?,
     isFollowingUser: Boolean,
@@ -205,7 +208,7 @@ fun TimelineMapView(
         }
     }
     AndroidView(
-        factory = { ctx -> TextureMapView(ctx).apply {
+        factory = { ctx -> createPlacelogMapView(ctx).apply {
             map.addOnMapLoadedCallback { mapLoaded.value = true }
             onResume()
             mapView.value = this
@@ -216,6 +219,7 @@ fun TimelineMapView(
             view.onDestroy()
         }
     ) { view ->
+        view.creditOffsetPx = creditOffsetPx
         val map = view.map
         if (!holder.gestureInstalled) {
             holder.gestureInstalled = true
@@ -255,7 +259,7 @@ fun TimelineMapView(
         val needsRedraw = current != null && holder.lastPrepared !== current
         if (needsRedraw && current != null) {
             holder.lastPrepared = current
-            map.clear()
+            map.clearPlacelogOverlays()
             holder.userMarker = null
             map.addImportantPlaceCircles(current.places)
             current.routes.forEach { addSmoothedTimelineRoute(map, it, routeColor) }
