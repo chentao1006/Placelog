@@ -10,4 +10,41 @@
         <lastmod>2026-07-24</lastmod>
         <priority>0.5</priority>
     </url>
+  <url><loc>https://placelog.ct106.com/en/guides/</loc></url>
+  <url><loc>https://placelog.ct106.com/en/location-timeline/</loc></url>
+  <url><loc>https://placelog.ct106.com/en/find-places-from-photos/</loc></url>
+  <url><loc>https://placelog.ct106.com/zh/guides/</loc></url>
+  <url><loc>https://placelog.ct106.com/zh/location-timeline/</loc></url>
+  <url><loc>https://placelog.ct106.com/zh/find-places-from-photos/</loc></url>
+  <url><loc>https://placelog.ct106.com/ja/guides/</loc></url>
+  <url><loc>https://placelog.ct106.com/ja/location-timeline/</loc></url>
+  <url><loc>https://placelog.ct106.com/ja/find-places-from-photos/</loc></url>
+  <url><loc>https://placelog.ct106.com/de/guides/</loc></url>
+  <url><loc>https://placelog.ct106.com/de/location-timeline/</loc></url>
+  <url><loc>https://placelog.ct106.com/de/find-places-from-photos/</loc></url>
+  <url><loc>https://placelog.ct106.com/fr/guides/</loc></url>
+  <url><loc>https://placelog.ct106.com/fr/location-timeline/</loc></url>
+  <url><loc>https://placelog.ct106.com/fr/find-places-from-photos/</loc></url>
+  <url><loc>https://placelog.ct106.com/es/guides/</loc></url>
+  <url><loc>https://placelog.ct106.com/es/location-timeline/</loc></url>
+  <url><loc>https://placelog.ct106.com/es/find-places-from-photos/</loc></url>
+  <url><loc>https://placelog.ct106.com/ko/guides/</loc></url>
+  <url><loc>https://placelog.ct106.com/ko/location-timeline/</loc></url>
+  <url><loc>https://placelog.ct106.com/ko/find-places-from-photos/</loc></url>
+  <url><loc>https://placelog.ct106.com/pt/guides/</loc></url>
+  <url><loc>https://placelog.ct106.com/pt/location-timeline/</loc></url>
+  <url><loc>https://placelog.ct106.com/pt/find-places-from-photos/</loc></url>
+  <url><loc>https://placelog.ct106.com/zh-hant/guides/</loc></url>
+  <url><loc>https://placelog.ct106.com/zh-hant/location-timeline/</loc></url>
+  <url><loc>https://placelog.ct106.com/zh-hant/find-places-from-photos/</loc></url>
+  <!-- localized homepages -->
+  <url><loc>https://placelog.ct106.com/zh-hant/</loc></url>
+  <url><loc>https://placelog.ct106.com/en/</loc></url>
+  <url><loc>https://placelog.ct106.com/ja/</loc></url>
+  <url><loc>https://placelog.ct106.com/ko/</loc></url>
+  <url><loc>https://placelog.ct106.com/de/</loc></url>
+  <url><loc>https://placelog.ct106.com/fr/</loc></url>
+  <url><loc>https://placelog.ct106.com/es/</loc></url>
+  <url><loc>https://placelog.ct106.com/pt/</loc></url>
+  <!-- end localized homepages -->
 </urlset>

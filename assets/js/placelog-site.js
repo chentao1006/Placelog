@@ -3,6 +3,18 @@
     const all = selector => document.querySelectorAll(selector);
 
     function display(code, t) {
+        const guides = document.getElementById('nav-guides');
+        const guideLocales = {
+          'zh-Hans': ['zh', '使用指南'], 'zh-Hant': ['zh-hant', '使用指南'],
+          'ja': ['ja', '使い方'], 'de': ['de', 'Anleitungen'], 'fr': ['fr', 'Guides'],
+          'en': ['en', 'Guides'], 'es': ['es', 'Guías'],
+          'pt': ['pt', 'Guias'], 'ko': ['ko', '가이드']
+        };
+        if (guides) {
+          const [path, name] = guideLocales[code] ?? guideLocales.en;
+          guides.href = '/' + path + '/guides/';
+          guides.textContent = name;
+        }
         const folder = 'assets/screenshots/' + t.media;
         document.title = t.name + ' · ' + t.subtitle;
         one('meta[name=description]').content = t.promo;
@@ -26,8 +38,6 @@
         text('.modal-btn[href$="45"]', t.download + ' APK');
         text('.btn-android-download .small', 'Android');
         text('.btn-android-download .big', t.download + ' APK');
-        text('footer p:first-child', t.name);
-        text('footer p:nth-child(2)', t.subtitle);
         text('footer a[href*="github.com"]', 'GitHub / ' + t.support);
         text('main section:last-child h2', t.download + ' · ' + t.name);
         text('main section:last-child > p', t.privacyText);
