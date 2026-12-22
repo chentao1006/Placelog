@@ -522,7 +522,7 @@ private struct LiveActivitySettingsView: View {
                         .onChange(of: isTransportEnabled) { _, _ in
                             refreshCurrentLiveActivity()
                         }
-                    Toggle("出行进程", isOn: $isTripProgressEnabled)
+                    Toggle("旅程进度", isOn: $isTripProgressEnabled)
                         .onChange(of: isTripProgressEnabled) { _, enabled in
 #if canImport(ActivityKit)
                             guard #available(iOS 16.1, *) else { return }

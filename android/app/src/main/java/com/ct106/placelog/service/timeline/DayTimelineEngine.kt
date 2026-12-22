@@ -689,30 +689,41 @@ class DayTimelineEngine(
                 val currentType = typeOf(current.typeRaw) ?: TransportType.SLOW
                 val nextType = typeOf(next.typeRaw) ?: TransportType.SLOW
                 if (current.isManual || next.isManual) continue
-                val isImmediatelyAdjacent = gap >= -60 && gap <= 60
+                val isImmediatelyAdjacent = kotlin.math.abs(gap) <= AppConfig.TRANSPORT_ADJACENCY_TOLERANCE
                 val isCompatible = currentType.category == nextType.category || (isImmediatelyAdjacent && !hasFpBetween)
                 val crossesDeleted = TransportRules.overlapsDeletedTransportOverride(
                     minDate(current.startTime, next.startTime), maxDate(current.endTime, next.endTime), deletedRanges
                 )
-                if (gap >= -60 && gap <= AppConfig.TRANSPORT_MERGE_GAP_TOLERANCE && !hasFpBetween && isCompatible && !crossesDeleted) {
+                val mergeGap = AppConfig.TRANSPORT_MERGE_GAP_TOLERANCE
+                if (gap <= mergeGap && !hasFpBetween && isCompatible && !crossesDeleted) {
+                    val mergedPoints = if (gap < 0) {
+                        // Use observed times because saved bounds can extend across a stay.
+                        val first = TransportRules.observedRoutePoints(current)
+                        val second = TransportRules.observedRoutePoints(next)
+                        val left = TransportRules.observedTimeRange(first) ?: continue
+                        val right = TransportRules.observedTimeRange(second) ?: continue
+                        if (left.first > right.first || left.second >= right.second ||
+                            secs(Date(left.second), Date(right.first)) > mergeGap) continue
+                        if (left.second < right.first && ws.footprints.any {
+                                !it.isIgnored && it.startTime.time < right.first && it.endTime.time > left.second
+                            }) continue
+                        (first + second).sortedBy { it.timestamp }.distinctBy { it.timestamp }
+                    } else {
+                        (current.pointsOrNull ?: continue) + (next.pointsOrNull ?: continue)
+                    }
                     current.endTime = maxDate(current.endTime, next.endTime)
-                    current.distance += next.distance
+                    current.distance = if (gap < 0) TransportRules.calculatePathDistance(mergedPoints)
+                        else current.distance + next.distance
                     val duration = secs(current.startTime, current.endTime)
                     current.averageSpeed = if (duration > 0) current.distance / duration else 0.0
-                    val currentPts = current.pointsOrNull
-                    val nextPts = next.pointsOrNull
-                    val mergedPoints = (currentPts ?: emptyList()) + (nextPts ?: emptyList())
-                    if (current.manualTypeRaw == null && next.manualTypeRaw != null) {
-                        current.manualTypeRaw = next.manualTypeRaw
-                        current.typeRaw = next.typeRaw
-                    } else if (current.manualTypeRaw == null) {
-                        current.typeRaw = classify(
-                            current.averageSpeed, current.startTime, current.endTime, duration, current.distance,
-                            mergedPoints.size, mergedPoints.count { !it.isSyntheticPadding }
-                        ).first.raw
-                    }
-                    if (currentPts != null && nextPts != null) current.setPoints(currentPts + nextPts)
-                    current.stepCount = (current.stepCount ?: 0) + (next.stepCount ?: 0)
+                    val (type, metrics) = classify(
+                        current.averageSpeed, current.startTime, current.endTime, duration, current.distance,
+                        mergedPoints.size, mergedPoints.count { !it.isSyntheticPadding }
+                    )
+                    current.typeRaw = type.raw
+                    current.setPoints(mergedPoints)
+                    current.stepCount = if (gap < 0) maxOf(metrics.steps ?: 0, current.stepCount ?: 0, next.stepCount ?: 0)
+                        else (current.stepCount ?: 0) + (next.stepCount ?: 0)
                     if (next.endLocation != "终点" && next.endLocation != "正在获取位置..." && next.endLocation.isNotEmpty()) {
                         current.endLocation = next.endLocation
                     }
@@ -841,9 +852,7 @@ class DayTimelineEngine(
 
     private fun repairedTransportRoute(start: Date, end: Date, previous: WFootprint?): List<RawPoint> {
         if (end <= start) return emptyList()
-        var route = rawPoints.filter {
-            it.timestamp >= start && it.timestamp <= end && it.accuracy > 0 && it.accuracy <= AppConfig.HABIT_ANALYSIS_ACCURACY_THRESHOLD
-        }
+        var route = TransportRules.usableFixes(rawPoints, start, end)
         if (route.size < 2) return route
         if (previous != null) {
             val exitRadius = min(AppConfig.STAY_DISTANCE_THRESHOLD * 0.4, 80.0)

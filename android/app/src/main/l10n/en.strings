@@ -22,7 +22,7 @@
 "今日足迹 · %@ 个瞬间" = "Today's footprints · %@ moments";
 "从今天开始并平移日程" = "Start today and shift the schedule";
 "位置记录" = "Location recording";
-"你想规划未来，还是整理一段过去的出行？" = "Plan an upcoming trip, or record a past one?";
+"你想规划未来，还是整理一段过去的旅程？" = "Plan an upcoming trip, or record a past one?";
 "使用 AI 辅助分析足迹并生成备注" = "Use AI to analyze visits and suggest notes";
 "保留原计划日期" = "Keep planned dates";
 "修改%@" = "Edit %@";
@@ -121,7 +121,7 @@
 "缩短" = "Shorten";
 "行程内容" = "Trip contents";
 "行程预览" = "Trip preview";
-"规划未来行程，或从足迹整理过去的出行。" = "Plan an upcoming trip, or build past trips from your visits.";
+"规划未来行程，或从足迹整理过去的旅程。" = "Plan an upcoming trip, or build past trips from your visits.";
 "计划日期与今天不同" = "Planned date differs from today";
 "设置前往%@的方式" = "Set how to get to %@";
 "设置常居地后，离开常居地的记录会自动整理成行程。" = "Set your home city, and time spent away from it will be organized into trips automatically.";
@@ -144,3 +144,4 @@
 "重温多年前的今天曾到访的地方" = "Revisit places you went on this day in past years";
 "隐私与记录" = "Privacy & recording";
 "需要后台定位权限" = "Background location required";
+"行程已更改，请根据最新安排重新生成建议。" = "Your itinerary has changed. Ask for new suggestions based on the latest plan.";

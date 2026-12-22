@@ -37,6 +37,17 @@ func exampleCases() -> [FixtureCase] {
     let back = s("back", 100, 130, "h", "家", anchor: .home)
     let familyID = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!
     let customID = UUID(uuidString: "00000000-0000-0000-0000-000000000002")!
+    var morning = [
+        s("start", 0, 6, "start", "起点"), t("out1", 6, 23),
+        s("visit1", 23, 48, "venue", "影院", tag: "亲子"), t("back1", 48, 77),
+        s("midday", 77, 178, "h", "家")
+    ]
+    var afternoon = [
+        t("out2", 178, 200), s("visit2", 200, 207, "venue", "影院"),
+        t("back2", 207, 235), s("evening", 235, 254, "h", "家")
+    ]
+    for i in morning.indices where morning[i].kind == .stay { morning[i].confirmedPlace = true }
+    for i in afternoon.indices where afternoon[i].kind == .stay { afternoon[i].confirmedPlace = true }
     let grocery = [
         home, t("drive", 30, 49, "car"), s("parking", 49, 71, "p", "停车场", aux: true),
         t("walk", 71, 73), s("shop", 73, 86, "shop", "超市", tag: "外出购物"),
@@ -51,9 +62,14 @@ func exampleCases() -> [FixtureCase] {
             t("backHome", 400, 430, "subway"), s("homePM", 430, 500, "h", "家", anchor: .home)
         ], expectedKinds: [.anchorToAnchor, .singleDestination, .anchorToAnchor],
         expectedMembers: [["walk", "rail"], ["lunchOut", "lunch", "lunchBack"], ["backHome"]],
-        expectedTitles: ["地点间出行", "外出午餐", "地点间出行"]),
+        expectedTitles: ["地点间出行", "午餐出行", "地点间出行"]),
         FixtureCase(name: "shopping with longer auxiliary parking", rows: grocery,
-                    expectedKinds: [.singleDestination], expectedMembers: [["drive", "parking", "walk", "shop", "walkBack", "driveBack"]], expectedTitles: ["外出购物"]),
+                    expectedKinds: [.singleDestination], expectedMembers: [["drive", "parking", "walk", "shop", "walkBack", "driveBack"]], expectedTitles: ["购物出行"]),
+        FixtureCase(name: "morning before a repeat visit", rows: morning,
+                    expectedKinds: [.singleDestination], expectedMembers: [["out1", "visit1", "back1"]]),
+        FixtureCase(name: "repeat destination preserves both outings", rows: morning + afternoon,
+                    expectedKinds: [.singleDestination, .singleDestination],
+                    expectedMembers: [["out1", "visit1", "back1"], ["out2", "visit2", "back2"]], expectedTitles: ["亲子出行", "出行"]),
         FixtureCase(name: "overnight stay followed by departure", rows: [
             s("overnight", 0, 440, "h", "家", tag: "宅"), t("departure", 440, 450, "bicycle")
         ], expectedKinds: [], expectedMembers: [], expectedReasons: ["overnight": "unbracketedStay"]),
@@ -64,20 +80,20 @@ func exampleCases() -> [FixtureCase] {
             s("overnight", 0, 440, "h", "家", tag: "宅"), t("out", 440, 450),
             s("meal", 450, 480, tag: "用餐"), t("back", 480, 490), s("end", 490, 600, tag: "休息")
         ], expectedKinds: [.singleDestination], expectedMembers: [["out", "meal", "back"]],
-        expectedTitles: ["用餐"], expectedCounts: [1, 2]),
+        expectedTitles: ["用餐出行"], expectedCounts: [1, 2]),
         FixtureCase(name: "walking loop does not invent purpose", rows: [home, t("out", 30, 60), t("backWalk", 60, 100), back],
-                    expectedKinds: [.walkingOuting], expectedMembers: [["out", "backWalk"]], expectedTitles: ["步行"]),
+                    expectedKinds: [.walkingOuting], expectedMembers: [["out", "backWalk"]], expectedTitles: ["步行出行"]),
         FixtureCase(name: "cycling plus a break with unknown total distance", rows: [
             home, t("out", 30, 55, "bicycle"), s("break", 55, 64, aux: true), t("backBike", 64, 100, "bicycle", meters: nil), back
         ], expectedKinds: [.cyclingOuting], expectedMembers: [["out", "break", "backBike"]]),
         FixtureCase(name: "multiple unrelated stops", rows: [
             home, t("t1", 30, 35, "car"), s("hospital", 35, 50, "hospital", "医院"),
             t("t2", 50, 61, "car"), s("mall", 61, 80, "mall", "商场"), t("t3", 80, 100, "car"), back
-        ], expectedKinds: [.multipleDestinations], expectedMembers: [["t1", "hospital", "t2", "mall", "t3"]], expectedTitles: ["外出"]),
+        ], expectedKinds: [.multipleDestinations], expectedMembers: [["t1", "hospital", "t2", "mall", "t3"]], expectedTitles: ["出行"]),
         FixtureCase(name: "no anchor and inferred label stays neutral", rows: [
             t("out", 10, 30), s("park", 30, 40, "park", "翠湖", tag: "遛狗", confirmed: false), t("leave", 40, 60)
         ], expectedKinds: [.singleDestination], expectedMembers: [["out", "park", "leave"]],
-        expectedTitles: ["外出"], expectedDestination: "翠湖", expectedCounts: [1, 2]),
+        expectedTitles: ["出行"], expectedDestination: "翠湖", expectedCounts: [1, 2]),
         FixtureCase(name: "activity title plus a separate place, unique photos and separately counted travel", rows: [
             home, t("out", 30, 42),
             Row(id: "stop1", kind: .stay, start: 42 * 60, end: 64 * 60,
@@ -86,7 +102,7 @@ func exampleCases() -> [FixtureCase] {
                 placeID: "mall", placeName: "购物中心", recordedActivityCategory: "家庭", recordedActivityTypeID: familyID, photoAssetIDs: ["p2", "p3"]),
             t("return", 88, 100), back
         ], expectedKinds: [.singleDestination], expectedMembers: [["out", "stop1", "stop2", "return"]],
-        expectedTitles: ["家庭活动"], expectedDestination: "购物中心",
+        expectedTitles: ["家庭出行"], expectedDestination: "购物中心",
         expectedPhotos: ["p1", "p2", "p3"], expectedCounts: [2, 2], expectedTypeIDs: [familyID]),
         FixtureCase(name: "custom category supplies its type ID and the activity title", rows: [
             home, t("out", 30, 42),
@@ -94,7 +110,7 @@ func exampleCases() -> [FixtureCase] {
                 placeID: "room", placeName: "文化馆", recordedActivityCategory: "陶艺课", recordedActivityTypeID: customID),
             t("return", 88, 100), back
         ], expectedKinds: [.singleDestination], expectedMembers: [["out", "lesson", "return"]],
-        expectedTitles: ["陶艺课活动"], expectedDestination: "文化馆", expectedTypeIDs: [customID]),
+        expectedTitles: ["陶艺课出行"], expectedDestination: "文化馆", expectedTypeIDs: [customID]),
         FixtureCase(name: "the same display name appears only once even across distinct type IDs and suffix styles", rows: [
             home, t("out", 30, 42),
             Row(id: "stop1", kind: .stay, start: 42 * 60, end: 65 * 60,
@@ -103,7 +119,7 @@ func exampleCases() -> [FixtureCase] {
                 placeID: "center", placeName: "中心", recordedActivityCategory: "购物活动", recordedActivityTypeID: customID),
             t("return", 88, 100), back
         ], expectedKinds: [.singleDestination], expectedMembers: [["out", "stop1", "stop2", "return"]],
-        expectedTitles: ["购物活动"], expectedTypeIDs: [familyID]),
+        expectedTitles: ["购物出行"], expectedTypeIDs: [familyID]),
         FixtureCase(name: "type totals beat a longer individual stop; auxiliary time does not count", rows: [
             home, t("out", 30, 33),
             Row(id: "shopA", kind: .stay, start: 33 * 60, end: 50 * 60,
@@ -120,20 +136,20 @@ func exampleCases() -> [FixtureCase] {
             t("return", 109, 110), s("back", 110, 130, "h", "家", anchor: .home)
         ], expectedKinds: [.multipleDestinations],
         expectedMembers: [["out", "shopA", "nextA", "meal", "nextB", "shopB", "nextC", "parking", "return"]],
-        expectedTitles: ["亲子美食活动"], expectedDestination: "商场", expectedTypeIDs: [familyID]),
+        expectedTitles: ["亲子美食出行"], expectedDestination: "商场", expectedTypeIDs: [familyID]),
         FixtureCase(name: "recorded destination labels win even when two stops share a matched place", rows: [
             home, t("out", 30, 42),
             s("mall", 42, 75, "shared-poi", "商场"),
             s("restaurant", 75, 88, "shared-poi", "餐厅"),
             t("return", 88, 100), back
-        ], expectedKinds: [.multipleDestinations], expectedMembers: [["out", "mall", "restaurant", "return"]], expectedTitles: ["外出"]),
+        ], expectedKinds: [.multipleDestinations], expectedMembers: [["out", "mall", "restaurant", "return"]], expectedTitles: ["出行"]),
         FixtureCase(name: "live outbound segment", rows: [home, t("now", 30, 42, active: true)],
-                    expectedKinds: [.outing], expectedMembers: [["now"]], expectedTitles: ["外出中"]),
+                    expectedKinds: [.outing], expectedMembers: [["now"]], expectedTitles: ["出行中"]),
         FixtureCase(name: "cross-midnight confirmed hotel anchor", rows: [
             s("hotel", 1400, 1434, "hotel", "酒店", anchor: .lodging), t("out", 1434, 1442),
             s("tea", 1442, 1455, "tea", "茶室", tag: "喝茶"), t("return", 1455, 1460),
             s("hotelReturn", 1460, 1700, "hotel", "酒店", anchor: .lodging)
-        ], expectedKinds: [.singleDestination], expectedMembers: [["out", "tea", "return"]], expectedTitles: ["喝茶"]),
+        ], expectedKinds: [.singleDestination], expectedMembers: [["out", "tea", "return"]], expectedTitles: ["喝茶出行"]),
         homeRoundTripFixture(nearDeparture: true),
         homeRoundTripFixture(nearDeparture: true, overlappingHandoff: true),
         homeRoundTripFixture(nearDeparture: false),
@@ -149,7 +165,7 @@ func exampleCases() -> [FixtureCase] {
         FixtureCase(name: "manual split remains two source IDs", rows: [
             home, t("out", 30, 45), s("splitA", 45, 60, "shop", "商店", tag: "采购"),
             s("splitB", 60, 85, "shop", "商店", tag: "采购"), t("return", 85, 100), back
-        ], expectedKinds: [.singleDestination], expectedMembers: [["out", "splitA", "splitB", "return"]], expectedTitles: ["采购"]),
+        ], expectedKinds: [.singleDestination], expectedMembers: [["out", "splitA", "splitB", "return"]], expectedTitles: ["采购出行"]),
         FixtureCase(name: "identical sync duplicate does not duplicate the event", rows: grocery + [grocery[4]],
                     expectedKinds: [.singleDestination], expectedMembers: [["drive", "parking", "walk", "shop", "walkBack", "driveBack"]]),
         FixtureCase(name: "conflicting sync duplicate with unequal intervals", rows: [
@@ -201,7 +217,7 @@ func homeRoundTripFixture(nearDeparture: Bool, overlappingHandoff: Bool = false,
                            ? "home round trip tolerates a short observed transport overlap"
                            : "home round trip links both drives and both stays when endpoints agree", rows: rows,
                            expectedKinds: [.multipleDestinations], expectedMembers: [["outbound", "gathering", "returnCar", "transfer", "returnBike"]],
-                           expectedTitles: ["聚会活动"], expectedReasons: ["homeAM": "anchorBoundary", "homePM": "anchorBoundary"],
+                           expectedTitles: ["聚会出行"], expectedReasons: ["homeAM": "anchorBoundary", "homePM": "anchorBoundary"],
                            expectedDestination: "商场", expectedCounts: [2, 3])
     }
     return FixtureCase(name: "same times with distant departure do not bridge", rows: rows,
@@ -225,7 +241,7 @@ func savedPlaceRoundTripFixture(samePlace: Bool = true, confirmed: Bool = true) 
     if samePlace && confirmed {
         return FixtureCase(name: "saved studio round trip needs no home or work label", rows: rows,
                            expectedKinds: fixture.expectedKinds, expectedMembers: fixture.expectedMembers,
-                           expectedTitles: ["聚会活动"], expectedReasons: fixture.expectedReasons,
+                           expectedTitles: ["聚会出行"], expectedReasons: fixture.expectedReasons,
                            expectedDestination: "商场", expectedCounts: [2, 3])
     }
     // The same display name (or an unconfirmed POI ID) cannot claim the
@@ -234,7 +250,7 @@ func savedPlaceRoundTripFixture(samePlace: Bool = true, confirmed: Bool = true) 
                                        : "unconfirmed visits still support continuous activity without a boundary",
                        rows: rows, expectedKinds: [.multipleDestinations],
                        expectedMembers: [["outbound", "gathering", "returnCar", "transfer", "returnBike"]],
-                       expectedTitles: ["聚会活动"], expectedReasons: ["homeAM": "observationGap", "homePM": "unbracketedStay"])
+                       expectedTitles: ["聚会出行"], expectedReasons: ["homeAM": "observationGap", "homePM": "unbracketedStay"])
 }
 
 func verifyGrouping(_ engine: LifeEventEngine) throws {
@@ -258,7 +274,7 @@ func verifyGrouping(_ engine: LifeEventEngine) throws {
     ]
     let expected = ["out", "shop", "meet", "back"]
     let report = engine.recognize(rows)
-    try verify(report.events.first?.memberIDs == expected && report.events.first?.title == "家庭购物活动" && report.events.first?.unobservedSeconds == 78
+    try verify(report.events.first?.memberIDs == expected && report.events.first?.title == "家庭购物出行" && report.events.first?.unobservedSeconds == 78
                && report.events.first?.transportCount == 2, "short nearby stays reconnect without inventing transport")
     var distantRows = rows
     distantRows[3].startCoordinate = far
@@ -380,7 +396,6 @@ func main() async throws {
     let mode = args[1]
     switch mode {
     case "--fixtures":
-        try verify(LifeEventEngine.typedTitle("购物活动", chinese: true) == "购物活动", "do not duplicate the suffix")
         try verifyGrouping(engine)
         try verifyOverlappingActivities(engine)
         let cases = exampleCases()

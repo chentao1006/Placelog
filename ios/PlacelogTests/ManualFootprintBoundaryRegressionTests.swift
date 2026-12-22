@@ -876,6 +876,14 @@ final class ManualFootprintBoundaryRegressionTests: XCTestCase {
         XCTAssertLessThan(AppConfig.shared.stationaryLocationProbeDuration, AppConfig.shared.stationaryLocationSampleInterval)
     }
 
+    func testLateStayFinalizationCannotReopenPreDepartureStay() {
+        let departure = Date(timeIntervalSince1970: 1_800_000_000)
+        let previous = departure.addingTimeInterval(-AppConfig.shared.stayDurationThreshold)
+        XCTAssertFalse(LocationManager.canRestoreStay(start: previous, movingSince: departure))
+        XCTAssertTrue(LocationManager.canRestoreStay(start: departure, movingSince: departure))
+        XCTAssertTrue(LocationManager.canRestoreStay(start: previous, movingSince: nil))
+    }
+
     func testRecoveryRetriesFailedSubmissionAndDeduplicatesOnlySubmittedEpisode() {
         var state = CurrentLiveActivityManager.RecoveryNotificationState()
         let start = Date(timeIntervalSince1970: 1_800_000_000)
@@ -1585,6 +1593,43 @@ final class ManualFootprintBoundaryRegressionTests: XCTestCase {
         XCTAssertFalse(TimelineBuilder.hasRawMovementBetween(before, after, points: stationary))
         await PersistentTimelineBuilder.mergeConsecutiveFootprints(for: day, in: context, allRawPoints: stationary)
         XCTAssertEqual(try context.fetch(FetchDescriptor<Footprint>()).count, 1)
+    }
+
+    func testTimelineRecoversOnlyMeasuredLegBetweenDashedStayAnchors() {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        func fix(_ offset: Double) -> CLLocation {
+            CLLocation(coordinate: CLLocationCoordinate2D(latitude: 31 + offset / 100_000, longitude: 121),
+                       altitude: 0, horizontalAccuracy: 5, verticalAccuracy: 5,
+                       timestamp: start.addingTimeInterval(offset))
+        }
+        let anchors = [fix(-10), fix(70)].map {
+            TransportPathPoint(coordinate: $0.coordinate, timestamp: $0.timestamp, isSyntheticPadding: true)
+        }
+        let leg = Transport(startTime: start, endTime: fix(60).timestamp, startLocation: "", endLocation: "",
+                            type: .car, distance: 100, averageSpeed: 2,
+                            points: anchors.map(\.coordinate), pathPoints: anchors)
+        XCTAssertFalse(Transport.hasObservedEdge(leg.recoveringObservedPath(from: [fix(20)])))
+        let path = leg.recoveringObservedPath(from: [fix(-1), fix(0), fix(30), fix(60), fix(61)])
+        XCTAssertEqual(path.compactMap(\.timestamp), [-10, 0, 30, 60, 70].map { fix($0).timestamp })
+        let display = leg.withDisplayPath(path)
+        XCTAssertEqual(display.lineSegments.map(\.isDashed), [true, false, true])
+        XCTAssertEqual(display.distance, leg.distance)
+        XCTAssertEqual(display.averageSpeed, leg.averageSpeed)
+        XCTAssertEqual(leg.pathPoints.count, 2)
+    }
+
+    func testAligningBothStaysPreservesTwoRecordedFixes() {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        var path = [0.0, 1.0].map {
+            TransportPathPoint(coordinate: CLLocationCoordinate2D(latitude: 31 + $0 / 10_000, longitude: 121),
+                               timestamp: start.addingTimeInterval($0))
+        }
+        Transport.alignStay(&path, atStart: true, coordinate: .init(latitude: 30.9999, longitude: 121),
+                            timestamp: start)
+        Transport.alignStay(&path, atStart: false, coordinate: .init(latitude: 31.0002, longitude: 121),
+                            timestamp: start.addingTimeInterval(2))
+        XCTAssertEqual(path.map(\.isSyntheticPadding), [true, false, false, true])
+        XCTAssertTrue(Transport.hasObservedEdge(path))
     }
 
     func testTransportReadPreservesDashedStayAnchorsOutsideObservedInterval() {

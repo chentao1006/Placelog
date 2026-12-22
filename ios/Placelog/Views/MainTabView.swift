@@ -368,7 +368,7 @@ struct MainTabView: View {
                     }
                 }
             }
-            .tabItem { Label("出行", systemImage: "map") }
+            .tabItem { Label("旅程", systemImage: "map") }
             .tag(Tab.trip)
             ReviewTabView(
                 initialDate: selectedDate,

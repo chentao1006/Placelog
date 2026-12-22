@@ -256,7 +256,7 @@ struct TripView: View {
                 .overlay(alignment: .bottom) { Divider() }
             }
         }
-        .navigationTitle(isSelecting ? String(localized: "已选择 \(selectedTripIDs.count) 项") : String(localized: "出行"))
+        .navigationTitle(isSelecting ? String(localized: "已选择 \(selectedTripIDs.count) 项") : String(localized: "旅程"))
         .toolbar {
             ToolbarItemGroup(placement: .topBarLeading) {
                 if isSelecting {
@@ -282,7 +282,7 @@ struct TripView: View {
                         Label("创建行程", systemImage: "plus")
                     }
                     .confirmationDialog("创建行程", isPresented: $showingCreatePurpose, titleVisibility: .visible) {
-                        Button("规划一次出行") {
+                        Button("规划一次旅程") {
                             createPurpose = .planned
                             showingCreate = true
                         }
@@ -293,7 +293,7 @@ struct TripView: View {
                         Button("取消", role: .cancel) { }
                     }
                     Button { showingOptions = true } label: {
-                        Label("出行设置", systemImage: "slider.horizontal.3")
+                        Label("旅程设置", systemImage: "slider.horizontal.3")
                     }
                 }
             }
@@ -402,7 +402,7 @@ struct TripView: View {
             Button("删除行程", role: .destructive) { deleteSelectedTrips() }
             Button("取消", role: .cancel) { }
         } message: {
-            Text("所选行程将从出行列表中删除，原来的足迹、交通和照片仍会保留。")
+            Text("所选行程将从旅程列表中删除，原来的足迹、交通和照片仍会保留。")
         }
         .alert(
             String(localized: "删除行程？"),
@@ -418,7 +418,7 @@ struct TripView: View {
             }
             Button("取消", role: .cancel) { deletingTrip = nil }
         } message: { trip in
-            Text(String(localized: "“\(String(describing: trip.title))”将从出行列表中删除，原来的足迹、交通和照片仍会保留。"))
+            Text(String(localized: "“\(String(describing: trip.title))”将从旅程列表中删除，原来的足迹、交通和照片仍会保留。"))
         }
         .confirmationDialog(
             String(localized: "合并所选的 \(String(describing: selectedTripIDs.count)) 个行程？"),
@@ -2264,7 +2264,7 @@ struct PlanTripCreateView: View {
                     )
                 }
             }
-            .navigationTitle("规划一次出行")
+            .navigationTitle("规划一次旅程")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
@@ -3820,7 +3820,7 @@ private struct TripIntroductionView: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
-            .navigationTitle("设置出行")
+            .navigationTitle("设置旅程")
             .navigationBarTitleDisplayMode(.inline)
             .safeAreaInset(edge: .bottom) {
                 VStack(spacing: 8) {
@@ -3935,7 +3935,7 @@ private struct TripIntroductionHeroView: View {
                 Text("过去的旅程，未来的计划")
                     .font(.title2.bold())
 
-                Text("自动识别历史行程，也能辅助规划下一次出行。")
+                Text("自动识别历史行程，也能辅助规划下一次旅程。")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -4668,7 +4668,7 @@ private struct TripOptionsView: View {
                     Text("根据现有足迹重新生成自动行程。你创建或修改过的行程不会改变。")
                 }
             }
-            .navigationTitle("出行设置")
+            .navigationTitle("旅程设置")
             .navigationBarTitleDisplayMode(.inline)
             .onAppear {
                 selectedCity = homeCities.first.map(TripCitySelection.init)

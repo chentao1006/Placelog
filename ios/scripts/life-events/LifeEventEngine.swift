@@ -256,12 +256,19 @@ struct LifeEventReport: Codable, Equatable {
 struct LifeEventEngine {
     let policy: LifeEventPolicy
 
-    static func typedTitle(_ category: String, chinese: Bool) -> String {
-        if category.hasSuffix("活动") || category.hasSuffix("活動") || category.lowercased().hasSuffix(" activity") {
-            return category
+    static func outingTitle(_ name: String?, chinese: Bool) -> String {
+        let generic = Bundle.main.localizedString(forKey: "出行",
+                                                  value: chinese ? "出行" : "Outing", table: nil)
+        guard let name else { return generic }
+        let stem = chinese && name.hasPrefix("外出") ? String(name.dropFirst(2)) : name
+        if stem.isEmpty || stem.caseInsensitiveCompare(generic) == .orderedSame { return generic }
+        let format = Bundle.main.localizedString(forKey: "%@出行", value: chinese ? "%@出行" : "%@ Outing", table: nil)
+        let parts = format.components(separatedBy: "%@")
+        guard parts.count == 2 else { return stem }
+        if stem.lowercased().hasPrefix(parts[0].lowercased()) && stem.lowercased().hasSuffix(parts[1].lowercased()) {
+            return stem
         }
-        let format = Bundle.main.localizedString(forKey: "%@活动", value: chinese ? "%@活动" : "%@ activity", table: nil)
-        return String(format: format, category)
+        return String(format: format, stem)
     }
 
     private static func categoryStem(_ category: String, chinese: Bool) -> String? {
@@ -352,6 +359,7 @@ struct LifeEventEngine {
         // trim only a verified handoff in its derived snapshot.
         let manualSourceRows = grouping.groups.isEmpty ? nil : rows
         var projectedIDs = Set<String>()
+        var verifiedArrival = [String: String]()
         for i in rows.indices.dropFirst() {
             let left = rows[i - 1], right = rows[i]
             let overlap = left.end - right.start
@@ -362,6 +370,7 @@ struct LifeEventEngine {
                 // Proven empty tail: the last actual sample and stored
                 // handoff both precede the stay. Keep the intervening time unknown.
                 rows[i - 1].end = observedEnd
+                verifiedArrival[left.id] = right.id
                 projectedIDs.insert(left.id)
             } else if overlap > policy.observedGap {
                 continue
@@ -395,24 +404,37 @@ struct LifeEventEngine {
         // A user-confirmed place becomes a round-trip boundary only if
         // its stable ID recurs with a usable transport record in between.
         // A one-off important destination remains a normal member.
-        var lastVisit: [String: Int] = [:]
-        var roundTripPlaces = Set<String>()
+        var lastVisit: [String: (index: Int, leg: Int)] = [:]
+        var returns: [(from: Int, to: Int)] = []
         var leg = 0
-        for row in rows where excluded[row.id] == nil {
+        for (index, row) in rows.enumerated() where excluded[row.id] == nil {
             if row.kind == .transport {
                 leg += 1
             } else if row.confirmedPlace == true, let placeID = row.placeID?.nonEmpty {
-                if let previousLeg = lastVisit[placeID], previousLeg < leg {
-                    roundTripPlaces.insert(placeID)
+                if let previous = lastVisit[placeID], previous.leg < leg {
+                    returns.append((previous.index, index))
                 }
-                lastVisit[placeID] = leg
+                lastVisit[placeID] = (index, leg)
             }
         }
-        for i in rows.indices {
-            if rows[i].kind == .stay, rows[i].anchor == nil, rows[i].confirmedPlace == true,
-               let placeID = rows[i].placeID, roundTripPlaces.contains(placeID) {
-                rows[i].anchor = .custom
+        // In A → B → A → B, treating both recurring places as boundaries
+        // splits every leg. Resolve competing returns before changing any rows.
+        let candidates = Set(returns.flatMap { [$0.from, $0.to] })
+        var boundaries = Set<Int>()
+        for (from, to) in returns {
+            let endpointDuration = max(rows[from].duration, rows[to].duration)
+            let crossesBoundary = ((from + 1)..<to).contains { index in
+                guard excluded[rows[index].id] == nil else { return false }
+                return rows[index].isAnchor ||
+                    (candidates.contains(index) && rows[index].duration > endpointDuration)
             }
+            if !crossesBoundary {
+                boundaries.insert(from)
+                boundaries.insert(to)
+            }
+        }
+        for index in boundaries where rows[index].anchor == nil {
+            rows[index].anchor = .custom
         }
 
         var manualGroups: [Int: (indices: [Int], groupID: String)] = [:]
@@ -459,6 +481,10 @@ struct LifeEventEngine {
             Bundle.main.localizedString(forKey: zh, value: chinese ? zh : en, table: nil)
         }
 
+        func outing(_ name: String? = nil) -> String {
+            Self.outingTitle(name, chinese: chinese)
+        }
+
         func close(at destination: LifeEventSegment?, rightBreak: String? = nil,
                    atEnd: Bool = false, manualGroupID: String? = nil) {
             defer {
@@ -483,7 +509,14 @@ struct LifeEventEngine {
             // Keep only stays bracketed by transport, before ranking or counting.
             if manualGroupID == nil,
                let outbound = members.firstIndex(where: { $0.kind == .transport }),
-               let inbound = members.lastIndex(where: { $0.kind == .transport }) {
+               let lastLeg = members.lastIndex(where: { $0.kind == .transport }) {
+                // Trimming an empty GPS tail preserves its verified arrival
+                // stay when the loop closes at the same confirmed place.
+                var inbound = lastLeg
+                if closed, originID == destinationID, lastLeg + 1 < members.count,
+                   verifiedArrival[members[lastLeg].id] == members[lastLeg + 1].id {
+                    inbound += 1
+                }
                 for index in members.indices where index < outbound || index > inbound {
                     excluded[members[index].id] = "unbracketedStay"
                 }
@@ -538,33 +571,33 @@ struct LifeEventEngine {
             var placeTitle: String?
             if let leading {
                 kind = multi ? .multipleDestinations : .singleDestination
-                title = Self.typedTitle(ranked.map(\.name).joined(separator: chinese ? "" : " & "), chinese: chinese)
+                title = outing(ranked.map(\.name).joined(separator: chinese ? "" : " & "))
                 mainID = leading.longest.placeID
                 placeTitle = leading.longest.safePlace
                 reasons.append("leadingActivityByTotalStayDuration")
             } else if multi {
                 kind = .multipleDestinations
-                title = word("外出", "Outing")
+                title = outing()
                 mainID = nil
             } else if let main {
                 kind = .singleDestination
-                title = main.safeActivity ?? word("外出", "Outing")
+                title = outing(main.safeActivity)
                 mainID = main.placeID
                 placeTitle = main.safePlace
             } else if anchorChange {
                 kind = .anchorToAnchor
-                title = word("地点间出行", "Trip between places"); mainID = destinationID
+                title = word("地点间出行", "Outing Between Places"); mainID = destinationID
                 placeTitle = destination?.safePlace
             } else if active {
-                kind = .outing; title = word("外出中", "Outing in progress"); mainID = nil
+                kind = .outing; title = word("出行中", "Outing in Progress"); mainID = nil
             } else if allWalk {
-                kind = .walkingOuting; title = word("步行", "Walk"); mainID = nil
+                kind = .walkingOuting; title = outing(word("步行", "Walking")); mainID = nil
                 reasons.append("walkingLegsOnly")
             } else if allBike {
-                kind = .cyclingOuting; title = word("骑行", "Bike ride"); mainID = nil
+                kind = .cyclingOuting; title = outing(word("骑行", "Cycling")); mainID = nil
                 reasons.append("bicycleLegsOnly")
             } else {
-                kind = .outing; title = word("外出", "Outing"); mainID = nil
+                kind = .outing; title = outing(); mainID = nil
             }
             let stopped = coveredSeconds(stops)
             let moving = max(0, coveredSeconds(members) - stopped)

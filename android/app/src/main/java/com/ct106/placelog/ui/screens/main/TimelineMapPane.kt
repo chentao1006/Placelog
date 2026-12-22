@@ -26,6 +26,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -63,12 +65,16 @@ sealed class TimelineSelection {
 internal fun TimelineMapPane(
     modifier: Modifier,
     selectedDate: Date,
+    followOnLaunch: Boolean,
     visibleDates: Set<Date>,
     selection: TimelineSelection?,
     viewModel: MainViewModel,
     activityTypes: List<ActivityTypeEntity>,
     allPlaces: List<PlaceEntity>,
     bottomPaddingPx: Int,
+    fitSheetHeightPx: Int,
+    isRoutePlaybackRunning: Boolean,
+    onPlaybackChanged: (Boolean) -> Unit,
     suspendCameraUpdates: Boolean,
     onUserPan: () -> Unit,
     onPlaybackLauncherChanged: ((() -> Unit)?) -> Unit,
@@ -81,19 +87,23 @@ internal fun TimelineMapPane(
     val items by remember(mapDates) { viewModel.getTimelineItemsForDates(mapDates) }.collectAsState(initial = emptyList())
     val dailyPoints by remember(mapDates) { viewModel.getDailyTrajectoryForDates(mapDates) }.collectAsState(initial = null)
     val trackingState by viewModel.trackingState.collectAsState()
-    var followUserRequest by remember { mutableIntStateOf(0) }
     var routePlaybackRequest by remember { mutableIntStateOf(0) }
     var routePlaybackCancelRequest by remember { mutableIntStateOf(0) }
-    var isRoutePlaybackRunning by remember { mutableStateOf(false) }
     var routeForVideo by remember { mutableStateOf(emptyList<GeoPoint>()) }
     var showingRouteVideoExport by remember { mutableStateOf(false) }
-    var isFollowingUser by remember { mutableStateOf(false) }
+    // Keep the request pending until the service supplies a fix. Once navigation
+    // takes over, returning to today must not restart automatic following.
+    var followUserRequest by remember { mutableIntStateOf(if (followOnLaunch) 1 else 0) }
+    var isFollowingUser by remember { mutableStateOf(followOnLaunch) }
+    LaunchedEffect(followOnLaunch, selectedDate, selection, routePlaybackRequest) {
+        if (!followOnLaunch || selection != null || routePlaybackRequest != 0) isFollowingUser = false
+    }
     var groupedMarker by remember { mutableStateOf<FootprintMapMarker?>(null) }
     val isDark = isSystemInDarkTheme()
 
     // The play entry belongs to the timeline's date header (as on iOS), not
     // the map chrome. The map only owns the actual playback request.
-    val canStartPlayback = selection == null && !dailyPoints.isNullOrBlank() && !isRoutePlaybackRunning
+    val canStartPlayback = selection == null && !dailyPoints.isNullOrBlank() && routeForVideo.size > 1 && !isRoutePlaybackRunning
     LaunchedEffect(canStartPlayback) {
         onPlaybackLauncherChanged(
             if (canStartPlayback) ({ routePlaybackRequest += 1 }) else null
@@ -182,19 +192,19 @@ internal fun TimelineMapPane(
     }
     SideEffect { previousSelection = selection }
 
-    Box(modifier = modifier.background(if (isDark) Color.Black else Color(0xFFE7EEF0))) {
+    Box(modifier = modifier.clipToBounds().background(if (isDark) Color.Black else Color(0xFFE7EEF0))) {
         TimelineMapView(
             overlays = overlays,
             cameraFit = cameraFit,
-            bottomPaddingPx = bottomPaddingPx,
-            suspendCameraUpdates = suspendCameraUpdates,
+            bottomPaddingPx = fitSheetHeightPx,
+            suspendCameraUpdates = suspendCameraUpdates || isRoutePlaybackRunning,
             userLocation = userLocation,
             isFollowingUser = isFollowingUser,
             followUserRequest = followUserRequest,
             playbackRequest = routePlaybackRequest,
             playbackCancelRequest = routePlaybackCancelRequest,
             photoBitmaps = photoBitmaps,
-            onPlaybackStateChange = { isRoutePlaybackRunning = it },
+            onPlaybackStateChange = onPlaybackChanged,
             onRoutePrepared = { routeForVideo = it },
             onUserPan = {
                 isFollowingUser = false
@@ -214,7 +224,11 @@ internal fun TimelineMapPane(
                     }
                 }
             },
-            modifier = Modifier.fillMaxSize()
+            // Keep the texture full size. Its center tracks the exposed map
+            // continuously without restarting an SDK animation on every frame.
+            modifier = Modifier.fillMaxSize().graphicsLayer {
+                translationY = -bottomPaddingPx / 2f
+            }
         )
 
         if (userLocation != null) {
@@ -247,7 +261,7 @@ internal fun TimelineMapPane(
         // iOS only exposes video export as part of the active playback
         // controls. Keeping it beside the running route also prevents map
         // controls from becoming a miscellaneous toolbar.
-        if (isRoutePlaybackRunning && routeForVideo.size > 1) {
+        if (isRoutePlaybackRunning) {
             Surface(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -258,7 +272,8 @@ internal fun TimelineMapPane(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(
-                        onClick = { if (routeForVideo.size > 1) showingRouteVideoExport = true },
+                        enabled = routeForVideo.size > 1,
+                        onClick = { showingRouteVideoExport = true },
                         modifier = Modifier.size(44.dp)
                     ) {
                         Icon(Icons.Default.Movie, contentDescription = tr("导出全天路线视频"), tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))

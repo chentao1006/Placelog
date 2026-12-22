@@ -50,6 +50,16 @@ object AppConfig {
         RawDeletionPeriod(labelKey = "半年前", months = 6),
         RawDeletionPeriod(labelKey = "一年前", months = 12)
     )
+    // iOS Config.plist TRIP_AI_* (time values converted to milliseconds).
+    const val TRIP_AI_REQUEST_TIMEOUT_MS = 60_000
+    const val TRIP_AI_HISTORY_MESSAGE_LIMIT = 12
+    const val TRIP_AI_TEMPERATURE = 0.5
+    const val TRIP_AI_STREAM_REFRESH_INTERVAL_MS = 60L
+    const val TRIP_AI_PLACE_MATCH_MAX_DISTANCE_KM = 150.0
+    const val TRIP_AI_WALKING_MAX_KM = 5.0
+    const val TRIP_AI_CYCLING_MAX_KM = 30.0
+    const val TRIP_AI_PLACE_NAME_MIN_CONTAINED_LENGTH = 4
+
     const val TRIP_SCAN_BATCH_DAYS = 14
     const val TRIP_SCAN_INTERVAL_HOURS = 24L
     const val TRIP_MAXIMUM_DURATION_DAYS = 31
@@ -212,6 +222,7 @@ object AppConfig {
     const val ROUTE_VIDEO_FOLLOW_SPAN_MULTIPLIER = 2.0
     const val ROUTE_VIDEO_OVERVIEW_MINIMUM_SPAN = 0.008
     const val ROUTE_VIDEO_FOLLOW_MINIMUM_SPAN = 0.006
+    const val TIMELINE_MAP_SINGLE_POINT_SPAN_METERS = 150f
     /** Matches iOS DASHBOARD_RESUME_SECONDS: resume following after a map pan. */
     const val DASHBOARD_FOLLOW_RESUME_MS = 10_000L
 
@@ -385,6 +396,7 @@ object AppConfig {
     const val WALKING_SANITY_MIN_DISTANCE = 1000.0
     const val WALKING_SUSPICIOUS_SPEED = 3.0
     const val WIDGET_HISTORY_SYNC_MIN_INTERVAL = 1200.0
+    const val TRANSPORT_INFERRED_ROUTE_TIME_GAP_MILLIS = 3 * 60 * 1000L
     const val WIDGET_INFERRED_ROUTE_DISTANCE_THRESHOLD = 500.0
     const val WIDGET_TODAY_SYNC_MIN_INTERVAL = 90.0
 }

@@ -17,7 +17,7 @@ bash ios/scripts/life-events/run.sh --input /tmp/dfk-example-segments.json
 
 JSON 是数组，每条记录至少包含 `id`（足迹或交通的稳定 UUID 字符串）、`kind`（`stay` / `transport`）、`start`、`end`（Unix 秒）。可选字段：
 
-- 停留：`placeID`、`placeName`、`anchor`（调用方已经明确选定、有 placeID 的边界）；App 不按名称判定边界，而是传 `confirmedPlace`：同一个用户已保存或标记的地点 ID，至少在一次有效移动的前后出现，才作为往返边界、`activityName`、`activityConfirmed`、`auxiliary`。是否属于停车／换乘／等待由有证据的输入方决定；不能按“停得短”贴标签。
+- 停留：`placeID`、`placeName`、`anchor`（调用方已经明确选定、有 placeID 的边界）；App 不按名称判定边界，而是传 `confirmedPlace`：同一个用户已保存或标记的地点 ID，至少在一次有效移动的前后出现，才成为往返边界候选。两次到访之间若已有明确边界，或有另一候选停留比两端各自都长，则这对到访不作为边界。仅标记通过判断的两次到访。其余停留字段包括 `activityName`、`activityConfirmed`、`auxiliary`。是否属于停车／换乘／等待由有证据的输入方决定；不能按“停得短”贴标签。
 - 交通：现有 `TransportType.rawValue` 作为 `mode`、米为单位的 `distanceMeters`。若存在非观测或不可确认的距离，不传距离。
 - `active` 仅由调用者在实时片段明确还在进行时设置；`reliable: false` 可标记已知的异常、推测或被忽略的片段，使其成为断点。
 - 可选 `startCoordinate` 和 `endCoordinate`（`latitude` / `longitude`），只填观测端点。交通还可提供已标记的 `startStayBoundary` / `endStayBoundary`，只用于核对与相邻足迹的衔接，不作为 GPS 实测点或交通可靠性依据。可选 `recordedActivityCategory`、对应的 `recordedActivityTypeID` 与已匹配的 `photoAssetIDs`。不输入照片文件，不上传快照。
@@ -28,7 +28,7 @@ JSON 是数组，每条记录至少包含 `id`（足迹或交通的稳定 UUID �
 
 当前持久化的 Footprint / TransportRecord 已有独立 ID 和起止时间；Place 有已保存地点和类别；ActivityType 支持自定义。TimelineMomentReader 已演示了后台读取历史快照的方向，但它解决的是过去／预测，不应改成第二套实时足迹状态机。现有 PersistentTimelineBuilder.fetchTimeline 的读取路径会触发跨日规范化和自动停留吸收，并可能调用 context.save；不能拿它作为历史识别的无写入入口。
 
-App 接入使用既有只读时间线快照。自动标题按类型累计有效停留时长（不含交通、等待等附属停留）；同名类型合计且只显示一次，按时长从长到短组合，再统一加「活动」；使用主类型的图标和颜色。时长相同按首次出现排序；无类型用通用标题。手动标题优先，未填时优先用手动选择的类型名。用户编辑标题、活动类型只写本机独立偏好，不改两个底层模型；优先按主足迹的稳定 ID 保存，无法确定主要足迹时用首个成员 ID。不跨库建立关系、不迁移核心足迹库。完整跨日展示和同步修改尚未实现。
+App 接入使用既有只读时间线快照。自动标题按类型累计有效停留时长（不含交通、等待等附属停留）；同名类型合计且只显示一次，按时长从长到短组合，中文自动标题统一以「出行」结尾，无类型显示「出行」，进行中显示「出行中」；使用主类型的图标和颜色。时长相同按首次出现排序；无类型用通用标题。手动标题优先，未填时优先用手动选择的类型名。用户编辑标题、活动类型只写本机独立偏好，不改两个底层模型；优先按主足迹的稳定 ID 保存，无法确定主要足迹时用首个成员 ID。不跨库建立关系、不迁移核心足迹库。完整跨日展示和同步修改尚未实现。
 
 离线验证使用模拟序列，包含整年回放及依据实际时间线形状重建、坐标为合成数据的往返案例。通过这类测试不代表达到真实精度或覆盖率指标。
 

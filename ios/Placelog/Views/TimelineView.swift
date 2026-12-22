@@ -2365,7 +2365,7 @@ struct TimelineScene<Content: View>: View {
         // newest-first sort. Sorting indices with the same comparator yields
         // the same permutation as sorting the items themselves.
         let ascendingSources = Array(items.indices).sorted { items[$0].startTime < items[$1].startTime }
-        let aligned = TimelineBuilder.alignTransportLocations(ascendingSources.map { items[$0] }, allPlaces: allPlaces)
+        let aligned = TimelineBuilder.alignTransportLocations(ascendingSources.map { items[$0] }, allPlaces: allPlaces, rawDay: snapshot.date)
         let newestFirst = Array(aligned.indices).sorted { aligned[$0].startTime > aligned[$1].startTime }
 
         let footprintCount = snapshot.footprints.count
@@ -4658,6 +4658,10 @@ private struct TimelineView: View {
                 var payload = await DFKShareCardFactory.makeTimelinePayload(
                     rangeText: rangeText,
                     footprints: footprints,
+                    transports: transports,
+                    range: Calendar.current.date(byAdding: .day, value: 1, to: selectedEnd).map {
+                        DateInterval(start: start, end: $0)
+                    },
                     activities: activityTypes,
                     images: media.images,
                     mapImage: media.mapImage,
@@ -4678,7 +4682,6 @@ private struct TimelineView: View {
                 payload.backgroundMapImage = media.backgroundMapImage
                 payload.backgroundMapLightImage = media.backgroundLightMapImage
                 payload.backgroundMapDarkImage = media.backgroundDarkMapImage
-                payload.mapTransports = transports
                 guard sharePayload?.id == payloadID else { return }
                 payload.id = payloadID
                 sharePayload = payload
@@ -4706,7 +4709,7 @@ private struct TimelineView: View {
                     isSyntheticPadding: $0.isSyntheticPadding
                 )
             }
-            guard let pointsData = try? JSONEncoder().encode(encodedPoints), !encodedPoints.isEmpty else {
+            guard let pointsData = try? JSONEncoder().encode(encodedPoints) else {
                 return nil
             }
             return EncodedShareTransport(transport: transport, pointsData: pointsData)
@@ -5330,7 +5333,7 @@ private struct TimelineView: View {
         let inferredType = event.inferredActivityTypeID.flatMap { id in activityTypes.first { $0.id == id } }
         let activity = editedType ?? inferredType
         let title = correction?.title ?? editedType.map {
-            LifeEventEngine.typedTitle($0.displayName, chinese: AppLanguage.identifier.hasPrefix("zh"))
+            LifeEventEngine.outingTitle($0.displayName, chinese: AppLanguage.identifier.hasPrefix("zh"))
         } ?? event.title
         let fallbackIcon = switch event.kind {
         case .walkingOuting: TransportType.slow.icon
@@ -7532,7 +7535,7 @@ private struct TimelineLifeEventEditSheet: View {
             Form {
                 Section {
                     TextField(selectedActivity.map {
-                        LifeEventEngine.typedTitle($0.displayName, chinese: AppLanguage.identifier.hasPrefix("zh"))
+                        LifeEventEngine.outingTitle($0.displayName, chinese: AppLanguage.identifier.hasPrefix("zh"))
                     } ?? draft.suggestedTitle, text: $title)
                         .accessibilityLabel("标题")
                 } header: {

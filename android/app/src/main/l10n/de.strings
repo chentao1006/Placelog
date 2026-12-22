@@ -22,7 +22,7 @@
 "今日足迹 · %@ 个瞬间" = "Spuren von heute · %@ Momente";
 "从今天开始并平移日程" = "Heute starten und Plan verschieben";
 "位置记录" = "Standortaufzeichnung";
-"你想规划未来，还是整理一段过去的出行？" = "Eine kommende Reise planen oder eine vergangene erfassen?";
+"你想规划未来，还是整理一段过去的旅程？" = "Eine kommende Reise planen oder eine vergangene erfassen?";
 "使用 AI 辅助分析足迹并生成备注" = "KI analysiert Besuche und schlägt Notizen vor";
 "保留原计划日期" = "Geplante Daten beibehalten";
 "修改%@" = "%@ bearbeiten";
@@ -121,7 +121,7 @@
 "缩短" = "Kürzen";
 "行程内容" = "Reiseinhalt";
 "行程预览" = "Reisevorschau";
-"规划未来行程，或从足迹整理过去的出行。" = "Plane eine kommende Reise oder stelle vergangene Reisen aus deinen Besuchen zusammen.";
+"规划未来行程，或从足迹整理过去的旅程。" = "Plane eine kommende Reise oder stelle vergangene Reisen aus deinen Besuchen zusammen.";
 "计划日期与今天不同" = "Geplantes Datum ist nicht heute";
 "设置前往%@的方式" = "Anreise nach %@ festlegen";
 "设置常居地后，离开常居地的记录会自动整理成行程。" = "Lege deinen Wohnort fest – Aufzeichnungen außerhalb davon werden automatisch zu Reisen zusammengefasst.";
@@ -144,3 +144,4 @@
 "重温多年前的今天曾到访的地方" = "Orte wiederentdecken, die du an diesem Tag in früheren Jahren besucht hast";
 "隐私与记录" = "Datenschutz & Aufzeichnung";
 "需要后台定位权限" = "Standort im Hintergrund erforderlich";
+"行程已更改，请根据最新安排重新生成建议。" = "Dein Reiseplan hat sich geändert. Fordere neue Vorschläge für den aktuellen Plan an.";

@@ -207,6 +207,7 @@ struct FootprintDashboard: View {
     let onFinish: (DashboardSummary?) -> Void
     @Environment(\.scenePhase) private var phase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage("dashboardShowsClock") private var showsClock = false
     @AppStorage("dashboardPortraitMapFraction") private var portraitFraction = 0.5
     @AppStorage("dashboardLandscapeMapFraction") private var landscapeFraction = 0.5
     @State private var dragExtent: CGFloat?
@@ -473,6 +474,14 @@ struct FootprintDashboard: View {
         await withTaskCancellationHandler { await worker.value } onCancel: { worker.cancel() }
     }
 
+    // Measure both values in each row so swapping them cannot change its size or baseline.
+    private func timeRow(clock: Text, timer: Text, showClock: Bool) -> some View {
+        ZStack(alignment: Alignment(horizontal: .center, vertical: .firstTextBaseline)) {
+            clock.opacity(showClock ? 1 : 0).accessibilityHidden(!showClock)
+            timer.opacity(showClock ? 0 : 1).accessibilityHidden(showClock)
+        }
+    }
+
     private var instruments: some View {
         VStack(spacing: 6) {
             HStack(alignment: .top) {
@@ -508,14 +517,33 @@ struct FootprintDashboard: View {
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                SwiftUI.TimelineView(.periodic(from: start, by: 1)) { tick in
-                    let elapsed = max(0, tick.date.timeIntervalSince(start)).rounded(.down)
-                    Text(Duration.seconds(elapsed).formatted(.time(pattern: elapsed < 3600
-                        ? .minuteSecond
-                        : .hourMinute(padHourToLength: 1, roundSeconds: .down))))
-                        .font(.system(size: elapsedFontSize, weight: .semibold).monospacedDigit())
-                        .fixedSize()
+                Button {
+                    showsClock.toggle()
+                } label: {
+                    SwiftUI.TimelineView(.periodic(from: start, by: 1)) { tick in
+                        let elapsed = max(0, tick.date.timeIntervalSince(start)).rounded(.down)
+                        let timer = Text(Duration.seconds(elapsed).formatted(.time(pattern: elapsed < 3600
+                            ? .minuteSecond
+                            : .hourMinute(padHourToLength: 1, roundSeconds: .down))))
+                        let clock = Text(tick.date, style: .time)
+                        VStack(spacing: 0) {
+                            ViewThatFits(in: .horizontal) {
+                                ForEach([CGFloat(1), 0.85, 0.7, 0.55], id: \.self) { scale in
+                                    timeRow(clock: clock, timer: timer, showClock: showsClock)
+                                        .font(.system(size: elapsedFontSize * scale, weight: .semibold).monospacedDigit())
+                                }
+                            }
+                            timeRow(clock: clock, timer: timer, showClock: !showsClock)
+                                .font(.caption2.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                        }
+                        .lineLimit(1)
+                    }
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .accessibilityHint(showsClock ? Text("切换到计时器") : Text("切换到当前时间"))
                 metric(String(localized: "里程"), number(reading.kilometers, places: 2), unit: "km", alignment: .trailing)
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }

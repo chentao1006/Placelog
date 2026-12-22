@@ -14,6 +14,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -99,6 +101,7 @@ fun ReviewMapView(
     var photoBitmaps by remember { mutableStateOf<Map<String, Bitmap>>(emptyMap()) }
 
     val holder = remember { ReviewMapHolder() }
+    var previewSize by remember { mutableStateOf(IntSize.Zero) }
     holder.interactive = interactive
     holder.onFootprintsTap = onFootprintsTap
     holder.onVisibleRegion = { region -> if (region != visibleRegion) visibleRegion = region }
@@ -153,7 +156,7 @@ fun ReviewMapView(
     Box(modifier = modifier) {
         AndroidView(
             factory = { ctx -> TextureMapView(ctx).apply { onResume() } },
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().onSizeChanged { if (!interactive) previewSize = it },
             onRelease = { view ->
                 view.onPause()
                 view.onDestroy()
@@ -223,7 +226,7 @@ fun ReviewMapView(
                 }
             }
 
-            val fitKey = "$revision:$topPaddingPx:$bottomPaddingPx"
+            val fitKey = "$revision:$topPaddingPx:$bottomPaddingPx:$previewSize"
             val fitBounds = bounds
             if (fitBounds != null && holder.lastFitKey != fitKey) {
                 holder.lastFitKey = fitKey

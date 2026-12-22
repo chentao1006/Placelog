@@ -13,6 +13,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.viewinterop.AndroidView
 import com.ct106.placelog.AppConfig
@@ -46,7 +48,7 @@ data class TimelineMapOverlays(
 )
 
 /**
- * A camera framing request. The map applies it once per distinct [key];
+ * A camera framing request. The map applies it per distinct [key] and settled viewport;
  * [skipMove] records the key without moving (iOS: dismissing a detail sheet
  * restores the timeline without jumping the camera).
  */
@@ -55,7 +57,13 @@ data class TimelineCameraFit(
     val points: List<LatLng>,
     val singlePointZoom: Float = 15f,
     val skipMove: Boolean = false
-)
+) {
+    // Both timeline and playback requests are prepared off the UI thread.
+    val center = if (points.isNotEmpty() && spanMeters(points) < AppConfig.TIMELINE_MAP_SINGLE_POINT_SPAN_METERS)
+        centerOf(points) else null
+    val bounds = if (center == null && points.isNotEmpty())
+        LatLngBounds.builder().apply { points.forEach { include(it) } }.build() else null
+}
 
 /** Overlays with routes smoothed and pin bitmaps rendered off main; a new instance triggers one redraw. */
 private class PreparedTimelineMapOverlays(
@@ -79,6 +87,8 @@ private class TimelineMapHolder {
     var lastUser: LatLng? = null
     var lastDark: Boolean? = null
     var lastBottomPadding: Int = -1
+    var lastFitSize = IntSize.Zero
+    var ownsFit = false
     var gestureInstalled = false
     var onUserPan: () -> Unit = {}
     var onMarkerClick: (String) -> Unit = {}
@@ -87,7 +97,7 @@ private class TimelineMapHolder {
 /**
  * Full-screen Tencent map behind the home timeline sheet (iOS
  * ContinuousTimelineView.mapContent). Redraws only when overlays change, frames
- * the camera per [cameraFit] with the sheet height as bottom padding, and
+ * the camera per [cameraFit] inside the exposed viewport, and
  * reports user pans so the caller can collapse the sheet. A maximized timeline
  * can keep overlays current while [suspendCameraUpdates] freezes the hidden map.
  */
@@ -110,6 +120,8 @@ fun TimelineMapView(
     modifier: Modifier = Modifier
 ) {
     val holder = remember { TimelineMapHolder() }
+    val viewport = remember { mutableStateOf(IntSize.Zero) }
+    val mapLoaded = remember { mutableStateOf(false) }
     val mapView = remember { mutableStateOf<TextureMapView?>(null) }
     holder.onUserPan = onUserPan
     holder.onMarkerClick = onMarkerClick
@@ -145,28 +157,36 @@ fun TimelineMapView(
         val map = currentMapView?.map ?: return@LaunchedEffect
         val route = prepared?.playbackCoordinates.orEmpty()
         if (route.size < 2) return@LaunchedEffect
+        val playbackFit = withContext(Dispatchers.Default) {
+            TimelineCameraFit(key = "playback:$playbackRequest", points = route)
+        }
         holder.lastPlaybackRequest = playbackRequest
-        onPlaybackStateChange(true)
-        // Day playback first takes over the map: frame the full route above
-        // the collapsed timeline, then start moving the marker and camera.
-        // Without this handoff the marker appears to animate in place in the
-        // current browsing viewport.
-        applyFit(
-            map = map,
-            view = currentMapView,
-            fit = TimelineCameraFit(key = "playback:$playbackRequest", points = route),
-            bottomPaddingPx = 0,
-            density = currentMapView.resources.displayMetrics.density
-        )
-        kotlinx.coroutines.delay(320L)
-        val marker = map.addMarker(
-            MarkerOptions().position(route.first()).anchor(0.5f, 0.5f)
-                .icon(BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_AZURE))
-                .zIndex(300f)
-        )
-        val step = maxOf(1, route.size / AppConfig.ROUTE_PLAYBACK_MAX_FRAMES)
-        val delays = prepared?.playbackDelaysMillis.orEmpty()
+        val previousCamera = map.cameraPosition
+        holder.ownsFit = false
+        var playbackMarker: Marker? = null
+        // Cancellation can arrive during initial framing, before a marker exists.
         try {
+            onPlaybackStateChange(true)
+            // Day playback first takes over the map: frame the full route above
+            // the collapsed timeline, then start moving the marker and camera.
+            // Without this handoff the marker appears to animate in place in the
+            // current browsing viewport.
+            applyFit(
+                map = map,
+                view = currentMapView,
+                fit = playbackFit,
+                bottomPaddingPx = bottomPaddingPx,
+                density = currentMapView.resources.displayMetrics.density
+            )
+            kotlinx.coroutines.delay(320L)
+            val marker = map.addMarker(
+                MarkerOptions().position(route.first()).anchor(0.5f, 0.5f)
+                    .icon(BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_AZURE))
+                    .zIndex(300f)
+            )
+            playbackMarker = marker
+            val step = maxOf(1, route.size / AppConfig.ROUTE_PLAYBACK_MAX_FRAMES)
+            val delays = prepared?.playbackDelaysMillis.orEmpty()
             route.indices.step(step).forEach { index ->
                 marker.position = route[index]
                 map.animateCamera(CameraUpdateFactory.newLatLng(route[index]))
@@ -177,16 +197,20 @@ fun TimelineMapView(
                 kotlinx.coroutines.delay(delayMillis)
             }
         } finally {
-            marker.remove()
             onPlaybackStateChange(false)
+            if (currentMapView.isAttachedToWindow) {
+                playbackMarker?.remove()
+                map.animateCamera(CameraUpdateFactory.newLatLngZoom(previousCamera.target, previousCamera.zoom))
+            }
         }
     }
     AndroidView(
         factory = { ctx -> TextureMapView(ctx).apply {
+            map.addOnMapLoadedCallback { mapLoaded.value = true }
             onResume()
             mapView.value = this
         } },
-        modifier = modifier,
+        modifier = modifier.onSizeChanged { viewport.value = it },
         onRelease = { view ->
             view.onPause()
             view.onDestroy()
@@ -208,6 +232,7 @@ fun TimelineMapView(
                 override fun onSingleTap(x: Float, y: Float) = false
                 override fun onFling(x: Float, y: Float) = false
                 override fun onScroll(x: Float, y: Float): Boolean {
+                    holder.ownsFit = false
                     view.post { holder.onUserPan() }
                     return false
                 }
@@ -259,26 +284,25 @@ fun TimelineMapView(
         }
 
         val density = view.context.resources.displayMetrics.density
-        holder.lastBottomPadding = bottomPaddingPx
 
-        if (!suspendCameraUpdates && followUserRequest != holder.lastFollowRequest && userLocation != null) {
+        if (suspendCameraUpdates || !mapLoaded.value) return@AndroidView
+        if (isFollowingUser && userLocation != null) holder.ownsFit = false
+        if (isFollowingUser && followUserRequest != holder.lastFollowRequest && userLocation != null) {
             holder.lastFollowRequest = followUserRequest
             map.animateCamera(CameraUpdateFactory.newLatLngZoom(userLocation, 15f))
-        } else if (!suspendCameraUpdates && isFollowingUser && userLocation != null && (needsRedraw || userChanged)) {
+        } else if (isFollowingUser && userLocation != null && (needsRedraw || userChanged)) {
             map.animateCamera(CameraUpdateFactory.newLatLng(userLocation))
         }
 
         val fit = cameraFit
-        if (!suspendCameraUpdates && fit != null && fit.key != holder.lastFitKey && fit.points.isNotEmpty()) {
+        val size = viewport.value
+        val resizeFit = holder.ownsFit && (holder.lastBottomPadding != bottomPaddingPx || holder.lastFitSize != size)
+        if (fit != null && fit.points.isNotEmpty() && (fit.key != holder.lastFitKey || resizeFit)) {
             holder.lastFitKey = fit.key
-            if (!fit.skipMove && !isFollowingUser) {
-                val apply = {
-                    applyFit(map, view, fit, bottomPaddingPx, density)
-                }
-                if (view.width > 0 && view.height > 0) apply() else map.addOnMapLoadedCallback { apply() }
-            }
-        } else if (fit != null && fit.points.isEmpty()) {
-            // Wait for data before consuming this key.
+            holder.lastBottomPadding = bottomPaddingPx
+            holder.lastFitSize = size
+            holder.ownsFit = !fit.skipMove && (!isFollowingUser || userLocation == null)
+            if (holder.ownsFit) applyFit(map, view, fit, bottomPaddingPx, density)
         }
     }
 }
@@ -342,26 +366,15 @@ private fun applyFit(
     density: Float
 ) {
     val side = (40 * density).toInt()
-    val top = (72 * density).toInt()
-    val bottom = (bottomPaddingPx + 24 * density).toInt().coerceAtMost((view.height * 0.85f).toInt())
+    // The map layer already offsets the center by half the sheet height.
+    // Reserve the obscured space symmetrically so bounds fitting never offsets it twice.
+    val vertical = (bottomPaddingPx / 2 + (48 * density).toInt()).coerceAtMost((view.height - 1).coerceAtLeast(0) / 2)
     runCatching {
-        if (fit.points.size == 1 || spanMeters(fit.points) < 150f) {
-            val center = centerOf(fit.points)
-            // Offset the target so the point sits in the visible area above the sheet.
-            map.setPadding(0, 0, 0, bottom)
-            map.animateCamera(CameraUpdateFactory.newLatLngZoom(center, fit.singlePointZoom))
-            return
+        if (fit.center != null) {
+            map.animateCamera(CameraUpdateFactory.newLatLngZoom(fit.center, fit.singlePointZoom))
+        } else if (fit.bounds != null) {
+            map.animateCamera(CameraUpdateFactory.newLatLngBoundsRect(fit.bounds, side, side, vertical, vertical))
         }
-        val bounds = LatLngBounds.builder().apply { fit.points.forEach { include(it) } }.build()
-        // iOS skips tiny camera adjustments: if everything is already in view
-        // and occupies a reasonable part of it, leave the camera alone.
-        val visible = runCatching { map.projection.visibleRegion.latLngBounds }.getOrNull()
-        if (visible != null && fit.points.all { visible.contains(it) }) {
-            val ratio = bounds.latitudeSpan / visible.latitudeSpan.coerceAtLeast(1e-9)
-            if (ratio > 0.35) return
-        }
-        map.setPadding(0, 0, 0, 0)
-        map.animateCamera(CameraUpdateFactory.newLatLngBoundsRect(bounds, side, side, top, bottom))
     }
 }
 

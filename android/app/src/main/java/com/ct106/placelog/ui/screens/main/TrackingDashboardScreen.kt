@@ -2,9 +2,13 @@ package com.ct106.placelog.ui.screens.main
 
 import com.ct106.placelog.tr
 import android.content.Context
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -20,7 +24,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -52,9 +55,21 @@ internal fun TrackingDashboardScreen(onClose: () -> Unit) {
     // current trip or stay. This mirrors iOS: closing the dashboard ends this
     // meter; reopening starts a clean one.
     val dashboardStartedAt = remember { System.currentTimeMillis() }
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(1_000) } }
-    val elapsed = (now - dashboardStartedAt).coerceAtLeast(0) / 1_000
+    val context = LocalContext.current
+    val preferences = remember(context) { context.getSharedPreferences("dashboard_layout", Context.MODE_PRIVATE) }
+    var showsClock by remember(preferences) { mutableStateOf(preferences.getBoolean("dashboardShowsClock", false)) }
+    val timeReading by produceState(Triple(0L, "", ""), context, dashboardStartedAt) {
+        withContext(Dispatchers.Default) {
+            while (true) {
+                val now = System.currentTimeMillis()
+                val seconds = (now - dashboardStartedAt).coerceAtLeast(0) / 1_000
+                val clock = android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(now))
+                value = Triple(seconds, formatDashboardDuration(seconds), clock)
+                delay(1_000)
+            }
+        }
+    }
+    val (elapsed, timer, clock) = timeReading
     val speed = (when (val state = trackingState) {
         is LocationTrackingService.TrackingState.Tracking -> state.speed
         is LocationTrackingService.TrackingState.OngoingStay -> state.speed
@@ -85,43 +100,68 @@ internal fun TrackingDashboardScreen(onClose: () -> Unit) {
     }
     val averageSpeed = if (elapsed > 0) sessionDistanceMeters / elapsed * 3.6 else 0.0
 
-    val context = LocalContext.current
-    val preferences = remember(context) { context.getSharedPreferences("dashboard_layout", Context.MODE_PRIVATE) }
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
         val density = androidx.compose.ui.platform.LocalDensity.current
-        val extentPx = with(density) { maxHeight.toPx() }
-        val minMapPx = extentPx * 0.35f
-        val maxMapPx = extentPx * 0.60f
-        var dragMapPx by remember { mutableStateOf<Float?>(null) }
-        val savedFraction = remember { preferences.getFloat("dashboardPortraitMapFraction", 0.5f) }
-        val mapHeightPx = (dragMapPx ?: extentPx * savedFraction).coerceIn(minMapPx, maxMapPx)
-        val mapHeight = with(density) { mapHeightPx.toDp() }
-        Column(Modifier.fillMaxSize().background(Color.Black), verticalArrangement = Arrangement.spacedBy(0.dp)) {
-            Box(Modifier.fillMaxWidth().height(mapHeight)) {
+        val horizontal = maxWidth > maxHeight
+        val extent = if (horizontal) maxWidth else maxHeight
+        val extentPx = with(density) { extent.toPx() }.coerceAtLeast(1f)
+        val fractionKey = if (horizontal) "dashboardLandscapeMapFraction" else "dashboardPortraitMapFraction"
+        val limits = 0.35f..0.60f
+        var fraction by remember(fractionKey) {
+            mutableFloatStateOf(preferences.getFloat(fractionKey, 0.5f).coerceIn(limits))
+        }
+        val mapExtent = extent * fraction
+        Box(Modifier.fillMaxSize()) {
+            Box(if (horizontal) Modifier.width(mapExtent).fillMaxHeight() else Modifier.fillMaxWidth().height(mapExtent)) {
                 DashboardRouteMap(routePoints, Modifier.fillMaxSize())
                 IconButton(
                     onClick = { confirmClose = true },
-                    modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().padding(10.dp)
+                    modifier = Modifier.align(Alignment.TopStart).safeDrawingPadding().padding(10.dp)
                         .clip(androidx.compose.foundation.shape.CircleShape)
                         .background(Color.Black.copy(alpha = 0.48f))
                 ) { Icon(Icons.Default.Close, tr("退出仪表盘"), tint = Color.White) }
-                DashboardMapResizeHandle(
-                    modifier = Modifier.align(Alignment.BottomCenter),
-                    onDrag = { delta -> dragMapPx = (dragMapPx ?: mapHeightPx).plus(delta).coerceIn(minMapPx, maxMapPx) },
-                    onDragEnd = {
-                        dragMapPx?.let { preferences.edit().putFloat("dashboardPortraitMapFraction", it / extentPx).apply() }
-                        dragMapPx = null
-                    }
-                )
+                // Match iOS .id(horizontal) so the gesture detector uses the new axis.
+                key(horizontal) {
+                    DashboardMapResizeHandle(
+                        horizontal = horizontal,
+                        modifier = Modifier.align(if (horizontal) Alignment.CenterEnd else Alignment.BottomCenter),
+                        onDrag = { delta -> fraction = (fraction + delta / extentPx).coerceIn(limits) },
+                        onDragEnd = { preferences.edit().putFloat(fractionKey, fraction).apply() }
+                    )
+                }
             }
             Column(
-                Modifier.fillMaxWidth().weight(1f).background(Color(0xFF041216)).padding(horizontal = 20.dp, vertical = 14.dp),
+                Modifier.align(Alignment.BottomEnd)
+                    .then(if (horizontal) Modifier.width(extent - mapExtent).fillMaxHeight()
+                        else Modifier.fillMaxWidth().height(extent - mapExtent))
+                    .background(Color(0xFF041216))
+                    .windowInsetsPadding(if (horizontal) WindowInsets.safeDrawing else WindowInsets.navigationBars)
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                    Text("—", color = Color.White.copy(alpha = 0.62f), fontSize = 24.sp, modifier = Modifier.weight(1f))
-                    Text(formatDashboardDuration(elapsed), color = Color.White, fontSize = 42.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold)
-                    DashboardInstrumentMetric(tr("里程"), String.format(Locale.CHINA, "%.2f", sessionDistanceMeters / 1_000.0), "km", Alignment.End, Modifier.weight(1f))
+                    Text("—", color = Color.White.copy(alpha = 0.62f), fontSize = 24.sp, modifier = Modifier.width(68.dp))
+                    Column(
+                        Modifier.weight(1f).heightIn(min = 48.dp)
+                            .clickable(
+                                role = Role.Button,
+                                onClickLabel = if (showsClock) tr("切换到计时器") else tr("切换到当前时间")
+                            ) {
+                                showsClock = !showsClock
+                                preferences.edit().putBoolean("dashboardShowsClock", showsClock).apply()
+                            },
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        val timeText = if (showsClock) clock else timer
+                        BoxWithConstraints {
+                            val size = with(density) { maxWidth.toSp().value / (maxOf(clock.length, timer.length, 1) * 0.62f) }
+                            Text(timeText, color = Color.White, fontSize = minOf(42f, size).sp, lineHeight = 50.sp,
+                                fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        }
+                        Text(if (showsClock) timer else clock, color = Color.White.copy(alpha = 0.62f),
+                            fontSize = 11.sp, lineHeight = 13.sp, fontFamily = FontFamily.Monospace, maxLines = 1)
+                    }
+                    DashboardInstrumentMetric(tr("里程"), String.format(Locale.CHINA, "%.2f", sessionDistanceMeters / 1_000.0), "km", Alignment.End, Modifier.widthIn(min = 68.dp))
                 }
                 Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                     DashboardSegmentSpeed(speed, Modifier.fillMaxWidth().height(150.dp))
@@ -135,8 +175,8 @@ internal fun TrackingDashboardScreen(onClose: () -> Unit) {
                     DashboardInstrumentMetric(tr("最高"), String.format(Locale.CHINA, "%.1f", highestSpeed), "km/h", Alignment.End, Modifier.weight(1f))
                 }
             }
-            }
         }
+    }
     if (confirmClose) {
         AlertDialog(
             onDismissRequest = { confirmClose = false },
@@ -231,22 +271,28 @@ private const val DashboardRoutePointLimit = 1_200
 private const val DashboardMapZoom = 16f
 
 @Composable
-private fun DashboardMapResizeHandle(modifier: Modifier, onDrag: (Float) -> Unit, onDragEnd: () -> Unit) {
+private fun DashboardMapResizeHandle(
+    horizontal: Boolean,
+    modifier: Modifier,
+    onDrag: (Float) -> Unit,
+    onDragEnd: () -> Unit
+) {
     Box(
         modifier
-            .fillMaxWidth()
-            .height(26.dp)
+            .then(if (horizontal) Modifier.fillMaxHeight().width(26.dp) else Modifier.fillMaxWidth().height(26.dp))
             .background(Color.Black.copy(alpha = 0.44f))
-            .pointerInput(Unit) {
-                detectVerticalDragGestures(
-                    onVerticalDrag = { change, amount -> change.consume(); onDrag(amount) },
-                    onDragEnd = onDragEnd,
-                    onDragCancel = onDragEnd
-                )
-            },
+            .draggable(
+                state = rememberDraggableState(onDrag),
+                orientation = if (horizontal) Orientation.Horizontal else Orientation.Vertical,
+                onDragStopped = { onDragEnd() }
+            ),
         contentAlignment = Alignment.Center
     ) {
-        Box(Modifier.width(42.dp).height(4.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).background(Color.White.copy(alpha = 0.58f)))
+        Box(
+            (if (horizontal) Modifier.size(4.dp, 42.dp) else Modifier.size(42.dp, 4.dp))
+                .clip(androidx.compose.foundation.shape.RoundedCornerShape(4.dp))
+                .background(Color.White.copy(alpha = 0.58f))
+        )
     }
 }
 
@@ -262,7 +308,7 @@ private fun DashboardInstrumentMetric(
         Text(label, color = Color.White.copy(alpha = 0.55f), style = MaterialTheme.typography.labelSmall)
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(value, color = Color.White, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
-            Text(unit, color = Color.White.copy(alpha = 0.55f), style = MaterialTheme.typography.labelSmall)
+            Text(unit, color = Color.White.copy(alpha = 0.55f), style = MaterialTheme.typography.labelSmall, maxLines = 1)
         }
     }
 }

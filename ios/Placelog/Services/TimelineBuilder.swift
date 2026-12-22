@@ -204,12 +204,20 @@ class TimelineBuilder {
     }
 
     /// 核心优化：遍历时间轴，将所有交通段的起点设置为上一个足迹点，终点设置为下一个足迹点
-    static func alignTransportLocations(_ items: [TimelineItem], allPlaces: [PlaceLite]) -> [TimelineItem] {
+    static func alignTransportLocations(_ items: [TimelineItem], allPlaces: [PlaceLite],
+                                        rawDay: Date? = nil) -> [TimelineItem] {
+        // Only background snapshot loaders supply a day. Decode its filtered CSV
+        // at most once, and only if a route has no recorded edge.
+        lazy var samples = rawDay.map { RawLocationStore.shared.loadAllDevicesLocations(for: $0) } ?? []
         var result = items
         for i in 0..<result.count {
             guard case .transport(let t) = result[i] else { continue }
             
             var updatedT = t
+            var path = t.pathPoints
+            if rawDay != nil, !Transport.hasObservedEdge(path) {
+                path = t.recoveringObservedPath(from: samples)
+            }
             
             // 向前寻找最近的足迹点作为起点
             var prevFp: Footprint?
@@ -225,9 +233,9 @@ class TimelineBuilder {
             }
             
             if let fp = prevFp,
-               t.points.first.map({ endpoint in
+               path.first.map({ point in
                    shouldAttachTransportEndpoint(
-                       pathEndpoint: CodableCoordinate(lat: endpoint.latitude, lon: endpoint.longitude),
+                       pathEndpoint: CodableCoordinate(lat: point.coordinate.latitude, lon: point.coordinate.longitude),
                        footprint: CodableCoordinate(lat: fp.latitude, lon: fp.longitude)
                    )
                }) ?? true {
@@ -236,21 +244,9 @@ class TimelineBuilder {
                 let startName = matchedPlace?.name ?? fp.address ?? "未知地点"
                 updatedT = updatedT.updatingStart(startName)
                 
-                // 强制对齐坐标
-                var newPoints = updatedT.points
-                var newPathPoints = updatedT.pathPoints
-                let startCoord = CLLocationCoordinate2D(latitude: fp.latitude, longitude: fp.longitude)
-                let startTimestamp = fp.endTime
-                if newPoints.isEmpty {
-                    newPoints = [startCoord]
-                    newPathPoints = [TransportPathPoint(coordinate: startCoord, timestamp: startTimestamp, isSyntheticPadding: true)]
-                } else {
-                    newPoints[0] = startCoord
-                    if !newPathPoints.isEmpty {
-                        newPathPoints[0] = TransportPathPoint(coordinate: startCoord, timestamp: newPathPoints[0].timestamp ?? startTimestamp, isSyntheticPadding: true)
-                    }
-                }
-                updatedT = updatedT.updatingPoints(newPoints, newPathPoints: newPathPoints)
+                Transport.alignStay(&path, atStart: true,
+                                    coordinate: CLLocationCoordinate2D(latitude: fp.latitude, longitude: fp.longitude),
+                                    timestamp: fp.endTime)
             }
             
             // 向后寻找最近的足迹点作为终点
@@ -266,9 +262,9 @@ class TimelineBuilder {
             }
             
             if let fp = nextFp,
-               updatedT.points.last.map({ endpoint in
+               path.last.map({ point in
                    shouldAttachTransportEndpoint(
-                       pathEndpoint: CodableCoordinate(lat: endpoint.latitude, lon: endpoint.longitude),
+                       pathEndpoint: CodableCoordinate(lat: point.coordinate.latitude, lon: point.coordinate.longitude),
                        footprint: CodableCoordinate(lat: fp.latitude, lon: fp.longitude)
                    )
                }) ?? true {
@@ -277,27 +273,12 @@ class TimelineBuilder {
                 let endName = matchedPlace?.name ?? fp.address ?? "未知地点"
                 updatedT = updatedT.updatingEnd(endName)
                 
-                // 强制对齐坐标
-                var newPoints = updatedT.points
-                var newPathPoints = updatedT.pathPoints
-                let endCoord = CLLocationCoordinate2D(latitude: fp.latitude, longitude: fp.longitude)
-                let endTimestamp = fp.startTime
-                if newPoints.isEmpty {
-                    newPoints.append(endCoord)
-                    newPathPoints.append(TransportPathPoint(coordinate: endCoord, timestamp: endTimestamp, isSyntheticPadding: true))
-                } else if newPoints.count == 1 {
-                    newPoints.append(endCoord)
-                    newPathPoints.append(TransportPathPoint(coordinate: endCoord, timestamp: endTimestamp, isSyntheticPadding: true))
-                } else {
-                    newPoints[newPoints.count - 1] = endCoord
-                    if !newPathPoints.isEmpty {
-                        newPathPoints[newPathPoints.count - 1] = TransportPathPoint(coordinate: endCoord, timestamp: newPathPoints[newPathPoints.count - 1].timestamp ?? endTimestamp, isSyntheticPadding: true)
-                    }
-                }
-                updatedT = updatedT.updatingPoints(newPoints, newPathPoints: newPathPoints)
+                Transport.alignStay(&path, atStart: false,
+                                    coordinate: CLLocationCoordinate2D(latitude: fp.latitude, longitude: fp.longitude),
+                                    timestamp: fp.startTime)
             }
             
-            result[i] = .transport(updatedT)
+            result[i] = .transport(updatedT.withDisplayPath(path))
         }
         return result
     }
@@ -1583,7 +1564,8 @@ class PersistentTimelineBuilder {
             // 遇红灯，均速被拖到步行区间）。这种情况下放行合并，交给下面
             // 1937-1951行的重新分类逻辑按合并后的整段速度重判类型，而不是让
             // "类别必须相同"卡住合并，把一趟连续行程硬生生拆成步行+电动车。
-            let isImmediatelyAdjacent = gap >= -60 && gap <= 60
+            let tolerance = AppConfig.shared.transportAdjacencyTolerance
+            let isImmediatelyAdjacent = abs(gap) <= tolerance
             let isCompatible = getCategory(currentType) == getCategory(nextType) || (isImmediatelyAdjacent && !hasFpBetween)
 
             // If they are less than 15 minutes apart and no footprint in between, merge them!
@@ -1592,9 +1574,48 @@ class PersistentTimelineBuilder {
                 end: max(current.endTime, next.endTime),
                 deletedRanges: deletedTransportRanges
             )
-            if gap >= -60 && gap <= 900 && !hasFpBetween && isCompatible && !crossesDeletedTransport {
+            let mergeGap = AppConfig.shared.transportMergeGapTolerance
+            if gap <= mergeGap && !hasFpBetween && isCompatible && !crossesDeletedTransport {
+                let mergedPoints: [CodableCoordinate]
+                if gap < 0 {
+                    // Persisted bounds can extend beyond the recorded journey.
+                    // Only join routes that progress in time without a stay between them.
+                    let first = observedRoutePoints(current)
+                    let second = observedRoutePoints(next)
+                    guard let left = observedTimeRange(first), let right = observedTimeRange(second),
+                          left.start <= right.start, left.end < right.end,
+                          right.start.timeIntervalSince(left.end) <= mergeGap else {
+                        i += 1
+                        continue
+                    }
+                    let from = left.end
+                    let to = right.start
+                    if from < to {
+                        let stays = FetchDescriptor<Footprint>(predicate: #Predicate {
+                            $0.startTime < to && $0.endTime > from && $0.statusValue != "ignored"
+                        })
+                        guard (try? context.fetchCount(stays)) == 0 else {
+                            i += 1
+                            continue
+                        }
+                    }
+                    var seen = Set<Date>()
+                    mergedPoints = (first + second).sorted { $0.timestamp! < $1.timestamp! }
+                        .filter { seen.insert($0.timestamp!).inserted }
+                } else {
+                    guard let first = try? JSONDecoder().decode([CodableCoordinate].self, from: current.pointsData),
+                          let second = try? JSONDecoder().decode([CodableCoordinate].self, from: next.pointsData) else {
+                        i += 1
+                        continue
+                    }
+                    mergedPoints = first + second
+                }
+                guard let encoded = try? JSONEncoder().encode(mergedPoints) else {
+                    i += 1
+                    continue
+                }
                 current.endTime = max(current.endTime, next.endTime)
-                current.distance += next.distance
+                current.distance = gap < 0 ? TimelineBuilder.calculatePathDistance(mergedPoints) : current.distance + next.distance
                 let duration = current.endTime.timeIntervalSince(current.startTime)
                 current.averageSpeed = duration > 0 ? current.distance / duration : 0
                 // --- 异步获取合并段的健康和传感器数据 ---
@@ -1608,43 +1629,27 @@ class PersistentTimelineBuilder {
 #else
                 let mergedMotionType = MotionType.unknown
 #endif
-                let mergedPoints = ((try? JSONDecoder().decode([CodableCoordinate].self, from: current.pointsData)) ?? []) +
-                    ((try? JSONDecoder().decode([CodableCoordinate].self, from: next.pointsData)) ?? [])
                 let mergedPointCount = mergedPoints.count
                 let mergedObservedPointCount = mergedPoints.filter { $0.isSyntheticPadding != true }.count
                 
-                // 核心修复：如果其中一段有手动设置的类型，合并后优先继承手动类型，防止被自动识别覆盖
-                if current.manualTypeRaw == nil && next.manualTypeRaw != nil {
-                    current.manualTypeRaw = next.manualTypeRaw
-                    current.typeRaw = next.typeRaw
-                } else if current.manualTypeRaw == nil {
-                    // 只有在两段都没有手动干预的情况下，才重新自动识别
-                    current.typeRaw = TransportType.from(
-                        speed: current.averageSpeed,
-                        motionType: mergedMotionType,
-                        stepCount: mergedMetrics.steps,
-                        walkingDistance: mergedMetrics.distance,
-                        floorsClimbed: mergedMetrics.floors,
-                        duration: current.endTime.timeIntervalSince(current.startTime),
-                        distanceMeters: current.distance,
-                        pointCount: mergedPointCount,
-                        observedPointCount: mergedObservedPointCount,
-                        preferredAutomotive: preferredAuto,
-                        preferredCycling: preferredCycling,
-                        preferredTransport: preferredTransport
-                    ).rawValue
-                }
-                
-                if let decodedCurrent = try? JSONDecoder().decode([CodableCoordinate].self, from: current.pointsData),
-                   let decodedNext = try? JSONDecoder().decode([CodableCoordinate].self, from: next.pointsData) {
-                    let combined = decodedCurrent + decodedNext
-                    if let newPtsData = try? JSONEncoder().encode(combined) {
-                        current.pointsData = newPtsData
-                    }
-                }
-                
-                current.stepCount = (current.stepCount ?? 0) + (next.stepCount ?? 0)
-                
+                current.typeRaw = TransportType.from(
+                    speed: current.averageSpeed,
+                    motionType: mergedMotionType,
+                    stepCount: mergedMetrics.steps,
+                    walkingDistance: mergedMetrics.distance,
+                    floorsClimbed: mergedMetrics.floors,
+                    duration: current.endTime.timeIntervalSince(current.startTime),
+                    distanceMeters: current.distance,
+                    pointCount: mergedPointCount,
+                    observedPointCount: mergedObservedPointCount,
+                    preferredAutomotive: preferredAuto,
+                    preferredCycling: preferredCycling,
+                    preferredTransport: preferredTransport
+                ).rawValue
+                current.pointsData = encoded
+                current.stepCount = gap < 0 ? max(mergedMetrics.steps, current.stepCount ?? 0, next.stepCount ?? 0)
+                    : (current.stepCount ?? 0) + (next.stepCount ?? 0)
+
                 if next.endLocation != "终点" && next.endLocation != "正在获取位置..." && !next.endLocation.isEmpty {
                     current.endLocation = next.endLocation
                 }
@@ -2225,7 +2230,7 @@ class PersistentTimelineBuilder {
         return !TimelineBuilder.hasSignificantMovement(between: stay, and: stay, points: gapPoints)
     }
 
-    private static func repairedTransportRoute(from rawPoints: [CLLocation], start: Date, end: Date, previousFootprint: Footprint?) -> [CLLocation] {
+    static func repairedTransportRoute(from rawPoints: [CLLocation], start: Date, end: Date, previousFootprint: Footprint?) -> [CLLocation] {
         guard end > start else { return [] }
         var route = rawPoints.filter { point in
             if point.timestamp < start || point.timestamp > end { return false }
@@ -4053,14 +4058,14 @@ extension PersistentTimelineBuilder {
     /// transport values (newest first, as in `fetchTimeline`).
     static func fetchTimelineTransports(for date: Date, container: ModelContainer) async -> [Transport] {
         await Task.detached(priority: .userInitiated) { () -> [Transport] in
-            timelineItems(for: date, in: ModelContext(container)).compactMap { item -> Transport? in
+            timelineItems(for: date, in: ModelContext(container), rawDay: date).compactMap { item -> Transport? in
                 guard case .transport(let transport) = item else { return nil }
                 return transport
             }
         }.value
     }
 
-    private static func timelineItems(for date: Date, in context: ModelContext) -> [TimelineItem] {
+    private static func timelineItems(for date: Date, in context: ModelContext, rawDay: Date? = nil) -> [TimelineItem] {
         let calendar = Calendar.current
         let startOfDay = calendar.startOfDay(for: date)
         let endOfDay = calendar.date(byAdding: .day, value: 1, to: startOfDay)!
@@ -4135,7 +4140,7 @@ extension PersistentTimelineBuilder {
         let allPlaces = (try? context.fetch(FetchDescriptor<Place>())) ?? []
         let litePlaces = allPlaces.map { TimelineBuilder.convertToPlaceLite($0) }
         
-        let alignedItems = TimelineBuilder.alignTransportLocations(items, allPlaces: litePlaces)
+        let alignedItems = TimelineBuilder.alignTransportLocations(items, allPlaces: litePlaces, rawDay: rawDay)
         
         return alignedItems.sorted { $0.startTime > $1.startTime }
     }

@@ -16,6 +16,7 @@ import com.ct106.placelog.data.db.entity.FootprintEntity
 import com.ct106.placelog.data.db.entity.PlaceEntity
 import com.ct106.placelog.data.db.entity.TransportRecordEntity
 import com.ct106.placelog.data.model.TransportType
+import com.ct106.placelog.service.timeline.TransportRules
 import com.ct106.placelog.service.timeline.RouteCodec
 import com.ct106.placelog.service.timeline.RouteCoordinate
 import com.ct106.placelog.tr
@@ -86,6 +87,34 @@ internal object ShareCardFactory {
 
     // ── Timeline ────────────────────────────────────────────────────────────
 
+    private fun movementEntries(records: List<TransportRecordEntity>, start: Date, end: Date): List<ShareEntry> {
+        class Total(var millis: Long = 0, var meters: Double = 0.0)
+        val totals = linkedMapOf<String, Total>()
+        val seen = mutableSetOf<String>()
+        var coveredUntil = start.time
+        for (record in records.sortedWith(compareBy<TransportRecordEntity> { it.startTime }.thenByDescending { it.endTime })) {
+            if (!seen.add(record.recordID)) continue
+            val from = maxOf(coveredUntil, record.startTime.time)
+            val to = minOf(end.time, record.endTime.time)
+            if (to <= from) continue
+            val total = totals.getOrPut(record.manualTypeRaw ?: record.typeRaw) { Total() }
+            total.millis += to - from
+            total.meters += max(0.0, record.distance) * (to - from) / (record.endTime.time - record.startTime.time)
+            coveredUntil = to
+        }
+        return totals.map { (raw, total) ->
+            val type = TransportType.entries.firstOrNull { it.raw == raw }
+            val minutes = (total.millis / 60_000.0).roundToLong()
+            val duration = when {
+                minutes < 60 -> tr("%@分钟", minutes)
+                minutes % 60 == 0L -> tr("%@小时", minutes / 60)
+                else -> tr("%@小时%@分", minutes / 60, minutes % 60)
+            }
+            ShareEntry(time = "$duration · ${rankMileage(total.meters)}", title = type?.localizedName ?: tr("出行"),
+                activityIcon = type?.icon ?: "car.fill")
+        }
+    }
+
     private suspend fun timeline(context: Context, startDate: Date, endDate: Date): SharePayload {
         val start = ShareFormat.startOfDay(minOf(startDate, endDate))
         val selectedEnd = ShareFormat.startOfDay(maxOf(startDate, endDate))
@@ -114,6 +143,7 @@ internal object ShareCardFactory {
             mapMarkers = markers,
             mapRoutes = routes,
             mapTransports = transports,
+            movementEntries = movementEntries(transports, start, endExclusive),
             markerScale = markerScale,
             entries = entries
         )
@@ -288,15 +318,7 @@ internal object ShareCardFactory {
             var chunk = mutableListOf(GeoPoint(run[0].lat, run[0].lon))
             var chunkDashed: Boolean? = null
             run.zipWithNext().forEach { (current, next) ->
-                val isDashed = when {
-                    current.isSyntheticPadding || next.isSyntheticPadding -> true
-                    current.timestamp != null && next.timestamp != null ->
-                        kotlin.math.abs(next.timestamp - current.timestamp) > REVIEW_ROUTE_TIME_GAP_MILLIS ||
-                            distanceMeters(GeoPoint(current.lat, current.lon), GeoPoint(next.lat, next.lon)) >
-                            AppConfig.WIDGET_INFERRED_ROUTE_DISTANCE_THRESHOLD
-                    // Samples without times are inferred connections.
-                    else -> true
-                }
+                val isDashed = TransportRules.isInferredGap(current, next)
                 if (chunkDashed == null) chunkDashed = isDashed
                 val nextPoint = GeoPoint(next.lat, next.lon)
                 if (chunkDashed == isDashed) {
@@ -430,9 +452,6 @@ internal object ShareCardFactory {
     /** iOS HistoryStatisticsView.formatRankMileage. */
     private fun rankMileage(meters: Double): String =
         if (meters < 1000) tr("%@米", Math.round(meters)) else tr("%.1f公里", meters / 1000)
-
-    /** iOS widgetTransportLineSegments: a gap longer than 3 minutes is an inferred link. */
-    private const val REVIEW_ROUTE_TIME_GAP_MILLIS = 3 * 60 * 1000L
 
     // ── Photos ──────────────────────────────────────────────────────────────
 

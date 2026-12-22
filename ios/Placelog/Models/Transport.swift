@@ -484,6 +484,55 @@ extension Transport {
             distance > AppConfig.shared.widgetInferredRouteDistanceThreshold
     }
 
+    static func hasObservedEdge(_ path: [TransportPathPoint]) -> Bool {
+        zip(path, path.dropFirst()).contains { a, b in
+            (a.coordinate.latitude != b.coordinate.latitude || a.coordinate.longitude != b.coordinate.longitude)
+                && !isInferredGap(a, b)
+        }
+    }
+
+    // The route may have been synced before the raw fixes. Use only evidence
+    // within this day's clipped leg, never a planned route or an estimated time.
+    func recoveringObservedPath(from samples: [CLLocation]) -> [TransportPathPoint] {
+        let slice = TimelineBuilder.extractPoints(from: samples, start: startTime, end: endTime, includingEnd: true)
+        let fixes = PersistentTimelineBuilder.repairedTransportRoute(
+            from: slice, start: startTime, end: endTime, previousFootprint: nil
+        )
+        var recovered = fixes.map { TransportPathPoint(coordinate: $0.coordinate, timestamp: $0.timestamp) }
+        guard Self.hasObservedEdge(recovered) else { return pathPoints }
+        var times = Set(recovered.compactMap(\.timestamp))
+        for point in pathPoints where !point.isSyntheticPadding {
+            if let time = point.timestamp, times.insert(time).inserted { recovered.append(point) }
+        }
+        recovered.sort { $0.timestamp! < $1.timestamp! }
+        if let first = pathPoints.first, first.isSyntheticPadding { recovered.insert(first, at: 0) }
+        if pathPoints.count > 1, let last = pathPoints.last, last.isSyntheticPadding { recovered.append(last) }
+        return recovered
+    }
+
+    static func alignStay(_ path: inout [TransportPathPoint], atStart: Bool,
+                          coordinate: CLLocationCoordinate2D, timestamp: Date) {
+        let endpoint = atStart ? path.first : path.last
+        if let endpoint, endpoint.coordinate.latitude == coordinate.latitude,
+           endpoint.coordinate.longitude == coordinate.longitude { return }
+        let anchor = TransportPathPoint(coordinate: coordinate, timestamp: timestamp, isSyntheticPadding: true)
+        if path.count > 1, endpoint?.isSyntheticPadding == true {
+            let index = atStart ? 0 : path.count - 1
+            path[index] = anchor
+        } else if atStart {
+            path.insert(anchor, at: 0)
+        } else {
+            path.append(anchor)
+        }
+    }
+
+    // Display alignment must not remeasure mileage or change recorded speed.
+    func withDisplayPath(_ path: [TransportPathPoint]) -> Transport {
+        Transport(id: id, startTime: startTime, endTime: endTime, startLocation: startLocation,
+                  endLocation: endLocation, type: type, distance: distance, averageSpeed: averageSpeed,
+                  points: path.map(\.coordinate), pathPoints: path, manualType: manualType, stepCount: stepCount)
+    }
+
     /// Smoothed display geometry. Computed once per value (it depends only on
     /// the immutable `id` and `pathPoints`) and shared by its copies, so view
     /// bodies reading it repeatedly do not redo filtering and spline smoothing.

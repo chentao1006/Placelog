@@ -19,6 +19,12 @@ import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import com.ct106.placelog.ui.currentWindowLayout
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -84,7 +90,6 @@ import com.ct106.placelog.data.prefs.AppPreferences
 import com.ct106.placelog.service.TripScanWorker
 import com.ct106.placelog.service.GeocodeService
 import com.ct106.placelog.service.LocationTrackingService
-import com.ct106.placelog.service.OpenAIService
 import com.ct106.placelog.ui.components.getIconForName
 import com.ct106.placelog.ui.components.timelineTransportIcon
 import com.ct106.placelog.ui.components.FootprintMapMarker
@@ -186,7 +191,28 @@ fun TripScreen() {
             buildTripCardModels(trips, allDays, allCities, allItems, allFootprints, transportRecords)
         }
     }
-    val listState = rememberLazyListState()
+    @Composable
+    fun TripListCard(trip: TripEntity, prominent: Boolean) {
+        TripCard(
+            trip = trip,
+            activityType = activityTypes.firstOrNull { it.id == trip.activityTypeValue || it.name == trip.activityTypeValue },
+            model = cardModels[trip.id] ?: EmptyTripCardModel,
+            transportRecords = transportRecords,
+            prominent = prominent,
+            isSelecting = isSelecting,
+            isSelected = trip.id in selectedTripIDs,
+            onClick = { selectOrOpen(trip) },
+            onSelect = { isSelecting = true; selectedTripIDs = setOf(trip.id) },
+            onEdit = {
+                if (trip.state == TripState.PLANNED || trip.state == TripState.ACTIVE) choosingEditorForTrip = trip
+                else editingTrip = trip
+            },
+            onSplit = { splittingTrip = trip },
+            onDelete = { deletingTrip = trip }
+        )
+    }
+
+    val listState = rememberLazyGridState()
     val pullRefreshState = rememberPullRefreshState(
         refreshing = scanRunning,
         onRefresh = {
@@ -204,7 +230,7 @@ fun TripScreen() {
         topBar = {
             TopAppBar(
                 title = {
-                    Text(if (isSelecting) tr("已选择 %lld 项", selectedTripIDs.size) else tr("出行"), fontWeight = FontWeight.Bold)
+                    Text(if (isSelecting) tr("已选择 %lld 项", selectedTripIDs.size) else tr("旅程"), fontWeight = FontWeight.Bold)
                 },
                 navigationIcon = {
                     if (isSelecting) {
@@ -221,7 +247,7 @@ fun TripScreen() {
                         TextButton(onClick = { endSelection() }) { Text(tr("完成")) }
                     } else {
                         IconButton(onClick = { showingCreateChoice = true }) { Icon(Icons.Default.Add, tr("创建行程")) }
-                        IconButton(onClick = { showingOptions = true }) { Icon(Icons.Default.Tune, tr("出行设置")) }
+                        IconButton(onClick = { showingOptions = true }) { Icon(Icons.Default.Tune, tr("旅程设置")) }
                     }
                 }
             )
@@ -249,52 +275,21 @@ fun TripScreen() {
         }
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding).pullRefresh(pullRefreshState)) {
-        LazyColumn(
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(currentWindowLayout().tripColumns),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
             state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             active?.let { trip ->
-                item(key = "active-large") {
-                    TripCard(
-                        trip = trip,
-                        activityType = activityTypes.firstOrNull { it.id == trip.activityTypeValue || it.name == trip.activityTypeValue },
-                        model = cardModels[trip.id] ?: EmptyTripCardModel,
-                        transportRecords = transportRecords,
-                        prominent = true,
-                        isSelecting = isSelecting,
-                        isSelected = trip.id in selectedTripIDs,
-                        onClick = { selectOrOpen(trip) },
-                        onSelect = { isSelecting = true; selectedTripIDs = setOf(trip.id) },
-                        onEdit = { choosingEditorForTrip = trip },
-                        onSplit = { splittingTrip = trip },
-                        onDelete = { deletingTrip = trip }
-                    )
-                }
-                stickyHeader(key = "active-sticky") {
-                    if (listState.firstVisibleItemIndex > 0 && !isSelecting) {
-                        Surface(
-                            modifier = Modifier.clickable { selectedTrip = trip },
-                            shadowElevation = 4.dp
-                        ) {
-                            Row(
-                                Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 16.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Box(Modifier.size(8.dp).background(MaterialTheme.colorScheme.primary, RoundedCornerShape(50)))
-                                Spacer(Modifier.width(8.dp))
-                                Text(trip.title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Spacer(Modifier.weight(1f))
-                                Text(tr("进行中"), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
-                                Icon(Icons.Default.ChevronRight, null)
-                            }
-                        }
-                    }
+                item(key = "active-${trip.id}") {
+                    TripListCard(trip, prominent = true)
                 }
             }
             if (planned.isNotEmpty()) {
-                item(key = "upcoming-header") {
+                item(key = "upcoming-header", span = { GridItemSpan(maxLineSpan) }) {
                     Text(
                         tr("计划行程"),
                         style = MaterialTheme.typography.headlineSmall,
@@ -302,25 +297,12 @@ fun TripScreen() {
                         modifier = Modifier.fillMaxWidth().padding(start = 4.dp, top = 14.dp, bottom = 2.dp)
                     )
                 }
-                items(planned, key = { "planned-${it.id}" }) { trip ->
-                    TripCard(
-                        trip = trip,
-                        activityType = activityTypes.firstOrNull { it.id == trip.activityTypeValue || it.name == trip.activityTypeValue },
-                        model = cardModels[trip.id] ?: EmptyTripCardModel,
-                        transportRecords = transportRecords,
-                        prominent = false,
-                        isSelecting = isSelecting,
-                        isSelected = trip.id in selectedTripIDs,
-                        onClick = { selectOrOpen(trip) },
-                        onSelect = { isSelecting = true; selectedTripIDs = setOf(trip.id) },
-                        onEdit = { choosingEditorForTrip = trip },
-                        onSplit = { splittingTrip = trip },
-                        onDelete = { deletingTrip = trip }
-                    )
+                gridItems(planned, key = { "planned-${it.id}" }) { trip ->
+                    TripListCard(trip, prominent = false)
                 }
             }
             yearGroups.forEach { (year, yearTrips) ->
-                item(key = "year-$year") {
+                item(key = "year-$year", span = { GridItemSpan(maxLineSpan) }) {
                     Text(
                         tr("%@年", year),
                         style = MaterialTheme.typography.headlineSmall,
@@ -328,42 +310,26 @@ fun TripScreen() {
                         modifier = Modifier.fillMaxWidth().padding(start = 4.dp, top = 14.dp, bottom = 2.dp)
                     )
                 }
-                items(yearTrips, key = { it.id }) { trip ->
-                    TripCard(
-                        trip = trip,
-                        activityType = activityTypes.firstOrNull { it.id == trip.activityTypeValue || it.name == trip.activityTypeValue },
-                        model = cardModels[trip.id] ?: EmptyTripCardModel,
-                        transportRecords = transportRecords,
-                        prominent = false,
-                        isSelecting = isSelecting,
-                        isSelected = trip.id in selectedTripIDs,
-                        onClick = { selectOrOpen(trip) },
-                        onSelect = { isSelecting = true; selectedTripIDs = setOf(trip.id) },
-                        onEdit = {
-                            if (trip.state == TripState.PLANNED || trip.state == TripState.ACTIVE) choosingEditorForTrip = trip
-                            else editingTrip = trip
-                        },
-                        onSplit = { splittingTrip = trip },
-                        onDelete = { deletingTrip = trip }
-                    )
+                gridItems(yearTrips, key = { it.id }) { trip ->
+                    TripListCard(trip, prominent = false)
                 }
             }
             if (trips.isEmpty()) {
-                item {
+                item(span = { GridItemSpan(maxLineSpan) }) {
                     Column(
-                        Modifier.fillParentMaxHeight(.7f).fillMaxWidth(),
+                        Modifier.fillMaxWidth().padding(vertical = 48.dp),
                         verticalArrangement = Arrangement.Center,
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Icon(Icons.Default.Map, null, Modifier.size(46.dp), tint = MaterialTheme.colorScheme.primary)
                         Spacer(Modifier.height(12.dp))
                         Text(tr("还没有行程"), style = MaterialTheme.typography.titleMedium)
-                        Text(tr("规划未来行程，或从足迹整理过去的出行。"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(tr("规划未来行程，或从足迹整理过去的旅程。"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
             if (scanRunning) {
-                item(key = "scan-status") {
+                item(key = "scan-status", span = { GridItemSpan(maxLineSpan) }) {
                     Row(
                         Modifier.fillMaxWidth().padding(vertical = 14.dp),
                         horizontalArrangement = Arrangement.Center,
@@ -371,6 +337,26 @@ fun TripScreen() {
                     ) {
                         CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                         Spacer(Modifier.width(10.dp)); Text(tr("正在整理行程…"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+        active?.let { trip ->
+            if (listState.firstVisibleItemIndex > 0 && !isSelecting) {
+                Surface(
+                    modifier = Modifier.padding(horizontal = 16.dp).clickable { selectedTrip = trip },
+                    shadowElevation = 4.dp
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(Modifier.size(8.dp).background(MaterialTheme.colorScheme.primary, RoundedCornerShape(50)))
+                        Spacer(Modifier.width(8.dp))
+                        Text(trip.title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Spacer(Modifier.weight(1f))
+                        Text(tr("进行中"), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
+                        Icon(Icons.Default.ChevronRight, null)
                     }
                 }
             }
@@ -383,13 +369,13 @@ fun TripScreen() {
         AlertDialog(
             onDismissRequest = { showingCreateChoice = false },
             title = { Text(tr("创建行程")) },
-            text = { Text(tr("你想规划未来，还是整理一段过去的出行？")) },
+            text = { Text(tr("你想规划未来，还是整理一段过去的旅程？")) },
             confirmButton = {
                 TextButton(onClick = {
                     showingCreateChoice = false
                     createMode = TripCreationMode.PLANNED
                     showingCreate = true
-                }) { Text(tr("规划一次出行")) }
+                }) { Text(tr("规划一次旅程")) }
             },
             dismissButton = {
                 TextButton(onClick = {
@@ -407,7 +393,8 @@ fun TripScreen() {
             onCreated = { trip ->
                 showingCreate = false
                 createMode = null
-                selectedTrip = trip
+                editingTripMode = PlannedTripEditorMode.ITINERARY
+                editingTrip = trip
             }
         )
     } else if (showingCreate) {
@@ -478,13 +465,14 @@ fun TripScreen() {
         AlertDialog(
             onDismissRequest = { deletingTrip = null },
             title = { Text(tr("删除行程？")) },
-            text = { Text(tr("“%@”将从出行列表中删除，原来的足迹、交通和照片仍会保留。", trip.title)) },
+            text = { Text(tr("“%@”将从旅程列表中删除，原来的足迹、交通和照片仍会保留。", trip.title)) },
             confirmButton = {
                 TextButton(onClick = {
                     deletingTrip = null
                     scope.launch {
                         suppressAutomaticRanges(preferences, listOf(trip))
                         dao.deleteTrips(setOf(trip.id))
+                        TripChatStore.remove(setOf(trip.id))
                     }
                 }) { Text(tr("删除行程"), color = MaterialTheme.colorScheme.error) }
             },
@@ -495,13 +483,14 @@ fun TripScreen() {
         AlertDialog(
             onDismissRequest = { confirmingDelete = false },
             title = { Text(tr("删除所选的 %@ 个行程？", selectedTripIDs.size)) },
-            text = { Text(tr("所选行程将从出行列表中删除，原来的足迹、交通和照片仍会保留。")) },
+            text = { Text(tr("所选行程将从旅程列表中删除，原来的足迹、交通和照片仍会保留。")) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmingDelete = false
                     scope.launch {
                         suppressAutomaticRanges(preferences, trips.filter { it.id in selectedTripIDs })
                         dao.deleteTrips(selectedTripIDs)
+                        TripChatStore.remove(selectedTripIDs)
                         endSelection()
                     }
                 }) { Text(tr("删除"), color = MaterialTheme.colorScheme.error) }
@@ -517,7 +506,12 @@ fun TripScreen() {
             confirmButton = {
                 TextButton(onClick = {
                     confirmingMerge = false
-                    scope.launch { dao.mergeTrips(selectedTripIDs); endSelection() }
+                    scope.launch {
+                        val ids = selectedTripIDs
+                        dao.mergeTrips(ids)
+                        TripChatStore.remove(ids - dao.getTrips().map { it.id }.toSet())
+                        endSelection()
+                    }
                 }) { Text(tr("合并")) }
             },
             dismissButton = { TextButton(onClick = { confirmingMerge = false }) { Text(tr("取消")) } }
@@ -2239,7 +2233,7 @@ private fun tripPlanDirectDistanceText(origin: LatLng, destination: LatLng): Str
     }
 }
 
-private fun plannedItemTitle(item: TripItemEntity): String {
+internal fun plannedItemTitle(item: TripItemEntity): String {
     if (item.kindRaw == "transport") {
         val type = TransportType.from(item.transportTypeRaw.orEmpty()).localizedName
         return item.lineName?.takeIf(String::isNotBlank)?.let { "$type · $it" } ?: type
@@ -2551,7 +2545,7 @@ private fun tripInclusiveDayCount(start: Date, end: Date): Int {
 
 private data class TripItemEditTarget(val day: TripDayEntity, val item: TripItemEntity)
 private data class TripPlaceTarget(val day: TripDayEntity, val item: TripItemEntity?)
-private data class TripPlaceSelection(val result: GeocodeService.SearchResult, val details: GeocodeService.ReverseGeocodeResult)
+internal data class TripPlaceSelection(val result: GeocodeService.SearchResult, val details: GeocodeService.ReverseGeocodeResult)
 private data class TripPlaceUpdate(val selection: TripPlaceSelection?, val arrivalTime: Date?)
 private data class TripEditorCityGroup(
     val id: String,
@@ -2697,7 +2691,11 @@ private fun TripEditorScreen(
     var pendingShorterEnd by remember { mutableStateOf<Date?>(null) }
     var saving by remember { mutableStateOf(false) }
     var saveError by remember { mutableStateOf<String?>(null) }
+    val preferences = remember { com.ct106.placelog.PlacelogApp.instance.preferences }
+    val aiEnabled by preferences.isAiEnabled.collectAsState(initial = null)
     var showingAiOptimizer by remember { mutableStateOf(false) }
+    var requestAiConsent by remember { mutableStateOf(false) }
+    var undoPlan by remember(trip.id) { mutableStateOf<TripAiUndo?>(null) }
     val scope = rememberCoroutineScope()
     var draggedDraftItemID by remember { mutableStateOf<String?>(null) }
     var draggedDraftOffsetY by remember { mutableFloatStateOf(0f) }
@@ -2725,6 +2723,21 @@ private fun TripEditorScreen(
 
     Surface(Modifier.fillMaxSize()) {
         Scaffold(
+            bottomBar = {
+                if (editsPlan && mode == PlannedTripEditorMode.ITINERARY) {
+                    Button(
+                        onClick = {
+                            if (aiEnabled == true) showingAiOptimizer = true else requestAiConsent = true
+                        },
+                        enabled = aiEnabled != null && draftLoaded && !saving && draggedDraftItemID == null,
+                        modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)
+                    ) {
+                        Icon(Icons.Default.AutoAwesome, null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(tr("智能优化行程"), style = MaterialTheme.typography.titleMedium)
+                    }
+                }
+            },
             topBar = {
                 TopAppBar(
                     title = {
@@ -2736,11 +2749,6 @@ private fun TripEditorScreen(
                     },
                     navigationIcon = { IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, tr("取消")) } },
                     actions = {
-                        if (editsPlan && draftLoaded) {
-                            IconButton(onClick = { showingAiOptimizer = true }) {
-                                Icon(Icons.Default.AutoAwesome, tr("智能优化行程"))
-                            }
-                        }
                         TextButton(enabled = draftLoaded && !saving, onClick = {
                             saving = true
                             scope.launch {
@@ -3081,31 +3089,13 @@ private fun TripEditorScreen(
         TripPlaceEditorDialog(target = target, preferredCityName = preferredCityName, onDismiss = { placeTarget = null }) { update ->
             val selection = update.selection
             val base = target.item ?: TripItemEntity(tripDayID = target.day.id, kindRaw = "stop", orderIndex = allItems.count { it.tripDayID == target.day.id })
-            val updatedItem = base.copy(
-                placeName = selection?.result?.name ?: base.placeName,
-                address = selection?.result?.address ?: base.address,
-                latitude = selection?.result?.latitude ?: base.latitude,
-                longitude = selection?.result?.longitude ?: base.longitude,
-                countryCode = selection?.details?.countryCode ?: base.countryCode,
-                countryName = selection?.details?.countryName ?: base.countryName,
-                cityName = selection?.details?.cityName ?: base.cityName,
-                cityIdentifier = selection?.details?.cityIdentifier ?: base.cityIdentifier,
+            val updatedItem = (selection?.let { base.withTripPlace(it) } ?: base).copy(
                 startTime = update.arrivalTime,
                 endTime = null
             )
             val itemIndex = draftItems.indexOfFirst { it.id == updatedItem.id }
             if (itemIndex >= 0) draftItems[itemIndex] = updatedItem else draftItems += updatedItem
-            if (selection != null) {
-                val result = selection.result
-                val details = selection.details
-                val key = tripCityIdentityKey(details.cityIdentifier, details.countryCode, details.cityName)
-                if (!details.cityName.isNullOrBlank() && draftCities.none {
-                        it.tripDayID == target.day.id &&
-                            tripCityIdentityKey(it.cityIdentifier, it.countryCode, it.cityName) == key
-                    }) {
-                    draftCities += TripDayCityEntity(tripDayID = target.day.id, countryCode = details.countryCode.orEmpty(), countryName = details.countryName.orEmpty(), cityName = details.cityName, cityIdentifier = details.cityIdentifier, latitude = result.latitude, longitude = result.longitude, orderIndex = draftCities.count { it.tripDayID == target.day.id })
-                }
-            }
+            if (selection != null) draftCities.includeTripCity(updatedItem)
             draftDirty = true
             placeTarget = null
         }
@@ -3118,128 +3108,80 @@ private fun TripEditorScreen(
             itemTarget = null
         }
     }
+    if (requestAiConsent) {
+        AlertDialog(
+            onDismissRequest = { requestAiConsent = false },
+            title = { Text(tr("开启 AI 智能助手")) },
+            text = { Text(tr("智能优化行程需要使用 AI 智能辅助，开启后会把这份行程的地点安排发送给 AI 服务生成建议。")) },
+            confirmButton = {
+                TextButton(onClick = {
+                    requestAiConsent = false
+                    scope.launch {
+                        preferences.setAiEnabled(true)
+                        showingAiOptimizer = true
+                    }
+                }) { Text(tr("立刻开启")) }
+            },
+            dismissButton = { TextButton(onClick = { requestAiConsent = false }) { Text(tr("暂时不用")) } }
+        )
+    }
     if (showingAiOptimizer) {
-        val itinerary by produceState("", daysSnapshot, citiesSnapshot, itemsSnapshot) {
-            value = withContext(Dispatchers.Default) {
-                buildTripAiItinerary(daysSnapshot, citiesSnapshot, itemsSnapshot)
-            }
-        }
-        TripAiOptimizerDialog(
-            tripTitle = title.text.ifBlank { trip.title },
-            itinerary = itinerary,
-            onApplyOrder = { names ->
-                val reordered = reorderDraftStopsByAiNames(draftItems.toList(), names)
-                if (reordered != draftItems.toList()) {
-                    draftItems.clear()
-                    draftItems.addAll(reordered)
-                    draftDirty = true
-                }
+        TripAiPlannerDialog(
+            trip.id, title.text.ifBlank { trip.title }, homeCity,
+            TripAiDraft(daysSnapshot, citiesSnapshot, itemsSnapshot), undoPlan,
+            onChange = { draft, undo ->
+                draftItems.clear()
+                draftItems.addAll(draft.items)
+                draftCities.clear()
+                draftCities.addAll(draft.cities)
+                undoPlan = undo
+                draftDirty = true
             },
             onDismiss = { showingAiOptimizer = false }
         )
     }
 }
 
-/** Plain text is deliberately generated from the editor's current draft, never a stale database read. */
-private fun buildTripAiItinerary(
-    days: List<TripDayEntity>,
-    cities: List<TripDayCityEntity>,
-    items: List<TripItemEntity>
-): String = days.sortedBy { it.orderIndex }.mapIndexed { index, day ->
-    val cityText = cities.filter { it.tripDayID == day.id }.sortedBy { it.orderIndex }
-        .joinToString("、") { it.cityName }.ifBlank { "未安排城市" }
-    val stopText = items.filter { it.tripDayID == day.id && it.kindRaw == "stop" }.sortedBy { it.orderIndex }
-        .joinToString("；") { item -> item.placeName ?: item.address ?: item.cityName ?: "地点" }
-        .ifBlank { "尚未安排具体地点" }
-    "第${index + 1}天：$cityText。地点：$stopText"
-}.joinToString("\n")
+internal fun TripItemEntity.withTripPlace(place: TripPlaceSelection) = copy(
+    placeName = place.result.name, address = place.result.address,
+    latitude = place.result.latitude, longitude = place.result.longitude,
+    countryCode = place.details.countryCode, countryName = place.details.countryName,
+    cityName = place.details.cityName, cityIdentifier = place.details.cityIdentifier
+)
 
-private data class TripAiSuggestion(val advice: String, val orderedPlaceNames: List<String>)
-
-private fun parseTripAiSuggestion(raw: String): TripAiSuggestion? = runCatching {
-    val value = org.json.JSONObject(raw.replace("```json", "").replace("```", "").trim())
-    val advice = value.optString("advice").trim()
-    val names = value.optJSONArray("orderedPlaceNames")?.let { array ->
-        buildList { for (index in 0 until array.length()) array.optString(index).trim().takeIf(String::isNotBlank)?.let(::add) }
-    }.orEmpty()
-    TripAiSuggestion(advice, names)
-}.getOrNull()
-
-/** Reorders only recognised stops within their current day; unknown/duplicate names stay stable. */
-private fun reorderDraftStopsByAiNames(items: List<TripItemEntity>, names: List<String>): List<TripItemEntity> {
-    val rank = names.withIndex().associate { it.value.trim() to it.index }
-    val replacements = buildMap {
-        items.groupBy { it.tripDayID }.values.forEach { dayItems ->
-        val stops = dayItems.filter { it.kindRaw == "stop" }.sortedBy { it.orderIndex }
-        val orderedStops = stops.sortedWith(compareBy<TripItemEntity> { rank[plannedItemTitle(it)] ?: Int.MAX_VALUE }.thenBy { it.orderIndex })
-            .mapIndexed { index, item -> item.copy(orderIndex = index) }
-            orderedStops.forEach { put(it.id, it) }
-        }
+internal fun MutableList<TripDayCityEntity>.removeUnusedTripCity(
+    previous: TripItemEntity, remaining: List<TripItemEntity>
+) {
+    if (previous.cityName.isNullOrBlank()) return
+    val key = tripCityIdentityKey(previous.cityIdentifier, previous.countryCode, previous.cityName)
+    if (remaining.none { it.tripDayID == previous.tripDayID && it.kindRaw == "stop" &&
+            tripCityIdentityKey(it.cityIdentifier, it.countryCode, it.cityName) == key }) {
+        removeAll { it.tripDayID == previous.tripDayID &&
+            tripCityIdentityKey(it.cityIdentifier, it.countryCode, it.cityName) == key }
     }
-    return items.map { replacements[it.id] ?: it }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun TripAiOptimizerDialog(
-    tripTitle: String,
-    itinerary: String,
-    onApplyOrder: (List<String>) -> Unit,
-    onDismiss: () -> Unit
-) {
-    val scope = rememberCoroutineScope()
-    var consented by rememberSaveable { mutableStateOf(false) }
-    var request by rememberSaveable(stateSaver = TextFieldValue.Saver) {
-        mutableStateOf(TextFieldValue(tr("请检查行程节奏、城市之间的移动是否合理，并给出可执行的优化建议。")))
+internal fun MutableList<TripDayCityEntity>.includeTripCity(item: TripItemEntity) {
+    val name = item.cityName?.takeIf(String::isNotBlank) ?: return
+    val key = tripCityIdentityKey(item.cityIdentifier, item.countryCode, name)
+    if (none { it.tripDayID == item.tripDayID && tripCityIdentityKey(it.cityIdentifier, it.countryCode, it.cityName) == key }) {
+        add(TripDayCityEntity(
+            tripDayID = item.tripDayID, countryCode = item.countryCode.orEmpty(),
+            countryName = item.countryName.orEmpty(), cityName = name, cityIdentifier = item.cityIdentifier,
+            latitude = item.latitude, longitude = item.longitude, orderIndex = count { it.tripDayID == item.tripDayID }
+        ))
     }
-    var suggestion by remember { mutableStateOf<TripAiSuggestion?>(null) }
-    var loading by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    Dialog(onDismissRequest = { if (!loading) onDismiss() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            Scaffold(topBar = {
-                TopAppBar(
-                    title = { Text(tr("智能优化行程")) },
-                    navigationIcon = { IconButton(enabled = !loading, onClick = onDismiss) { Icon(Icons.Default.Close, tr("关闭")) } }
-                )
-            }) { padding ->
-                Column(Modifier.fillMaxSize().padding(padding).padding(20.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Text(tr("AI 会根据当前草稿给出建议，不会自动修改行程。"), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (!consented) {
-                        Text(tr("继续后会将行程标题、每天的城市和地点发送至你在设置中选择的 AI 服务。请勿在地点名称或备注中包含敏感信息。"), style = MaterialTheme.typography.bodySmall)
-                        Button(onClick = { consented = true }, Modifier.fillMaxWidth()) { Text(tr("我已知晓，继续")) }
-                    } else {
-                        OutlinedTextField(request, { request = it }, label = { Text(tr("想怎么优化这趟行程？")) }, modifier = Modifier.fillMaxWidth())
-                        Button(
-                            enabled = !loading && request.text.isNotBlank(),
-                            onClick = {
-                                loading = true; error = null
-                                scope.launch {
-                                    val prompt = """行程：$tripTitle
-                                        |$itinerary
-                                        |用户需求：${request.text.trim()}""".trimMargin()
-                                    suggestion = OpenAIService.shared.getTripPlanningAdvice(prompt)?.let(::parseTripAiSuggestion)
-                                    if (suggestion == null) error = tr("暂时无法生成可应用的建议，请检查 AI 设置后重试。")
-                                    loading = false
-                                }
-                            }, modifier = Modifier.fillMaxWidth()
-                        ) { if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text(tr("生成建议")) }
-                        suggestion?.let { result ->
-                            Text(result.advice, style = MaterialTheme.typography.bodyLarge)
-                            if (result.orderedPlaceNames.isNotEmpty()) {
-                                Text(tr("建议顺序：%@", result.orderedPlaceNames.joinToString(" → ")), style = MaterialTheme.typography.bodySmall)
-                                Button(onClick = {
-                                    onApplyOrder(result.orderedPlaceNames)
-                                    onDismiss()
-                                }, Modifier.fillMaxWidth()) { Text(tr("应用地点顺序")) }
-                            }
-                        }
-                        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                    }
-                }
-            }
-        }
-    }
+}
+
+internal suspend fun resolveTripPlace(result: GeocodeService.SearchResult): TripPlaceSelection? {
+    val details = GeocodeService.shared.reverseGeocodeDetails(result.latitude, result.longitude) ?: return null
+    return if (details.cityName.isNullOrBlank()) null else TripPlaceSelection(result, details)
+}
+
+internal suspend fun searchTripPlaces(value: String, preferredCityName: String?): List<GeocodeService.SearchResult> {
+    val city = preferredCityName?.trim().orEmpty()
+    val keyword = if (city.isNotEmpty() && !value.startsWith(city.removeSuffix("市"))) "$city $value" else value
+    return GeocodeService.shared.searchPlaces(keyword)
 }
 
 @Composable
@@ -3340,35 +3282,9 @@ private fun moveTripDraftItem(
     items.addAll(targetItems.mapIndexed { index, item -> item.copy(orderIndex = index) })
 
     if (sourceDayID != targetDayID) {
-        val cityName = dragged.cityName?.takeIf { it.isNotBlank() }
-        if (cityName != null) {
-            val countryCode = dragged.countryCode.orEmpty()
-            val key = tripCityIdentityKey(dragged.cityIdentifier, countryCode, cityName)
-            if (cities.none {
-                    it.tripDayID == targetDayID &&
-                        tripCityIdentityKey(it.cityIdentifier, it.countryCode, it.cityName) == key
-                }) {
-                cities += TripDayCityEntity(
-                    tripDayID = targetDayID,
-                    countryCode = countryCode,
-                    countryName = dragged.countryName.orEmpty(),
-                    cityName = cityName,
-                    cityIdentifier = dragged.cityIdentifier,
-                    latitude = dragged.latitude,
-                    longitude = dragged.longitude,
-                    orderIndex = cities.count { it.tripDayID == targetDayID }
-                )
-            }
-            val sourceStillUsesCity = items.any {
-                it.tripDayID == sourceDayID && it.kindRaw == "stop" &&
-                    tripCityIdentityKey(it.cityIdentifier, it.countryCode, it.cityName) == key
-            }
-            if (!sourceStillUsesCity) {
-                cities.removeAll {
-                    it.tripDayID == sourceDayID &&
-                        tripCityIdentityKey(it.cityIdentifier, it.countryCode, it.cityName) == key
-                }
-            }
+        moving.forEach { item ->
+            cities.includeTripCity(item.copy(tripDayID = targetDayID))
+            cities.removeUnusedTripCity(item, items)
         }
     }
     return true
@@ -3582,11 +3498,8 @@ private fun TripPlaceSearchDialog(
     LaunchedEffect(query.text) {
         val value = query.text.trim()
         if (value.isEmpty()) { results = emptyList(); searching = false; return@LaunchedEffect }
-        val city = preferredCityName?.trim().orEmpty()
-        val cityStem = city.removeSuffix("市")
-        val searchKeyword = if (city.isNotEmpty() && !value.startsWith(city) && !value.startsWith(cityStem)) "$city $value" else value
         kotlinx.coroutines.delay(400); searching = true
-        results = runCatching { GeocodeService.shared.searchPlaces(searchKeyword) }.getOrDefault(emptyList())
+        results = runCatching { searchTripPlaces(value, preferredCityName) }.getOrDefault(emptyList())
         searching = false
     }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -3610,10 +3523,9 @@ private fun TripPlaceSearchDialog(
                                 resolving = true
                                 resolutionError = null
                                 scope.launch {
-                                    val details = runCatching { GeocodeService.shared.reverseGeocodeDetails(result.latitude, result.longitude) }.getOrNull()
-                                    val resolvedDetails = details?.takeIf { !it.cityName.isNullOrBlank() }
-                                    if (resolvedDetails != null) {
-                                        onSelect(TripPlaceSelection(result, resolvedDetails))
+                                    val place = runCatching { resolveTripPlace(result) }.getOrNull()
+                                    if (place != null) {
+                                        onSelect(place)
                                     } else {
                                         resolving = false
                                         resolutionError = tr("暂时无法确定这个地点所在的城市，请稍后重试或选择其他结果。")
@@ -4327,7 +4239,7 @@ private fun PlanTripDialog(
             Scaffold(
                 topBar = {
                     TopAppBar(
-                        title = { Text(tr("规划一次出行")) },
+                        title = { Text(tr("规划一次旅程")) },
                         navigationIcon = { IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, tr("取消")) } },
                         actions = {
                             TextButton(
@@ -4355,6 +4267,7 @@ private fun PlanTripDialog(
                                                         countryCode = city.countryCode,
                                                         countryName = city.countryName,
                                                         cityName = city.cityName,
+                                                        cityIdentifier = city.cityIdentifier,
                                                         latitude = city.latitude,
                                                         longitude = city.longitude,
                                                         orderIndex = index,
@@ -4814,7 +4727,7 @@ private fun buildTripCityCatalog(): TripCityCatalog {
     return TripCityCatalog(sections, countries, countries.take(AppConfig.TRIP_COUNTRY_SHORTCUT_LIMIT), entries)
 }
 
-/** 目录只依赖当前语言：每种语言在后台构建一次并复用，进入“出行”页时预先构建。 */
+/** 目录只依赖当前语言：每种语言在后台构建一次并复用，进入“旅程”页时预先构建。 */
 private object TripCityCatalogStore {
     private val mutex = kotlinx.coroutines.sync.Mutex()
     private var cached: Pair<String, TripCityCatalog>? = null
@@ -5219,7 +5132,7 @@ private fun TripOptionsDialog(context: Context, dao: com.ct106.placelog.data.db.
     val scope = rememberCoroutineScope()
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(tr("出行设置")) },
+        title = { Text(tr("旅程设置")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(tr("常居地"), fontWeight = FontWeight.Bold)
@@ -5324,7 +5237,7 @@ private fun TripIntroductionDialog(
     AlertDialog(
         onDismissRequest = {},
         icon = { Icon(Icons.Default.Map, null) },
-        title = { Text(tr("设置出行")) },
+        title = { Text(tr("设置旅程")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(tr("设置常居地后，离开常居地的记录会自动整理成行程。"))

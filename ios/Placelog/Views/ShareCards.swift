@@ -183,6 +183,7 @@ struct DFKShareCardPayload: Identifiable {
     // Keep the raw map inputs so place toggles can filter pins without deleting transport overlays.
     var mapFootprints: [Footprint] = []
     var mapTransports: [TransportRecord] = []
+    var movement = DFKShareMovement()
     var mapActivities: [ActivityType] = []
     /// Value copies of `mapFootprints` by ID, built with the payload, so the
     /// templates never walk the model objects while rendering.
@@ -291,6 +292,56 @@ struct DFKShareReviewMemory: Identifiable {
     var photoAssetIDs: [String] = []
 }
 
+struct DFKShareMovement {
+    struct Sample: Sendable {
+        let id: UUID
+        let type: String
+        let start: Date
+        let end: Date
+        let meters: Double
+    }
+
+    var entries: [DFKShareEntry] = []
+    var caption = ""
+    var meters = 0.0
+    var intervals: [(start: Date, end: Date)] = []
+
+    init(_ samples: [Sample] = [], range: DateInterval? = nil) {
+        var seen = Set<UUID>()
+        var totals: [String: (seconds: Double, meters: Double, first: Date)] = [:]
+        var order: [String] = []
+        var coveredUntil = Date.distantPast
+        for item in samples.sorted(by: { $0.start == $1.start ? $0.end > $1.end : $0.start < $1.start }) {
+            guard seen.insert(item.id).inserted else { continue }
+            let start = max(item.start, coveredUntil, range?.start ?? .distantPast)
+            let end = min(item.end, range?.end ?? .distantFuture)
+            guard end > start else { continue }
+            // For a clipped or overlapping leg, apportion mileage to the uncovered time.
+            let seconds = end.timeIntervalSince(start)
+            let distance = max(0, item.meters) * seconds / item.end.timeIntervalSince(item.start)
+            coveredUntil = end
+            intervals.append((start, end))
+            meters += distance
+            if totals[item.type] == nil { order.append(item.type) }
+            var total = totals[item.type] ?? (seconds: 0.0, meters: 0.0, first: start)
+            total.seconds += seconds
+            total.meters += distance
+            totals[item.type] = total
+        }
+        entries = order.compactMap { raw in
+            guard let total = totals[raw] else { return nil }
+            let type = TransportType(rawValue: raw)
+            let time = DFKTripShareSummary.durationText(total.seconds)
+            let distance = DFKTripShareSummary.distanceText(total.meters)
+            return DFKShareEntry(time: "\(time) · \(distance)", title: type?.localizedName ?? String(localized: "出行"),
+                                 activityIcon: type?.icon ?? "car.fill",
+                                 receiptTime: total.first.formatted(date: .omitted, time: .shortened) + " · " + distance,
+                                 receiptDuration: time)
+        }
+        caption = entries.map { $0.title + " " + $0.time }.formatted(.list(type: .and))
+    }
+}
+
 struct DFKShareEntry: Identifiable {
     let id = UUID()
     var time: String
@@ -305,6 +356,8 @@ struct DFKShareEntry: Identifiable {
     var isIncluded: Bool = true
     var dayDividerText: String?
     var footprintIDs: [UUID] = []
+    var receiptTime: String?
+    var receiptDuration: String?
 }
 
 struct DFKShareStatEntry: Identifiable {
@@ -1783,6 +1836,10 @@ struct DFKShareCardView: View {
         VStack(alignment: .leading, spacing: s(28)) {
             mediaBlock(height: s(340))
             entryList(includedEntries, isTimeline: true)
+            if !payload.movement.entries.isEmpty {
+                entryList(payload.movement.entries, isTimeline: true)
+                    .allowsHitTesting(false)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -2513,14 +2570,19 @@ enum DFKShareCardFactory {
     }
 
     @MainActor
-    static func makeTimelinePayload(rangeText: String, footprints: [Footprint], activities: [ActivityType], images: [UIImage], mapImage: UIImage?, lightMapImage: UIImage? = nil, darkMapImage: UIImage? = nil) async -> DFKShareCardPayload {
+    static func makeTimelinePayload(rangeText: String, footprints: [Footprint], transports: [TransportRecord] = [], range: DateInterval? = nil, activities: [ActivityType], images: [UIImage], mapImage: UIImage?, lightMapImage: UIImage? = nil, darkMapImage: UIImage? = nil) async -> DFKShareCardPayload {
         let snapshots = footprints.map { DFKShareFootprintSnapshot(footprint: $0, activities: activities) }
+        let legs = transports.map {
+            DFKShareMovement.Sample(id: $0.recordID, type: $0.manualTypeRaw ?? $0.typeRaw,
+                                    start: $0.startTime, end: $0.endTime, meters: $0.distance)
+        }
         let content = await Task.detached(priority: .userInitiated) {
             var built = timelineContent(from: snapshots)
             built.fallbackPoints = mapFallbackPoints(for: built.coordinates)
+            built.movement = DFKShareMovement(legs, range: range)
             return built
         }.value
-        return timelinePayload(
+        var payload = timelinePayload(
             rangeText: rangeText,
             footprints: footprints,
             content: content,
@@ -2530,6 +2592,8 @@ enum DFKShareCardFactory {
             lightMapImage: lightMapImage,
             darkMapImage: darkMapImage
         )
+        payload.mapTransports = transports
+        return payload
     }
 
     /// Normalized fallback trace for `coordinates`; safe to call off main.
@@ -2564,6 +2628,7 @@ enum DFKShareCardFactory {
     }
 
     private struct TimelineContent {
+        var movement = DFKShareMovement()
         /// Indices into the input footprints, ordered by start time.
         var sortedOrder: [Int]
         var snapshotsByID: [UUID: DFKShareFootprintSnapshot]
@@ -2621,6 +2686,7 @@ enum DFKShareCardFactory {
             entries: entries
         )
         payload.mapFootprints = content.sortedOrder.map { footprints[$0] }
+        payload.movement = content.movement
         payload.mapFootprintSnapshots = content.snapshotsByID
         payload.mapFallbackPoints = content.fallbackPoints
         payload.mapActivities = activities

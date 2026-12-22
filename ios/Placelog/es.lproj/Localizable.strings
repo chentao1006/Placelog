@@ -1,6 +1,7 @@
 "足迹" = "Huellas";
 "回到当下" = "Hoy";
-"出行" = "Viajes";
+"旅程" = "Viajes";
+"出行" = "Salida";
 "回顾" = "Resumen";
 "设置" = "Ajustes";
 "分享统计" = "Compartir estadísticas";
@@ -86,7 +87,7 @@
 "显示内容" = "Mostrar";
 "地点停留" = "Estancias";
 "交通移动" = "Trayectos";
-"出行进程" = "Progreso del viaje";
+"旅程进度" = "Progreso del viaje";
 "在锁屏和灵动岛显示实时状态" = "Mostrar el estado en la pantalla bloqueada y en la Dynamic Island";
 "状态" = "Estado";
 "未连接" = "Sin conexión";
@@ -119,15 +120,15 @@
 "还没有行程" = "Aún no hay viajes";
 "从照片导入足迹，或点右上角创建第一段行程。" = "Importa visitas desde fotos o toca arriba a la derecha para crear tu primer viaje.";
 "创建行程" = "Crear viaje";
-"规划一次出行" = "Planificar un viaje";
+"规划一次旅程" = "Planificar un viaje";
 "补记过去行程" = "Añadir viaje pasado";
-"出行设置" = "Ajustes de viajes";
-"设置出行" = "Configurar viajes";
+"旅程设置" = "Ajustes de viajes";
+"设置旅程" = "Configurar viajes";
 "设置常居地" = "Definir ciudad de residencia";
 "常居地" = "Ciudad de residencia";
 "完成设置" = "Finalizar configuración";
 "过去的旅程，未来的计划" = "Viajes pasados y planes futuros";
-"自动识别历史行程，也能辅助规划下一次出行。" = "Detecta viajes pasados automáticamente y recibe ayuda para planificar el próximo.";
+"自动识别历史行程，也能辅助规划下一次旅程。" = "Detecta viajes pasados automáticamente y recibe ayuda para planificar el próximo.";
 "选择城市" = "Elegir ciudad";
 "搜索城市" = "Buscar ciudad";
 "添加城市" = "Añadir ciudad";
@@ -594,6 +595,8 @@
 "删除后不可恢复，历史足迹不会受影响。" = "Esta acción no se puede deshacer. Las visitas anteriores no se verán afectadas.";
 "预测地点" = "Lugar previsto";
 "预测地点：%@" = "Lugar previsto: %@";
+"切换到计时器" = "Cambiar al cronómetro";
+"切换到当前时间" = "Cambiar a la hora actual";
 "退出仪表盘" = "Salir del panel";
 "调整仪表盘大小" = "Ajustar tamaño del panel";
 "退出仪表盘？" = "¿Salir del panel?";
@@ -1180,7 +1183,7 @@
 "这几天走过的路\n都藏在这串条码里" = "Los caminos de estos días\nse esconden en este código de barras";
 "公里轨迹" = "km recorridos";
 "返程" = "Regreso";
-"我的第 %@ 次出行" = "Mi viaje n.º %@";
+"我的第 %@ 次旅程" = "Mi viaje n.º %@";
 "天 · %@座城" = "días · %@ ciudades";
 "处停留" = "estancias";
 "公里步行" = "km a pie";
@@ -1190,8 +1193,8 @@
 "第 %@ 页 · %@" = "Página %@ · %@";
 "处足迹" = "lugares visitados";
 "删除所选的 %@ 个行程？" = "¿Eliminar los %@ viajes seleccionados?";
-"所选行程将从出行列表中删除，原来的足迹、交通和照片仍会保留。" = "Los viajes seleccionados se eliminarán de la lista de viajes; tus visitas, trayectos y fotos se conservarán.";
-"“%@”将从出行列表中删除，原来的足迹、交通和照片仍会保留。" = "«%@» se eliminará de la lista de viajes; tus visitas, trayectos y fotos se conservarán.";
+"所选行程将从旅程列表中删除，原来的足迹、交通和照片仍会保留。" = "Los viajes seleccionados se eliminarán de la lista de viajes; tus visitas, trayectos y fotos se conservarán.";
+"“%@”将从旅程列表中删除，原来的足迹、交通和照片仍会保留。" = "«%@» se eliminará de la lista de viajes; tus visitas, trayectos y fotos se conservarán.";
 "合并所选的 %@ 个行程？" = "¿Unir los %@ viajes seleccionados?";
 "合并行程" = "Unir viajes";
 "所选行程将合成一段，日期、城市、照片和备注都会保留。" = "Los viajes seleccionados se unirán en uno solo; se conservarán las fechas, ciudades, fotos y notas.";
@@ -1482,7 +1485,7 @@
 "学习" = "Estudio";
 "娱乐" = "Ocio";
 "外出" = "Salida";
-"地点间出行" = "Trayecto entre lugares";
+"地点间出行" = "Salida entre lugares";
 "外出中" = "Fuera de casa";
 "骑行" = "Ciclismo";
 "语言" = "Idioma";
@@ -1512,3 +1515,5 @@
 "立即设置" = "Configurar ahora";
 "设置后，时间线会自动将您在这里的停留标记为“家”。" = "Las estancias aquí se marcarán automáticamente como «Casa» en tu cronología.";
 "国家和地区" = "Países y regiones";
+"%@出行" = "Salida · %@";
+"出行中" = "Salida en curso";

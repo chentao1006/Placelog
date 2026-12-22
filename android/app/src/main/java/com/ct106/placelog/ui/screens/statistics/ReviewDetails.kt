@@ -27,6 +27,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalConfiguration
+import com.ct106.placelog.ui.currentWindowLayout
+import com.ct106.placelog.ui.WindowLayout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -730,7 +732,7 @@ internal fun ReviewPlaceDialog(selection: ReviewPlaceSelection, onDismiss: () ->
         listOfNotNull(reviewCountryName(footprint.countryCode, footprint.countryName).trim(), footprint.cityName?.trim()).filter { it.isNotEmpty() }
             .takeIf { it.isNotEmpty() }?.joinToString(" · ")
     }
-    val isTablet = LocalConfiguration.current.smallestScreenWidthDp >= 600
+    val isTablet = currentWindowLayout() == WindowLayout.Tablet
 
     ReviewDialogScaffold("${selection.rangeText} · ${selection.title}", onDismiss) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(22.dp)) {

@@ -22,7 +22,7 @@
 "今日足迹 · %@ 个瞬间" = "Traces d’aujourd’hui · %@ moments";
 "从今天开始并平移日程" = "Commencer aujourd’hui et décaler le programme";
 "位置记录" = "Enregistrement de la position";
-"你想规划未来，还是整理一段过去的出行？" = "Planifier un prochain voyage ou enregistrer un voyage passé ?";
+"你想规划未来，还是整理一段过去的旅程？" = "Planifier un prochain voyage ou enregistrer un voyage passé ?";
 "使用 AI 辅助分析足迹并生成备注" = "Utiliser l’IA pour analyser les visites et suggérer des notes";
 "保留原计划日期" = "Conserver les dates prévues";
 "修改%@" = "Modifier %@";
@@ -121,7 +121,7 @@
 "缩短" = "Raccourcir";
 "行程内容" = "Contenu du voyage";
 "行程预览" = "Aperçu du voyage";
-"规划未来行程，或从足迹整理过去的出行。" = "Planifiez un prochain voyage ou reconstituez vos voyages passés à partir de vos traces.";
+"规划未来行程，或从足迹整理过去的旅程。" = "Planifiez un prochain voyage ou reconstituez vos voyages passés à partir de vos traces.";
 "计划日期与今天不同" = "La date prévue n’est pas aujourd’hui";
 "设置前往%@的方式" = "Choisir comment aller à %@";
 "设置常居地后，离开常居地的记录会自动整理成行程。" = "Définissez votre ville de résidence : vos déplacements hors de celle-ci seront automatiquement regroupés en voyages.";
@@ -144,3 +144,4 @@
 "重温多年前的今天曾到访的地方" = "Revivez les lieux visités ce jour-là les années précédentes";
 "隐私与记录" = "Confidentialité et enregistrement";
 "需要后台定位权限" = "Localisation en arrière-plan requise";
+"行程已更改，请根据最新安排重新生成建议。" = "Votre itinéraire a changé. Demandez de nouvelles suggestions pour le programme actuel.";

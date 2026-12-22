@@ -9,10 +9,13 @@ import android.content.ContextWrapper
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateDpAsState
+import com.ct106.placelog.ui.currentWindowLayout
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -20,7 +23,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.gestures.scrollBy
@@ -45,7 +50,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -454,116 +458,136 @@ private fun ContinuousTimelineScreen(
         }
     )
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(if (isSystemInDarkTheme()) Color.Black else Color(0xFFE7EEF0))) {
+    val sideBySide = currentWindowLayout().usesColumns
+    var playingDay by remember { mutableStateOf(false) }
+    // Keep a presented modal in its original host until the user closes it.
+    val inlineDetail = remember(selection) { (selection as? TimelineSelection.Footprint)?.takeIf { sideBySide } }
+    BackHandler(enabled = isActive && inlineDetail != null) { selection = null }
+
+    BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).background(if (isSystemInDarkTheme()) Color.Black else Color(0xFFE7EEF0))) {
         val density = LocalDensity.current
+        val sidebarWidth by animateDpAsState(
+            targetValue = (if (playingDay) 260.dp else 340.dp).coerceAtMost(maxWidth / 2),
+            label = "Timeline sidebar"
+        )
         val topMargin = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 12.dp
-        val collapsedPx = with(density) { CollapsedSheetHeight.toPx() }
-        val mediumPx = with(density) { (maxHeight * 0.5f).toPx() }
-        val largePx = with(density) { (maxHeight - topMargin).toPx() }
+        val largePx = with(density) { (maxHeight - topMargin).toPx() }.coerceAtLeast(0f)
+        val collapsedPx = with(density) { CollapsedSheetHeight.toPx() }.coerceAtMost(largePx)
+        val mediumPx = with(density) { (maxHeight * 0.5f).toPx() }.coerceIn(collapsedPx, largePx)
         var detent by remember { mutableStateOf(SheetDetent.MEDIUM) }
-        var dragHeightPx by remember { mutableStateOf<Float?>(null) }
+        var detentBeforePlayback by remember { mutableStateOf<SheetDetent?>(null) }
         var startDayPlayback by remember { mutableStateOf<(() -> Unit)?>(null) }
-        // Keep drag position separate from the detent animation so releasing
-        // always settles to a real detent, including when it is the same
-        // detent the sheet had before the drag began.
-        val sheetHeightAnimation = remember { Animatable(mediumPx) }
         fun detentPx(d: SheetDetent) = when (d) {
             SheetDetent.COLLAPSED -> collapsedPx
             SheetDetent.MEDIUM -> mediumPx
             SheetDetent.LARGE -> largePx
         }
-        LaunchedEffect(detent, collapsedPx, mediumPx, largePx) {
-            if (dragHeightPx == null) {
-                sheetHeightAnimation.animateTo(
-                    detentPx(detent),
-                    animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing)
-                )
+
+        // The header and map read the same live height. A new drag interrupts
+        // settling at the current frame, including after a window resize.
+        var sheetHeightPx by remember(sideBySide) { mutableFloatStateOf(detentPx(detent)) }
+        var dragging by remember(sideBySide) { mutableStateOf(false) }
+        val dragState = rememberDraggableState { delta ->
+            dragging = true
+            sheetHeightPx = (sheetHeightPx - delta).coerceIn(collapsedPx, largePx)
+        }
+        val targetHeightPx = detentPx(detent)
+        val needsSettle = !sideBySide && !dragging && sheetHeightPx != targetHeightPx
+        LaunchedEffect(needsSettle, targetHeightPx) {
+            if (!needsSettle) return@LaunchedEffect
+            animate(
+                initialValue = sheetHeightPx,
+                targetValue = targetHeightPx,
+                animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing)
+            ) { height, _ ->
+                if (!dragging) sheetHeightPx = height
             }
         }
-        val sheetHeightPx = dragHeightPx ?: sheetHeightAnimation.value
         val sheetHeight = with(density) { sheetHeightPx.toDp() }
-        val isCollapsed = detent == SheetDetent.COLLAPSED && dragHeightPx == null
+        val isCollapsed = !sideBySide && !dragging && sheetHeightPx <= collapsedPx
 
         // iOS handleSelectedFootprintChange: selecting an item parks the
         // timeline at half height so the focused map stays visible.
-        LaunchedEffect(selection) {
-            if (selection != null) detent = SheetDetent.MEDIUM
+        LaunchedEffect(selection, sideBySide) {
+            if (!sideBySide && selection != null) detent = SheetDetent.MEDIUM
         }
 
         TimelineMapPane(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.padding(start = if (sideBySide) sidebarWidth else 0.dp).fillMaxSize(),
             selectedDate = activeDate,
+            followOnLaunch = initialDate == null && destination == null && activeDate == today &&
+                scrollRequest == 0 && !mapFollowsVisibleContent,
             visibleDates = if (mapFollowsVisibleContent) visibleDates else setOf(activeDate),
             selection = selection,
             viewModel = viewModel,
             activityTypes = activityTypes,
             allPlaces = allPlaces,
-            bottomPaddingPx = sheetHeightPx.toInt(),
-            suspendCameraUpdates = detent == SheetDetent.LARGE,
+            bottomPaddingPx = if (sideBySide) 0 else sheetHeightPx.toInt(),
+            fitSheetHeightPx = if (sideBySide) 0 else targetHeightPx.toInt(),
+            isRoutePlaybackRunning = playingDay,
+            onPlaybackChanged = { running ->
+                playingDay = running
+                if (!running) {
+                    detentBeforePlayback?.let { detent = it }
+                    detentBeforePlayback = null
+                }
+            },
+            suspendCameraUpdates = !sideBySide && detent == SheetDetent.LARGE,
             onUserPan = {
                 // iOS handleMapInteraction: touching the map minimizes the timeline.
-                if (selection == null && detent != SheetDetent.COLLAPSED) detent = SheetDetent.COLLAPSED
+                if (!sideBySide && selection == null && detent != SheetDetent.COLLAPSED) detent = SheetDetent.COLLAPSED
             },
             onPlaybackLauncherChanged = { startDayPlayback = it },
             onSelect = { selection = it }
         )
 
         Surface(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .height(sheetHeight),
-            shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp),
+            modifier = if (sideBySide) Modifier.align(Alignment.CenterStart).width(sidebarWidth).fillMaxHeight()
+                else Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(sheetHeight),
+            shape = if (sideBySide) RoundedCornerShape(0.dp) else RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp),
             color = if (isSystemInDarkTheme()) Color(0xFF1C1C1E) else Color(0xFFF2F2F7),
             contentColor = MaterialTheme.colorScheme.onSurface,
             shadowElevation = 8.dp
         ) {
-            Box(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize().then(if (sideBySide) Modifier.statusBarsPadding() else Modifier)) {
                 Column(Modifier.fillMaxSize()) {
-                    SheetDragHandle(
-                        onDrag = { delta ->
-                            val current = dragHeightPx ?: sheetHeightAnimation.value
-                            dragHeightPx = (current - delta).coerceIn(collapsedPx, largePx)
-                        },
-                        onDragEnd = {
-                            val h = dragHeightPx ?: sheetHeightAnimation.value
-                            val target = SheetDetent.entries.minBy { kotlin.math.abs(detentPx(it) - h) }
-                            scope.launch {
-                                sheetHeightAnimation.snapTo(h)
-                                dragHeightPx = null
-                                // Do not rely on a detent-state change here:
-                                // when target == detent, LaunchedEffect would
-                                // not rerun and the sheet would remain at the
-                                // finger position instead of snapping.
-                                sheetHeightAnimation.animateTo(
-                                    detentPx(target),
-                                    animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing)
-                                )
-                                detent = target
+                    Column(
+                        Modifier.fillMaxWidth().draggable(
+                            state = dragState,
+                            orientation = Orientation.Vertical,
+                            enabled = !sideBySide,
+                            onDragStopped = {
+                                detent = SheetDetent.entries.minBy { kotlin.math.abs(detentPx(it) - sheetHeightPx) }
+                                dragging = false
                             }
-                        }
-                    )
-                    val previousDate = adjacentRecordedDate(forward = false)
-                    val nextDate = adjacentRecordedDate(forward = true)
-                    TimelineSheetHeader(
-                        headerDates = headerDates,
-                        viewModel = viewModel,
-                        onPreviousDay = previousDate?.let { { scrollToDate(it) } },
-                        onNextDay = nextDate?.let { { scrollToDate(it) } },
-                        onShowCalendar = { showCalendar = true },
-                        onViewRawPoints = { onNavigateToRawPoints(activeDate) },
-                        onRebuild = { showRebuildAlert = true },
-                        onShareCurrentDate = { shareRequest = ShareCardRequest.Timeline(activeDate, activeDate) },
-                        onShareRange = { showShareRangePicker = true },
-                        onPlayDay = startDayPlayback?.let { start ->
-                            {
-                                // iOS collapses the timeline before day
-                                // playback so the map becomes the scene.
-                                detent = SheetDetent.COLLAPSED
-                                start()
+                        )
+                    ) {
+                        if (!sideBySide) SheetDragHandle()
+                        val previousDate = adjacentRecordedDate(forward = false)
+                        val nextDate = adjacentRecordedDate(forward = true)
+                        TimelineSheetHeader(
+                            headerDates = headerDates,
+                            viewModel = viewModel,
+                            onPreviousDay = previousDate?.let { { scrollToDate(it) } },
+                            onNextDay = nextDate?.let { { scrollToDate(it) } },
+                            onShowCalendar = { showCalendar = true },
+                            onViewRawPoints = { onNavigateToRawPoints(activeDate) },
+                            onRebuild = { showRebuildAlert = true },
+                            onShareCurrentDate = { shareRequest = ShareCardRequest.Timeline(activeDate, activeDate) },
+                            onShareRange = { showShareRangePicker = true },
+                            onPlayDay = startDayPlayback?.let { start ->
+                                {
+                                    // iOS collapses the timeline before day
+                                    // playback so the map becomes the scene.
+                                    if (!sideBySide && detentBeforePlayback == null) {
+                                        detentBeforePlayback = detent
+                                        detent = SheetDetent.COLLAPSED
+                                    }
+                                    start()
+                                }
                             }
-                        }
-                    )
+                        )
+                    }
                     // iOS keeps the scroll view mounted while collapsed so its
                     // offset survives re-expansion, but renders it transparent.
                     Box(
@@ -612,6 +636,11 @@ private fun ContinuousTimelineScreen(
                     }
                 }
                 if (!initialLoadCompleted) InitialTimelineLoadingOverlay()
+                if (inlineDetail != null) {
+                    Surface(Modifier.fillMaxSize()) {
+                        SelectedTimelineDetail(inlineDetail) { selection = null }
+                    }
+                }
             }
         }
 
@@ -619,7 +648,7 @@ private fun ContinuousTimelineScreen(
     }
 
     // ── Selected item detail (iOS FootprintModalView / TransportModalView) ──
-    selection?.takeIf { isActive }?.let { current ->
+    selection?.takeIf { isActive && inlineDetail == null }?.let { current ->
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
         ModalBottomSheet(
             onDismissRequest = { selection = null },
@@ -627,20 +656,7 @@ private fun ContinuousTimelineScreen(
             scrimColor = Color.Transparent,
             dragHandle = { BottomSheetDefaults.DragHandle() }
         ) {
-            when (current) {
-                is TimelineSelection.Footprint -> FootprintDetailContent(
-                    footprintId = current.id,
-                    onDismiss = { selection = null },
-                    modifier = Modifier.fillMaxWidth(),
-                    showMap = false
-                )
-                is TimelineSelection.Transport -> TransportDetailContent(
-                    transportId = current.id,
-                    onDismiss = { selection = null },
-                    modifier = Modifier.fillMaxWidth(),
-                    showMap = false
-                )
-            }
+            SelectedTimelineDetail(current) { selection = null }
         }
     }
 
@@ -790,20 +806,28 @@ private fun PendingActionDialog(action: PendingAction, viewModel: MainViewModel,
 }
 
 @Composable
-private fun SheetDragHandle(onDrag: (Float) -> Unit, onDragEnd: () -> Unit) {
+private fun SelectedTimelineDetail(current: TimelineSelection, onDismiss: () -> Unit) {
+    when (current) {
+        is TimelineSelection.Footprint -> FootprintDetailContent(
+            footprintId = current.id,
+            onDismiss = onDismiss,
+            modifier = Modifier.fillMaxWidth(),
+            showMap = false
+        )
+        is TimelineSelection.Transport -> TransportDetailContent(
+            transportId = current.id,
+            onDismiss = onDismiss,
+            modifier = Modifier.fillMaxWidth(),
+            showMap = false
+        )
+    }
+}
+
+@Composable
+private fun SheetDragHandle() {
     Box(
         Modifier
             .fillMaxWidth()
-            .pointerInput(Unit) {
-                detectVerticalDragGestures(
-                    onVerticalDrag = { change, dragAmount ->
-                        change.consume()
-                        onDrag(dragAmount)
-                    },
-                    onDragEnd = onDragEnd,
-                    onDragCancel = onDragEnd
-                )
-            }
             .padding(top = 6.dp, bottom = 2.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -866,7 +890,6 @@ private fun TimelineSheetHeader(
         IconButton(onClick = { onPreviousDay?.invoke() }, enabled = onPreviousDay != null) {
             Icon(Icons.Default.ChevronLeft, contentDescription = tr("上一天"))
         }
-        Spacer(Modifier.weight(1f))
         // iOS keeps the day-level play action beside the date, rather than
         // mixing it into the map's persistent controls.
         if (onPlayDay != null) {
@@ -874,17 +897,17 @@ private fun TimelineSheetHeader(
                 Icon(Icons.Default.PlayCircle, contentDescription = tr("播放这一天的完整轨迹"), tint = MaterialTheme.colorScheme.primary)
             }
         }
-        Box {
+        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
             Column(
                 modifier = Modifier
-                    .widthIn(min = 132.dp)
+                    .fillMaxWidth()
                     .clip(RoundedCornerShape(10.dp))
                     .combinedClickable(onClick = onShowCalendar, onLongClick = { showDateMenu = true })
                     .padding(vertical = 4.dp, horizontal = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Text(title, modifier = Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
                     Spacer(Modifier.width(4.dp))
                     Icon(
                         Icons.Default.UnfoldMore,
@@ -925,7 +948,6 @@ private fun TimelineSheetHeader(
                 )
             }
         }
-        Spacer(Modifier.weight(1f))
         IconButton(onClick = { onNextDay?.invoke() }, enabled = onNextDay != null) {
             Icon(Icons.Default.ChevronRight, contentDescription = tr("下一天"))
         }

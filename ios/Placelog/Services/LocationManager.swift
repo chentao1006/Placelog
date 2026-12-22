@@ -3429,7 +3429,7 @@ class LocationManager: NSObject, @preconcurrency CLLocationManagerDelegate {
                           let stay = WatchSyncManager.currentStayFootprint(
                             in: context, anchor: current, placeID: nil, now: now,
                             distanceThreshold: AppConfig.shared.stayDistanceThreshold
-                          ), stay.startTime >= movingStart else { return (nil, false) }
+                          ), Self.canRestoreStay(start: stay.startTime, movingSince: movingStart) else { return (nil, false) }
                     resolvedAnchor = CLLocation(coordinate: current.coordinate, altitude: current.altitude,
                                                 horizontalAccuracy: current.horizontalAccuracy,
                                                 verticalAccuracy: current.verticalAccuracy,
@@ -3458,6 +3458,12 @@ class LocationManager: NSObject, @preconcurrency CLLocationManagerDelegate {
                 NotificationCenter.default.post(name: NSNotification.Name("FootprintDataChanged"), object: nil)
             }
         }
+    }
+
+    // A stay finalized after departure still belongs to the previous visit.
+    nonisolated static func canRestoreStay(start: Date, movingSince: Date?) -> Bool {
+        guard let movingSince else { return true }
+        return start >= movingSince
     }
 
     private func adoptRecognizedStay(_ anchor: CLLocation) {
@@ -4250,8 +4256,8 @@ class LocationManager: NSObject, @preconcurrency CLLocationManagerDelegate {
             // transport speed alive; the timeline could already show "家" while
             // the current card still said "正在移动". A later home fix is still
             // a stay; only a point outside the stay may keep movement alive.
-            if let lastLoc = candidate.rawLocations.last {
-                self.potentialStopStartLocation = lastLoc
+            if let lastLoc = candidate.rawLocations.last,
+               Self.canRestoreStay(start: candidate.startTime, movingSince: uiMovingStartedAt) {
                 let latestStillAtCompletedStay = lastLocation.map {
                     $0.distance(from: lastLoc) <= AppConfig.shared.stayDistanceThreshold
                 } ?? false
@@ -4265,12 +4271,11 @@ class LocationManager: NSObject, @preconcurrency CLLocationManagerDelegate {
                         course: lastLoc.course, speed: lastLoc.speed,
                         timestamp: candidate.startTime
                     )
+                    clearOngoingPlaceOverride()
                     adoptRecognizedStay(recognizedAnchor)
                     reconcileContinuousStayStart()
                     checkLiveActivity(forceContentUpdate: true)
                 }
-                savePotentialStop()
-                clearOngoingPlaceOverride()
             }
         }
 
@@ -4890,7 +4895,7 @@ class LocationManager: NSObject, @preconcurrency CLLocationManagerDelegate {
                 
                 DispatchQueue.main.async {
                     // 只有当本设备当前没有处于正在记录的活跃状态时，才显示其他设备的活跃状态
-                    if !self.isTracking || self.potentialStopStartLocation == nil {
+                    if !self.isTracking || (!self.uiIsMoving && self.potentialStopStartLocation == nil) {
                          self.potentialStopStartLocation = loc
                     }
                 }
@@ -5038,11 +5043,9 @@ class LocationManager: NSObject, @preconcurrency CLLocationManagerDelegate {
                 
                 // 仅当文件中的停留时长明显长于当前内存中的时长时才执行 healing
                 let currentDuration = potentialStopStartLocation.map { last.timestamp.timeIntervalSince($0.timestamp) } ?? 0
-                if let healing = result.2, result.3 > currentDuration + 300 {
-                    self.potentialStopStartLocation = healing
-                    self.uiIsMoving = false
-                    self.lastMovingEvidenceTime = .distantPast
-                    savePotentialStop()
+                if let healing = result.2, result.3 > currentDuration + 300,
+                   Self.canRestoreStay(start: healing.timestamp, movingSince: self.uiMovingStartedAt) {
+                    self.adoptRecognizedStay(healing)
                 }
             }
             

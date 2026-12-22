@@ -676,7 +676,7 @@ struct DFKTripShareTemplateView<QRCode: View>: View {
                     Text(String(format: "%d / %02d\nISSUE %02d", year, month, summary.tripOrdinal))
                         .font(mono(11)).multilineTextAlignment(.trailing)
                 }
-                Text(String(localized: "我的第 \(String(describing: summary.tripOrdinal)) 次出行")).font(sans(11, .semibold)).tracking(u(3))
+                Text(String(localized: "我的第 \(String(describing: summary.tripOrdinal)) 次旅程")).font(sans(11, .semibold)).tracking(u(3))
 
                 VStack(alignment: .leading, spacing: u(14)) {
                     magazineStat("\(summary.dayCount)", cityCount > 1 ? String(localized: "天 · \(String(describing: cityCount))座城") : String(localized: "天"))

@@ -1,6 +1,7 @@
 package com.ct106.placelog.ui.screens.statistics
 
 import androidx.compose.animation.core.tween
+import com.ct106.placelog.ui.currentWindowLayout
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -23,6 +24,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -284,30 +286,48 @@ fun StatisticsContent(
 
         if (state.isReady && snapshot != null) {
             item(key = "hero") {
-                ReviewHeroSection(
-                    snapshot = snapshot,
-                    mapData = state.mapData,
-                    onOpenMap = { showingFullMap = true }
-                )
-            }
-            item(key = "memories") {
-                ReviewMemorableSection(
-                    memories = state.memories,
-                    pastMemory = snapshot.pastMemory,
-                    dismissedPastMemoryID = dismissedPastMemoryID,
-                    onDismissPastMemory = onDismissPastMemory,
-                    onMemoryTap = { memory ->
-                        when {
-                            memory.isFavorite -> showingAllFavorites = true
-                            memory.isPastMemory -> onDateSelected(memory.date)
-                            // The footprint scan for the place runs off main; only the result is assigned here.
-                            else -> placeSelectionScope.launch {
-                                val place = withContext(Dispatchers.Default) { snapshot.placeSelection(memory) }
-                                if (place != null) selectedPlace = place else onDateSelected(memory.date)
-                            }
-                        }
+                val wide = currentWindowLayout().usesColumns
+                // Measure the map and lazy strip once at their actual widths.
+                // Neither supports intrinsic width queries from weighted FlowRow.
+                Layout(modifier = Modifier.fillMaxWidth(), content = {
+                    Box() {
+                        ReviewHeroSection(
+                            snapshot = snapshot,
+                            mapData = state.mapData,
+                            onOpenMap = { showingFullMap = true }
+                        )
                     }
-                )
+                    Box() {
+                        ReviewMemorableSection(
+                            memories = state.memories,
+                            pastMemory = snapshot.pastMemory,
+                            dismissedPastMemoryID = dismissedPastMemoryID,
+                            onDismissPastMemory = onDismissPastMemory,
+                            onMemoryTap = { memory ->
+                                when {
+                                    memory.isFavorite -> showingAllFavorites = true
+                                    memory.isPastMemory -> onDateSelected(memory.date)
+                                    // The footprint scan for the place runs off main; only the result is assigned here.
+                                    else -> placeSelectionScope.launch {
+                                        val place = withContext(Dispatchers.Default) { snapshot.placeSelection(memory) }
+                                        if (place != null) selectedPlace = place else onDateSelected(memory.date)
+                                    }
+                                }
+                            }
+                        )
+                    }
+                }) { children, constraints ->
+                    val width = constraints.maxWidth
+                    val firstWidth = if (wide) width / 2 else width
+                    val secondWidth = if (wide) width - firstWidth else width
+                    val hero = children[0].measure(constraints.copy(minWidth = firstWidth, maxWidth = firstWidth))
+                    val memories = children[1].measure(constraints.copy(minWidth = secondWidth, maxWidth = secondWidth))
+                    val y = if (wide) 0 else hero.height + 22.dp.roundToPx()
+                    layout(width, maxOf(hero.height, y + memories.height)) {
+                        hero.placeRelative(0, 0)
+                        memories.placeRelative(if (wide) firstWidth else 0, y)
+                    }
+                }
             }
             item(key = "bento") {
                 ReviewBentoSection(snapshot = snapshot, onOpen = { selectedBentoDetail = it })

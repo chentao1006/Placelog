@@ -70,7 +70,10 @@ class OpenAIService private constructor() {
     /**
      * 发送网络请求的通用方法
      */
-    private suspend fun postRequest(body: Map<String, Any>): JSONObject? = requestMutex.withLock {
+    private suspend fun postRequest(
+        body: Map<String, Any>,
+        onStream: ((String) -> Unit)? = null
+    ): JSONObject? = requestMutex.withLock {
         val interval = getInterval()
         val now = System.currentTimeMillis()
         val elapsed = now - lastRequestTime
@@ -124,7 +127,8 @@ class OpenAIService private constructor() {
                     conn.apply {
                         requestMethod = "POST"
                         connectTimeout = 15000
-                        readTimeout = 15000
+                        readTimeout = if (onStream == null) 15000 else AppConfig.TRIP_AI_REQUEST_TIMEOUT_MS
+                        if (onStream != null) setRequestProperty("Accept", "text/event-stream")
                         setRequestProperty("Content-Type", "application/json")
                         if (isCustom) {
                             setRequestProperty("Authorization", "Bearer $apiKey")
@@ -135,20 +139,19 @@ class OpenAIService private constructor() {
                         doOutput = true
                     }
 
-                    val jsonOutput = gson.toJson(requestBody)
-                    conn.outputStream.use { os ->
-                        os.write(jsonOutput.toByteArray(Charsets.UTF_8))
+                    try {
+                        conn.outputStream.use { it.write(gson.toJson(requestBody).toByteArray(Charsets.UTF_8)) }
+                        if (conn.responseCode !in 200..299) {
+                            Log.e(TAG, "HTTP Error: ${conn.responseCode}")
+                            return@runCatching null
+                        }
+                        conn.inputStream.bufferedReader().use { reader ->
+                            if (onStream == null) JSONObject(reader.readText())
+                            else readTripResponse(reader, onStream)
+                        }
+                    } finally {
+                        conn.disconnect()
                     }
-
-                    if (conn.responseCode !in 200..299) {
-                        Log.e(TAG, "HTTP Error: ${conn.responseCode}")
-                        return@runCatching null
-                    }
-
-                    val responseText = BufferedReader(InputStreamReader(conn.inputStream)).readText()
-                    conn.disconnect()
-
-                    JSONObject(responseText)
                 }.onFailure {
                     Log.e(TAG, "Request failed", it)
                 }.getOrNull()
@@ -478,22 +481,47 @@ class OpenAIService private constructor() {
      * Uses the same authenticated, rate-limited request path as the rest of
      * the app, with constraints appropriate for an editable travel plan.
      */
-    suspend fun getTripPlanningAdvice(prompt: String): String? = withContext(Dispatchers.IO) {
-        val body = mapOf(
-            "temperature" to 0.45,
-            "response_format" to mapOf("type" to "json_object"),
-            "messages" to listOf(
-                mapOf(
-                    "role" to "system",
-                    "content" to "你是一位谨慎的旅行规划助手。必须返回 JSON：{\"advice\":\"建议文本\",\"orderedPlaceNames\":[\"已有地点名称，按建议顺序\"]}。只能重排用户已提供的地点，不能新增、删除或杜撰地点。不要编造营业时间、票价、交通班次或地点事实。"
-                ),
-                mapOf("role" to "user", "content" to prompt)
-            )
-        )
-        val response = postRequest(body) ?: return@withContext null
-        runCatching {
-            response.getJSONArray("choices").getJSONObject(0)
-                .getJSONObject("message").getString("content").trim()
-        }.getOrNull()
+    suspend fun getTripPlanningAdvice(
+        messages: List<Map<String, String>>,
+        onStream: (String) -> Unit
+    ): String? {
+        val response = postRequest(mapOf(
+            "temperature" to AppConfig.TRIP_AI_TEMPERATURE,
+            "stream" to true,
+            "messages" to messages
+        ), onStream) ?: return null
+        return response.optString("content").ifBlank {
+            response.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content").orEmpty()
+        }.takeIf { it.isNotBlank() }
+    }
+
+    // Public and custom endpoints may return SSE or a single JSON response.
+    private suspend fun readTripResponse(reader: BufferedReader, onStream: (String) -> Unit): JSONObject {
+        val answer = StringBuilder()
+        val plain = StringBuilder()
+        var lastRefresh = 0L
+        while (true) {
+            currentCoroutineContext().ensureActive()
+            val line = reader.readLine() ?: break
+            if (!line.startsWith("data:")) {
+                if (line.isNotBlank() && !line.startsWith(":")) plain.appendLine(line)
+                continue
+            }
+            val payload = line.substringAfter(':').trim()
+            if (payload == "[DONE]") break
+            if (payload.isEmpty()) continue
+            val event = JSONObject(payload)
+            check(!event.has("error"))
+            val delta = event.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("delta") ?: continue
+            if (delta.isNull("content")) continue
+            answer.append(delta.optString("content"))
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (now - lastRefresh >= AppConfig.TRIP_AI_STREAM_REFRESH_INTERVAL_MS) {
+                onStream(answer.toString())
+                lastRefresh = now
+            }
+        }
+        return if (answer.isNotEmpty()) JSONObject().put("content", answer.toString())
+        else JSONObject(plain.toString())
     }
 }

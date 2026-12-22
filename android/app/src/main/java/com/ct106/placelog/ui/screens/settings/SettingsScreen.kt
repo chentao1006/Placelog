@@ -7,6 +7,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Label
@@ -20,7 +22,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 
 import com.ct106.placelog.ui.components.*
@@ -149,22 +150,11 @@ fun SettingsScreen(
             }
             item {
                 val currentMode = com.ct106.placelog.data.model.LocationAccuracyMode.fromId(locationAccuracyMode)
-                ListItem(
-                    modifier = Modifier.clickable { showAccuracyModeDialog = true },
-                    headlineContent = { Text(tr("定位精度"), fontWeight = FontWeight.Medium) },
-                    supportingContent = { Text(currentMode.description, fontSize = 12.sp) },
-                    trailingContent = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(currentMode.title, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Icon(
-                                Icons.Default.ChevronRight,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha=0.3f),
-                                modifier = Modifier.padding(start = 4.dp).size(20.dp)
-                            )
-                        }
-                    },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+                SettingsNavigationItem(
+                    title = tr("定位精度"),
+                    badge = currentMode.title,
+                    subtitle = currentMode.description,
+                    onClick = { showAccuracyModeDialog = true }
                 )
             }
             item {
@@ -476,7 +466,7 @@ fun SettingsScreen(
             onDismissRequest = { showAccuracyModeDialog = false },
             title = { Text(tr("定位精度")) },
             text = {
-                Column {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
                     com.ct106.placelog.data.model.LocationAccuracyMode.values().forEach { mode ->
                         Row(
                             Modifier

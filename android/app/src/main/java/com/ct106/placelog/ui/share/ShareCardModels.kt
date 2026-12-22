@@ -144,6 +144,7 @@ data class SharePayload(
     val mapMarkers: List<ShareMapMarker> = emptyList(),
     val mapRoutes: List<List<GeoPoint>> = emptyList(),
     val mapTransports: List<TransportRecordEntity> = emptyList(),
+    val movementEntries: List<ShareEntry> = emptyList(),
     val markerScale: Float = 1.5f,
     val entries: List<ShareEntry> = emptyList(),
     val stats: List<ShareStatEntry> = emptyList(),

@@ -259,7 +259,8 @@ internal object ShareCardRenderer {
     private fun timelineBlocks(payload: SharePayload, theme: ShareCardTheme): List<Block> = listOf(
         mediaBlock(payload, theme, 340f),
         spacer(28f)
-    ) + entryBlocks(payload.includedEntries, theme, isTimeline = true)
+    ) + entryBlocks(payload.includedEntries, theme, isTimeline = true) +
+        entryBlocks(payload.movementEntries, theme, isTimeline = true)
 
     /** iOS statsContent: VStack(spacing: 34). */
     private fun statsBlocks(payload: SharePayload, theme: ShareCardTheme): List<Block> {

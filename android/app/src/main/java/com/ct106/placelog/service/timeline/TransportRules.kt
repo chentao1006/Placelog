@@ -18,6 +18,34 @@ object TransportRules {
     fun calculateDistance(points: List<RawPoint>): Double = GeoMath.pathDistance(points.map { it.latLon })
     fun calculatePathDistance(points: List<RouteCoordinate>): Double = GeoMath.pathDistance(points.map { it.latLon })
 
+    fun isInferredGap(a: RouteCoordinate, b: RouteCoordinate): Boolean =
+        a.isSyntheticPadding || b.isSyntheticPadding || a.timestamp == null || b.timestamp == null ||
+            abs(b.timestamp - a.timestamp) > AppConfig.TRANSPORT_INFERRED_ROUTE_TIME_GAP_MILLIS ||
+            GeoMath.distance(a.lat, a.lon, b.lat, b.lon) > AppConfig.WIDGET_INFERRED_ROUTE_DISTANCE_THRESHOLD
+
+    fun usableFixes(raw: List<RawPoint>, start: Date, end: Date): List<RawPoint> = raw.filter {
+        it.timestamp >= start && it.timestamp <= end && it.accuracy > 0 && it.accuracy <= AppConfig.HABIT_ANALYSIS_ACCURACY_THRESHOLD
+    }
+
+    private fun hasObservedEdge(path: List<RouteCoordinate>) = (1 until path.size).any { i ->
+        val a = path[i - 1]
+        val b = path[i]
+        (a.lat != b.lat || a.lon != b.lon) && !isInferredGap(a, b)
+    }
+
+    fun recoverDisplayRoute(path: List<RouteCoordinate>, start: Date, end: Date,
+                            raw: () -> List<RawPoint>): List<RouteCoordinate> {
+        if (end <= start || hasObservedEdge(path)) return path
+        val fixes = usableFixes(raw(), start, end).map { RouteCoordinate(it.latitude, it.longitude, it.timestamp.time) }
+        if (!hasObservedEdge(fixes)) return path
+        val recorded = path.filter { !it.isSyntheticPadding && it.timestamp != null }
+        return buildList {
+            path.firstOrNull()?.takeIf { it.isSyntheticPadding }?.let { add(it) }
+            addAll((fixes + recorded).distinctBy { it.timestamp }.sortedBy { it.timestamp })
+            if (path.size > 1) path.last().takeIf { it.isSyntheticPadding }?.let { add(it) }
+        }
+    }
+
     /** Synthetic CLLocation(horizontalAccuracy: 0) equivalent. */
     fun syntheticPoint(lat: Double, lon: Double, time: Date) = RawPoint(time, lat, lon, 0.0, -1.0)
 
@@ -124,7 +152,7 @@ object TransportRules {
         record.points.filter { !it.isSyntheticPadding && it.timestamp != null && it.isValid }.sortedBy { it.timestamp!! }
 
     /** Returns (start, end) millis when end > start. */
-    private fun observedTimeRange(points: List<RouteCoordinate>): Pair<Long, Long>? {
+    fun observedTimeRange(points: List<RouteCoordinate>): Pair<Long, Long>? {
         val s = points.firstOrNull()?.timestamp ?: return null
         val e = points.lastOrNull()?.timestamp ?: return null
         return if (e > s) s to e else null

@@ -25,6 +25,8 @@ import java.util.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.ct106.placelog.data.location.RawLocationStore
+import com.ct106.placelog.service.timeline.RouteCodec
+import com.ct106.placelog.service.timeline.TransportRules
 import com.aptabase.Aptabase
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -286,10 +288,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
                 // 不再将足迹的漂移点加入到轨迹线中，只保留交通线
 
+                val samples by lazy { RawLocationStore.getInstance(getApplication()).loadLocations(date) }
                 transports.forEach { tp ->
                     kotlinx.coroutines.yield()
                     runCatching {
-                        val array = org.json.JSONArray(tp.pointsJson)
+                        val stored = RouteCodec.decode(tp.pointsJson)
+                        val path = TransportRules.recoverDisplayRoute(
+                            stored, maxOf(start, tp.startTime), minOf(end, tp.endTime)
+                        ) { samples }
+                        val array = org.json.JSONArray(if (path === stored) tp.pointsJson else RouteCodec.encode(path))
                         var hasSegmentPoints = false
                         for (i in 0 until array.length()) {
                             val element = array.get(i)

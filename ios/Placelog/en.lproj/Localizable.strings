@@ -1,6 +1,7 @@
 "足迹" = "Footprints";
 "回到当下" = "Today";
-"出行" = "Trips";
+"旅程" = "Trips";
+"出行" = "Outing";
 "回顾" = "Recap";
 "设置" = "Settings";
 "分享统计" = "Share stats";
@@ -86,7 +87,7 @@
 "显示内容" = "Show";
 "地点停留" = "Stays";
 "交通移动" = "Transport";
-"出行进程" = "Trip progress";
+"旅程进度" = "Trip progress";
 "在锁屏和灵动岛显示实时状态" = "Show live status on the Lock Screen and Dynamic Island";
 "状态" = "Status";
 "未连接" = "Not connected";
@@ -119,15 +120,15 @@
 "还没有行程" = "No trips yet";
 "从照片导入足迹，或点右上角创建第一段行程。" = "Import visits from photos or tap the top right to create your first trip.";
 "创建行程" = "Create trip";
-"规划一次出行" = "Plan a trip";
+"规划一次旅程" = "Plan a trip";
 "补记过去行程" = "Add a past trip";
-"出行设置" = "Trip settings";
-"设置出行" = "Set up trips";
+"旅程设置" = "Trip settings";
+"设置旅程" = "Set up trips";
 "设置常居地" = "Set home city";
 "常居地" = "Home city";
 "完成设置" = "Finish setup";
 "过去的旅程，未来的计划" = "Past trips and future plans";
-"自动识别历史行程，也能辅助规划下一次出行。" = "Automatically detect past trips and get help planning your next one.";
+"自动识别历史行程，也能辅助规划下一次旅程。" = "Automatically detect past trips and get help planning your next one.";
 "选择城市" = "Choose city";
 "搜索城市" = "Search cities";
 "添加城市" = "Add city";
@@ -594,6 +595,8 @@
 "删除后不可恢复，历史足迹不会受影响。" = "This can’t be undone. Past visits won’t be affected.";
 "预测地点" = "Predicted place";
 "预测地点：%@" = "Predicted place: %@";
+"切换到计时器" = "Switch to timer";
+"切换到当前时间" = "Switch to current time";
 "退出仪表盘" = "Exit dashboard";
 "调整仪表盘大小" = "Adjust dashboard size";
 "退出仪表盘？" = "Exit dashboard?";
@@ -1180,7 +1183,7 @@
 "这几天走过的路\n都藏在这串条码里" = "Every road from these days is hidden in this barcode.";
 "公里轨迹" = "km recorded";
 "返程" = "Return";
-"我的第 %@ 次出行" = "My trip no. %@";
+"我的第 %@ 次旅程" = "My trip no. %@";
 "天 · %@座城" = "days · %@ cities";
 "处停留" = "stays";
 "公里步行" = "km walked";
@@ -1190,8 +1193,8 @@
 "第 %@ 页 · %@" = "Page %@ · %@";
 "处足迹" = "places visited";
 "删除所选的 %@ 个行程？" = "Delete the selected %@ trips?";
-"所选行程将从出行列表中删除，原来的足迹、交通和照片仍会保留。" = "The selected trips will be removed from Trips. Your visits, transport records and photos will be kept.";
-"“%@”将从出行列表中删除，原来的足迹、交通和照片仍会保留。" = "“%@” will be removed from Trips. Your visits, transport records and photos will be kept.";
+"所选行程将从旅程列表中删除，原来的足迹、交通和照片仍会保留。" = "The selected trips will be removed from Trips. Your visits, transport records and photos will be kept.";
+"“%@”将从旅程列表中删除，原来的足迹、交通和照片仍会保留。" = "“%@” will be removed from Trips. Your visits, transport records and photos will be kept.";
 "合并所选的 %@ 个行程？" = "Merge the selected %@ trips?";
 "合并行程" = "Merge trips";
 "所选行程将合成一段，日期、城市、照片和备注都会保留。" = "The selected trips will be merged into one. Dates, cities, photos and notes are all kept.";
@@ -1482,7 +1485,7 @@
 "学习" = "Study";
 "娱乐" = "Entertainment";
 "外出" = "Outing";
-"地点间出行" = "Travel between places";
+"地点间出行" = "Outing Between Places";
 "外出中" = "Out and about";
 "骑行" = "Cycling";
 "语言" = "Language";
@@ -1940,3 +1943,5 @@
 "立即设置" = "Set up now";
 "设置后，时间线会自动将您在这里的停留标记为“家”。" = "Your timeline will automatically label stays here as “Home”.";
 "国家和地区" = "Countries and Regions";
+"%@出行" = "%@ Outing";
+"出行中" = "Outing in Progress";

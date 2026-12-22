@@ -338,8 +338,10 @@ struct DFKFootprintShareTemplateView<QRCode: View>: View {
     }
 
     private var moveDistance: Double {
-        payload.mapTransports.reduce(0) { $0 + $1.distance }
+        payload.movement.meters
     }
+
+    private var movements: [DFKShareEntry] { payload.movement.entries }
 
     private var cityName: String {
         let names = places.compactMap(\.cityName).filter { !$0.isEmpty }
@@ -366,7 +368,7 @@ struct DFKFootprintShareTemplateView<QRCode: View>: View {
         let paper = Color(red: 0.96, green: 0.94, blue: 0.90)
         let ink = Color(red: 0.13, green: 0.13, blue: 0.12)
         let muted = Color(red: 0.45, green: 0.43, blue: 0.40)
-        let diameter = u(250)
+        let diameter = u(max(140, 250 - CGFloat(movements.count) * 20))
         let ring = u(26)
         let places = places
         let calendar = Calendar.current
@@ -383,12 +385,12 @@ struct DFKFootprintShareTemplateView<QRCode: View>: View {
             }
         }
         let stayArcs = places.flatMap { place in arcs(place.intervals).map { (arc: $0, color: place.color) } }
-        let moveArcs = arcs(payload.mapTransports.map { (start: $0.startTime, end: $0.endTime) })
+        let moveArcs = arcs(payload.movement.intervals)
         let totalStay = places.reduce(0) { $0 + $1.stay }
         let legend = Array(activityTotals(places).prefix(4))
         let labelRadius = diameter / 2 + ring / 2 + u(16)
 
-        return VStack(alignment: .leading, spacing: u(18)) {
+        return VStack(alignment: .leading, spacing: u(movements.isEmpty ? 18 : 10)) {
             header(ink: ink, muted: muted)
             ZStack {
                 Circle().stroke(ink.opacity(0.07), lineWidth: ring)
@@ -421,7 +423,7 @@ struct DFKFootprintShareTemplateView<QRCode: View>: View {
                 }
                 if let photo = photos.first {
                     style.photoTile(photo.image, fallback: muted)
-                        .frame(width: u(132), height: u(132))
+                        .frame(width: min(u(132), diameter * 0.53), height: min(u(132), diameter * 0.53))
                         .clipShape(Circle())
                         .overlay(Circle().stroke(paper, lineWidth: u(4)))
                 } else {
@@ -435,14 +437,17 @@ struct DFKFootprintShareTemplateView<QRCode: View>: View {
             .frame(maxWidth: .infinity)
             .padding(.vertical, u(22))
 
-            VStack(alignment: .leading, spacing: u(8)) {
-                ForEach(Array(legend.enumerated()), id: \.offset) { _, item in
+            VStack(alignment: .leading, spacing: u(movements.count > 5 ? 3 : 8)) {
+                ForEach(0..<(legend.count + movements.count), id: \.self) { index in
+                    let item = legendItem(at: index, activities: legend)
                     HStack(spacing: u(8)) {
                         Circle().fill(item.color).frame(width: u(9), height: u(9))
                         Text(item.name).font(sans(12, .semibold)).foregroundStyle(ink)
                         Spacer(minLength: u(8))
-                        Text(durationText(item.stay)).font(mono(11, .medium)).foregroundStyle(muted)
+                        Text(item.value).font(mono(11, .medium)).foregroundStyle(muted)
                     }
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
                 }
             }
 
@@ -465,9 +470,20 @@ struct DFKFootprintShareTemplateView<QRCode: View>: View {
         .background(paper)
     }
 
+    private typealias ActivityTotal = (name: String, icon: String?, color: Color, stay: TimeInterval)
+
+    private func legendItem(at index: Int, activities: [ActivityTotal]) -> (name: String, icon: String?, color: Color, value: String) {
+        if index < activities.count {
+            let item = activities[index]
+            return (item.name, item.icon, item.color, durationText(item.stay))
+        }
+        let item = movements[index - activities.count]
+        return (item.title, item.activityIcon, item.activityColor ?? .dfkAccent, item.time)
+    }
+
     /// Stay time per activity, longest first.
-    private func activityTotals(_ places: [Place]) -> [(name: String, icon: String?, color: Color, stay: TimeInterval)] {
-        var totals: [(name: String, icon: String?, color: Color, stay: TimeInterval)] = []
+    private func activityTotals(_ places: [Place]) -> [ActivityTotal] {
+        var totals: [ActivityTotal] = []
         for place in places {
             let name = place.tag ?? String(localized: "其他")
             if let index = totals.firstIndex(where: { $0.name == name }) {
@@ -479,6 +495,15 @@ struct DFKFootprintShareTemplateView<QRCode: View>: View {
         return totals.sorted { $0.stay > $1.stay }
     }
 
+    private func mapRow(at index: Int, places: ArraySlice<Place>) -> (title: String, timeText: String, icon: String?, color: Color) {
+        if index < places.count {
+            let place = places[index]
+            return (place.title, place.timeText, place.icon, place.color)
+        }
+        let entry = movements[index - places.count]
+        return (entry.title, entry.time, entry.activityIcon, entry.activityColor ?? .dfkAccent)
+    }
+
     // MARK: Timeline map
 
     private var timelineMap: some View {
@@ -488,9 +513,10 @@ struct DFKFootprintShareTemplateView<QRCode: View>: View {
         let muted = night ? Color(red: 0.58, green: 0.63, blue: 0.68) : Color(white: 0.39)
         let accent = night ? Color(red: 0.98, green: 0.78, blue: 0.36) : muted
         let places = places
-        let rows = Array(places.prefix(4))
+        let rows = places.prefix(max(1, min(4, 7 - movements.count)))
+        let rowCount = rows.count + movements.count
         let bubbles = Array(photos.prefix(3))
-        let mapSize = style.mapFrame(width: 360, snapshot: DFKShareTemplateStyle.wideMapSize)
+        let mapSize = style.mapFrame(width: max(170, 360 - CGFloat(max(0, rowCount - 4)) * 60), snapshot: DFKShareTemplateStyle.wideMapSize)
         let map = night
             ? (payload.templateWideMapImage ?? payload.contentMapDarkImage ?? payload.backgroundMapDarkImage)
             : (payload.templateWideLightMapImage ?? payload.contentMapLightImage ?? payload.contentMapImage)
@@ -515,25 +541,28 @@ struct DFKFootprintShareTemplateView<QRCode: View>: View {
                         endPoint: .bottom
                     )
                 }
+                .frame(maxWidth: .infinity)
 
             HStack(alignment: .top, spacing: u(12)) {
                 VStack(alignment: .leading, spacing: 0) {
-                    ForEach(Array(rows.enumerated()), id: \.offset) { index, place in
+                    ForEach(0..<rowCount, id: \.self) { index in
+                        let place = mapRow(at: index, places: rows)
                         HStack(alignment: .top, spacing: u(12)) {
                             VStack(spacing: 0) {
                                 Circle()
                                     .fill(place.color)
                                     .frame(width: u(22), height: u(22))
                                     .overlay(Image(systemName: place.icon ?? "mappin").font(sans(10, .bold)).foregroundStyle(.white))
-                                if index < rows.count - 1 {
+                                if index < rowCount - 1 {
                                     Rectangle().fill(muted.opacity(0.4)).frame(width: u(1.5)).frame(maxHeight: .infinity)
                                 }
                             }
                             VStack(alignment: .leading, spacing: u(2)) {
                                 Text(place.timeText).font(mono(10, .semibold)).foregroundStyle(accent)
+                                    .lineLimit(1).minimumScaleFactor(0.7)
                                 Text(place.title).font(sans(13, .semibold)).foregroundStyle(paper).lineLimit(1)
                             }
-                            .padding(.bottom, u(12))
+                            .padding(.bottom, u(max(1, 12 - CGFloat(max(0, rowCount - 7)) * 4)))
                         }
                         .fixedSize(horizontal: false, vertical: true)
                     }
@@ -577,9 +606,9 @@ struct DFKFootprintShareTemplateView<QRCode: View>: View {
         let ink = Color(red: 0.16, green: 0.20, blue: 0.24)
         let muted = Color(red: 0.47, green: 0.48, blue: 0.47)
         let accent = Color(red: 0.80, green: 0.30, blue: 0.22)
-        let mapSize = style.mapFrame(width: 312, snapshot: DFKShareTemplateStyle.tallMapSize)
+        let mapSize = style.mapFrame(width: 312 - CGFloat((movements.count + 1) / 2) * 21, snapshot: DFKShareTemplateStyle.tallMapSize)
         let legend = Array(activityTotals(places).prefix(6))
-        let legendRows = stride(from: 0, to: legend.count, by: 2).map { Array(legend[$0..<min($0 + 2, legend.count)]) }
+        let itemCount = legend.count + movements.count
         let map = payload.templateTallMapImage ?? payload.contentMapLightImage ?? payload.backgroundMapLightImage
 
         return VStack(alignment: .leading, spacing: u(14)) {
@@ -632,12 +661,13 @@ struct DFKFootprintShareTemplateView<QRCode: View>: View {
             .frame(width: mapSize.width, height: mapSize.height)
             .clipped()
             .overlay(Rectangle().stroke(ink, lineWidth: u(1.5)))
-
+            .frame(maxWidth: .infinity)
             VStack(alignment: .leading, spacing: u(7)) {
                 Text("图例 LEGEND").font(mono(9)).tracking(u(1)).foregroundStyle(muted)
-                ForEach(Array(legendRows.enumerated()), id: \.offset) { _, row in
+                ForEach(0..<((itemCount + 1) / 2), id: \.self) { row in
                     HStack(spacing: u(12)) {
-                        ForEach(Array(row.enumerated()), id: \.offset) { _, item in
+                        ForEach((row * 2)..<min(row * 2 + 2, itemCount), id: \.self) { index in
+                            let item = legendItem(at: index, activities: legend)
                             HStack(spacing: u(6)) {
                                 Image(systemName: item.icon ?? "mappin")
                                     .font(sans(9, .bold))
@@ -646,11 +676,12 @@ struct DFKFootprintShareTemplateView<QRCode: View>: View {
                                     .background(item.color, in: Circle())
                                 Text(item.name).font(sans(11, .semibold)).foregroundStyle(ink).lineLimit(1)
                                 Spacer(minLength: u(4))
-                                Text(durationText(item.stay)).font(mono(9.5, .medium)).foregroundStyle(muted)
+                                Text(item.value).font(mono(9.5, .medium)).foregroundStyle(muted)
+                                    .lineLimit(1).minimumScaleFactor(0.65)
                             }
                             .frame(maxWidth: .infinity)
                         }
-                        if row.count == 1 { Spacer().frame(maxWidth: .infinity) }
+                        if row * 2 + 1 == itemCount { Spacer().frame(maxWidth: .infinity) }
                     }
                 }
             }
@@ -682,7 +713,8 @@ struct DFKFootprintShareTemplateView<QRCode: View>: View {
         let ink = Color(red: 0.12, green: 0.12, blue: 0.13)
         let muted = Color(red: 0.45, green: 0.47, blue: 0.49)
         let places = places
-        let rows = Array(places.prefix(8))
+        let rows = places.prefix(max(1, 8 - movements.count))
+        let rowCount = rows.count + movements.count
         let photo = photos.first
         let dashed = DFKShareRuleLine()
             .stroke(style: StrokeStyle(lineWidth: u(1), dash: [u(3), u(3)]))
@@ -690,7 +722,7 @@ struct DFKFootprintShareTemplateView<QRCode: View>: View {
             .frame(height: u(1))
 
         return VStack(spacing: u(18)) {
-            VStack(alignment: .leading, spacing: u(10)) {
+            VStack(alignment: .leading, spacing: u(rowCount > 8 ? 4 : (movements.isEmpty ? 10 : 7))) {
                 HStack(alignment: .top, spacing: u(10)) {
                     VStack(alignment: .leading, spacing: u(5)) {
                         Text("Placelog · 生活小票").font(mono(15))
@@ -724,18 +756,16 @@ struct DFKFootprintShareTemplateView<QRCode: View>: View {
                 HStack {
                     Text("品名").font(mono(9, .semibold)).foregroundStyle(muted)
                     Spacer()
-                    Text("停留").font(mono(9, .semibold)).foregroundStyle(muted)
+                    Text(movements.isEmpty ? String(localized: "停留") : String(localized: "时间")).font(mono(9, .semibold)).foregroundStyle(muted)
                 }
-                ForEach(Array(rows.enumerated()), id: \.offset) { _, place in
-                    VStack(alignment: .leading, spacing: u(2)) {
-                        HStack(alignment: .firstTextBaseline, spacing: u(8)) {
-                            Text(place.title).font(mono(11, .semibold)).lineLimit(1)
-                            Spacer(minLength: u(4))
-                            Text(durationText(place.stay)).font(mono(11, .semibold)).fixedSize()
-                        }
-                        Text([place.timeText, place.tag].compactMap { $0 }.joined(separator: " · "))
-                            .font(mono(8.5, .medium)).foregroundStyle(muted).lineLimit(1)
-                    }
+                ForEach(rows.indices, id: \.self) { index in
+                    let place = rows[index]
+                    receiptItem(place.title, duration: durationText(place.stay),
+                                subtitle: [place.timeText, place.tag].compactMap { $0 }.joined(separator: " · "), muted: muted)
+                }
+                ForEach(movements) { entry in
+                    receiptItem(entry.title, duration: entry.receiptDuration ?? entry.time,
+                                subtitle: entry.receiptTime ?? entry.time, muted: muted)
                 }
                 if places.count > rows.count {
                     Text(String(localized: "…另有 \(String(describing: places.count - rows.count)) 处")).font(mono(9, .medium)).foregroundStyle(muted)
@@ -769,6 +799,17 @@ struct DFKFootprintShareTemplateView<QRCode: View>: View {
         .padding(.bottom, u(22))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(ground)
+    }
+
+    private func receiptItem(_ title: String, duration: String, subtitle: String, muted: Color) -> some View {
+        VStack(alignment: .leading, spacing: u(2)) {
+            HStack(alignment: .firstTextBaseline, spacing: u(8)) {
+                Text(title).font(mono(11, .semibold)).lineLimit(1)
+                Spacer(minLength: u(4))
+                Text(duration).font(mono(11, .semibold)).fixedSize()
+            }
+            Text(subtitle).font(mono(8.5, .medium)).foregroundStyle(muted).lineLimit(1)
+        }
     }
 
     private func receiptLine(_ label: String, _ value: String) -> some View {
@@ -882,7 +923,8 @@ struct DFKFootprintShareTemplateView<QRCode: View>: View {
             HStack(alignment: .top, spacing: u(14)) {
                 VStack(alignment: .leading, spacing: u(10)) {
                     Text(payload.title).font(serif(17)).foregroundStyle(ink).lineLimit(2)
-                    Text(message)
+                    Text(movements.isEmpty ? message : message + "\n" + payload.movement.caption)
+                        .minimumScaleFactor(0.7)
                         .font(.system(size: u(12), weight: .regular, design: .serif))
                         .foregroundStyle(ink)
                         .lineSpacing(u(5))
