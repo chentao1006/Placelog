@@ -846,13 +846,13 @@
     <real>3</real>
     <!-- 奔波日：当天开始的最少路程段数，以及当天累计停留上限（秒） -->
     <key>REVIEW_MEMORY_BUSY_DAY_MIN_LEGS</key>
-    <integer>4</integer>
+    <integer>6</integer>
     <!-- 奔波日允许的当天累计停留上限（秒） -->
     <key>REVIEW_MEMORY_BUSY_DAY_MAX_STAY_SECONDS</key>
     <real>3600</real>
-    <!-- 奔波日所需的最少活动多样性数量 -->
+    <!-- 单日新地点、城市或活动的最少种类数 -->
     <key>REVIEW_MEMORY_DAILY_VARIETY_MIN_COUNT</key>
-    <integer>2</integer>
+    <integer>3</integer>
     <!-- 候选记忆最多保留的卡片数量 -->
     <key>REVIEW_MEMORY_MAXIMUM_COUNT</key>
     <integer>10</integer>
@@ -870,7 +870,7 @@
     <real>3000</real>
     <!-- 候选记忆中的交通方式种类门槛 -->
     <key>REVIEW_MEMORY_DIVERSE_TRANSPORT_MIN_COUNT</key>
-    <integer>2</integer>
+    <integer>4</integer>
 
     <!-- 回顾近期范围按各自周期更新，统计不含今天；历史年份仅在内容或配置变化时更新 -->
     <key>REVIEW_LAST_7_DAYS_CACHE_REFRESH_DAYS</key>
@@ -896,6 +896,18 @@
     <integer>10</integer>
 
     <!-- 回顾地图交通线：最大放大时的抽稀网格（经纬度），缩小时按屏幕跨度逐级放大 -->
+    <key>REVIEW_MAP_TRAJECTORY_PATH_MAX_SPAN</key>
+    <real>0.35</real>
+    <key>REVIEW_MAP_ICON_SPACING_RATIO</key>
+    <real>2.5</real>
+    <key>REVIEW_MAP_ROUTE_LIMIT</key>
+    <real>24</real>
+    <key>REVIEW_MAP_GRID_DIVISIONS</key>
+    <real>110</real>
+    <key>REVIEW_MAP_SCALE_FACTOR</key>
+    <real>1.6</real>
+    <key>REVIEW_MAP_MIN_NEW_COVERAGE</key>
+    <real>0.5</real>
     <key>REVIEW_MAP_TRAJECTORY_BASE_CELL_DEGREES</key>
     <real>0.0003</real>
     <!-- 同类交通图标合并距离为图标直径的倍数；1 为刚好相碰，1.4 允许少量间隙 -->

@@ -15,9 +15,15 @@ class GroundSpeedMeter(
     private val maximumAcceleration: Double = AppConfig.DISPLAY_SPEED_MAX_ACCELERATION_MPS2
 ) {
     private var previousSample: Sample? = null
+    internal val lastCandidate: Double? get() = previousSample?.speed
     private var lastAcceptedTimeMs: Long? = null
     var speed: Double = 0.0
         private set
+
+    fun freshSpeed(nowMs: Long): Double {
+        val time = lastAcceptedTimeMs ?: return 0.0
+        return if (nowMs - time < freshnessSeconds * 1000) speed else 0.0
+    }
 
     fun accept(fix: TrackingFix, previousFix: TrackingFix?): Double {
         val reported = fix.speed.takeIf { it.isFinite() && it >= 0.0 }

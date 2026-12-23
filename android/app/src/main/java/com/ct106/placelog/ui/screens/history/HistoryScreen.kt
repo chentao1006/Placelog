@@ -69,8 +69,6 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReviewScreen(
-    onFootprintSelected: (FootprintEntity) -> Unit,
-    onDateSelected: (Date) -> Unit,
     viewModel: HistoryViewModel = viewModel()
 ) {
     val statisticsViewModel: StatisticsViewModel = viewModel()
@@ -116,8 +114,6 @@ fun ReviewScreen(
         }
     ) { padding ->
         StatisticsContent(
-            onFootprintSelected = onFootprintSelected,
-            onDateSelected = onDateSelected,
             dismissedPastMemoryID = dismissedPastMemoryID,
             onDismissPastMemory = { id -> scope.launch { preferences.setReviewDismissedPastMemoryID(id) } },
             modifier = Modifier.padding(padding),

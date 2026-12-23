@@ -370,13 +370,7 @@ struct MainTabView: View {
             }
             .tabItem { Label("旅程", systemImage: "map") }
             .tag(Tab.trip)
-            ReviewTabView(
-                initialDate: selectedDate,
-                onDateSelected: { date in openRecord(date: date) },
-                onFootprintSelected: { footprint in
-                    openRecord(date: footprint.startTime, footprintID: footprint.footprintID)
-                }
-            )
+            ReviewTabView(initialDate: selectedDate)
             .tabItem { Label("回顾", systemImage: "chart.bar.xaxis.ascending.badge.clock") }
             .tag(Tab.review)
             NavigationStack { SettingsView() }
@@ -410,18 +404,12 @@ struct MainTabView: View {
 
 private struct ReviewTabView: View {
     let initialDate: Date
-    let onDateSelected: (Date) -> Void
-    let onFootprintSelected: (Footprint) -> Void
     @State private var isStatisticsActive = false
 
     var body: some View {
         NavigationStack {
             HistoryListView(
                 initialDate: initialDate,
-                onDateSelected: onDateSelected,
-                onFootprintPresentationChanged: { footprint in
-                    if let footprint { onFootprintSelected(footprint) }
-                },
                 onStatisticsVisibilityChanged: { isStatisticsActive = $0 }
             )
             .navigationTitle("回顾")

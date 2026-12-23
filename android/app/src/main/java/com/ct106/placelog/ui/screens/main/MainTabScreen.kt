@@ -38,7 +38,7 @@ private enum class MainTab(val label: String, val icon: ImageVector) {
 }
 /**
  * iOS MainTabView: owns app navigation. Only Records hosts the map and the
- * resizable timeline sheet; Review opens a day or footprint there.
+ * resizable timeline sheet. Review presents its own details.
  */
 @Composable
 fun MainTabScreen(
@@ -48,7 +48,6 @@ fun MainTabScreen(
     onNavigateToAddPlace: () -> Unit
 ) {
     var selectedTab by rememberSaveable { mutableStateOf(MainTab.RECORDS) }
-    var destination by remember { mutableStateOf<TimelineDestination?>(null) }
     var showingDashboard by remember { mutableStateOf(false) }
 
     BackHandler(enabled = selectedTab != MainTab.RECORDS) { selectedTab = MainTab.RECORDS }
@@ -79,8 +78,6 @@ fun MainTabScreen(
             MainScreen(
                 initialDate = initialDate,
                 isActive = selectedTab == MainTab.RECORDS,
-                destination = destination,
-                onDestinationConsumed = { destination = null },
                 onNavigateToRawPoints = onNavigateToRawPoints,
                 onNavigateToPlaces = onNavigateToAddPlace,
                 onOpenDashboard = { showingDashboard = true }
@@ -88,16 +85,7 @@ fun MainTabScreen(
             when (selectedTab) {
                 MainTab.RECORDS -> Unit
                 MainTab.TRIP -> TripScreen()
-                MainTab.REVIEW -> ReviewScreen(
-                    onFootprintSelected = { footprint ->
-                        destination = TimelineDestination(footprint.startTime, footprint.footprintID)
-                        selectedTab = MainTab.RECORDS
-                    },
-                    onDateSelected = { date ->
-                        destination = TimelineDestination(date)
-                        selectedTab = MainTab.RECORDS
-                    }
-                )
+                MainTab.REVIEW -> ReviewScreen()
                 MainTab.SETTINGS -> SettingsScreen(onNavigate = onNavigate)
             }
         }

@@ -49,7 +49,6 @@ import com.ct106.placelog.ui.screens.detail.PhotoPagerViewer
 import com.ct106.placelog.ui.screens.detail.photoTakenDate
 import com.ct106.placelog.ui.screens.history.HistoryFavoritesView
 import com.ct106.placelog.ui.share.photoUris
-import com.ct106.placelog.ui.share.shareCenter
 import com.ct106.placelog.ui.theme.DfkAccent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -200,15 +199,19 @@ private fun ReviewHorizontalBars(title: String, icon: String, values: List<Revie
                 Text(item.valueText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = reviewSecondaryText())
             }
             Spacer(Modifier.height(6.dp))
-            BoxWithConstraints(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(item.color.copy(alpha = 0.14f))) {
-                Box(
-                    Modifier
-                        .width(max(5f, maxWidth.value * (item.value / maximum).toFloat()).dp)
-                        .fillMaxHeight()
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(item.color)
-                )
-            }
+            ReviewMagnitudeBar(item.color, item.value / maximum)
+        }
+    }
+}
+
+@Composable
+private fun ReviewMagnitudeBar(color: Color, fraction: Double) {
+    BoxWithConstraints(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(color.copy(alpha = 0.14f))) {
+        if (fraction > 0) {
+            Box(
+                Modifier.width(max(5f, maxWidth.value * fraction.toFloat()).dp)
+                    .fillMaxHeight().clip(RoundedCornerShape(4.dp)).background(color)
+            )
         }
     }
 }
@@ -723,15 +726,13 @@ private fun placeDurationText(duration: Double): String {
 /** iOS ReviewPlaceView. */
 @Composable
 internal fun ReviewPlaceDialog(selection: ReviewPlaceSelection, onDismiss: () -> Unit) {
+    val memory = selection.memory
+    val focus = memory?.focus
     val photoDates = rememberPhotoDates(selection.photoUris)
-    val heroPhoto = selection.photoUris.maxByOrNull { photoDates[it]?.time ?: Long.MIN_VALUE }
+    val heroPhoto = if (memory == null) selection.photoUris.maxByOrNull { photoDates[it]?.time ?: Long.MIN_VALUE } else null
     var viewerIndex by remember { mutableStateOf<Int?>(null) }
-    val totalDuration = selection.visits.sumOf { it.duration }.toDouble()
-    val representative = selection.visits.maxWithOrNull(compareBy<FootprintEntity> { it.photoUris().size }.thenBy { it.duration })
-    val geographyText = representative?.let { footprint ->
-        listOfNotNull(reviewCountryName(footprint.countryCode, footprint.countryName).trim(), footprint.cityName?.trim()).filter { it.isNotEmpty() }
-            .takeIf { it.isNotEmpty() }?.joinToString(" · ")
-    }
+    val totalDuration = selection.totalDuration
+    val geographyText = selection.geographyText
     val isTablet = currentWindowLayout() == WindowLayout.Tablet
 
     ReviewDialogScaffold("${selection.rangeText} · ${selection.title}", onDismiss) {
@@ -751,26 +752,34 @@ internal fun ReviewPlaceDialog(selection: ReviewPlaceSelection, onDismiss: () ->
                 Modifier.padding(horizontal = 18.dp).padding(top = if (heroPhoto == null) 28.dp else 0.dp),
                 verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
+                memory?.let { ReviewCardTitle(it.reason, it.icon) }
                 Text(selection.title, fontSize = 34.sp, fontWeight = FontWeight.Bold, lineHeight = 40.sp)
-                geographyText?.let { Text(it, fontSize = 15.sp, color = reviewSecondaryText()) }
+                memory?.let {
+                    Text(it.evidence, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                    it.comparison?.let { comparison -> Text(comparison, color = reviewSecondaryText()) }
+                }
+                geographyText?.takeUnless { it == memory?.evidence }?.let { Text(it, fontSize = 15.sp, color = reviewSecondaryText()) }
                 Text(selection.rangeText, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = DfkAccent)
             }
 
-            Row(Modifier.padding(horizontal = 18.dp).height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                listOf(
-                    "${selection.visits.size}" to tr("次到访"),
-                    placeDurationText(totalDuration) to tr("累计停留"),
-                    "${selection.photoUris.size}" to tr("张照片")
-                ).forEach { (value, label) ->
-                    ReviewCard(Modifier.weight(1f).fillMaxHeight(), radius = 18, padding = 14) {
-                        Text(value, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-                        Spacer(Modifier.height(4.dp))
-                        Text(label, fontSize = 12.sp, color = reviewSecondaryText())
+            if (memory == null) {
+                Row(Modifier.padding(horizontal = 18.dp).height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    listOf(
+                        "${selection.visits.size}" to tr("次到访"),
+                        placeDurationText(totalDuration) to tr("累计停留"),
+                        "${selection.photoUris.size}" to tr("张照片")
+                    ).forEach { (value, label) ->
+                        ReviewCard(Modifier.weight(1f).fillMaxHeight(), radius = 18, padding = 14) {
+                            Text(value, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                            Spacer(Modifier.height(4.dp))
+                            Text(label, fontSize = 12.sp, color = reviewSecondaryText())
+                        }
                     }
                 }
             }
 
-            ReviewPlaceMap(selection)
+            if (focus == null || focus == ReviewPlaceFocus.VISIT) ReviewPlaceMap(selection)
+            if (selection.visits.size > 1 && (focus == ReviewPlaceFocus.FREQUENCY || focus == ReviewPlaceFocus.DURATION)) ReviewPlaceCharts(selection)
 
             if (selection.photoUris.isNotEmpty()) {
                 Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -807,79 +816,126 @@ internal fun ReviewPlaceDialog(selection: ReviewPlaceSelection, onDismiss: () ->
                 }
             }
 
-            Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(tr("到访规律"), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            if (memory == null && selection.visits.size > 1) ReviewPlaceCharts(selection)
 
-                ReviewCard {
-                    ReviewCardTitle(tr("星期偏好"), "calendar")
-                    Spacer(Modifier.height(14.dp))
-                    val counts = IntArray(7).also { values -> selection.visits.forEach { values[mondayFirstIndex(it.startTime)] += 1 } }
-                    Box(Modifier.height(112.dp), contentAlignment = Alignment.BottomCenter) {
-                        ReviewWeekdayColumns(counts.map { it.toDouble() }, counts.map { "$it" }, barHeight = 72f, minimumHeight = 7f, zeroAlpha = 0.10f)
-                    }
-                }
-
-                ReviewCard {
-                    ReviewCardTitle(tr("到访时刻"), "clock")
-                    Spacer(Modifier.height(14.dp))
-                    val counts = IntArray(24).also { values -> selection.visits.forEach { values[hourOf(it.startTime)] += 1 } }
-                    ReviewBarCanvas(counts.map { it.toDouble() }, Modifier.fillMaxWidth().height(92.dp),
-                        denseThreshold = 60, denseSpacing = 1f, spacing = 2.5f, zeroHeight = 4f, minimumHeight = 6f)
-                    Spacer(Modifier.height(14.dp))
-                    ReviewHourAxis(fontSize = 12)
-                }
-
-                ReviewCard {
-                    val visits = selection.visits.sortedBy { it.startTime }
-                    val values = visits.map { max(0L, it.duration).toDouble() }
-                    val average = if (values.isEmpty()) 0.0 else values.sum() / values.size
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        ReviewCardTitle(tr("停留时长变化"), "chart.bar.fill", Modifier.weight(1f))
-                        Text(tr("平均 %@", placeDurationText(average)), fontSize = 12.sp, color = reviewSecondaryText())
-                    }
-                    Spacer(Modifier.height(14.dp))
-                    ReviewBarCanvas(values, Modifier.fillMaxWidth().height(104.dp),
-                        denseThreshold = 60, denseSpacing = 1f, spacing = 2.5f, zeroHeight = 4f, minimumHeight = 6f)
-                    if (visits.isNotEmpty()) {
-                        Spacer(Modifier.height(14.dp))
-                        Row(Modifier.fillMaxWidth()) {
-                            Text(AppLanguage.dateFormat("yMMMd").format(visits.first().startTime), fontSize = 12.sp, color = reviewSecondaryText())
-                            Spacer(Modifier.weight(1f))
-                            Text(AppLanguage.dateFormat("yMMMd").format(visits.last().startTime), fontSize = 12.sp, color = reviewSecondaryText())
-                        }
-                    }
+            if (focus != ReviewPlaceFocus.PHOTOS) {
+                Column(Modifier.padding(horizontal = 18.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(tr("到访记录"), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    selection.visits.forEach { footprint -> ReviewVisitRow(footprint) }
                 }
             }
 
-            Column(Modifier.padding(horizontal = 18.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(tr("到访记录"), fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                selection.visits.forEach { footprint -> ReviewVisitRow(footprint) }
-            }
         }
     }
 
     viewerIndex?.let { index -> PhotoPagerViewer(selection.photoUris, index) { viewerIndex = null } }
 }
 
+@Composable
+private fun ReviewPlaceCharts(selection: ReviewPlaceSelection) {
+    Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(tr("到访规律"), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+
+        if (selection.memory?.focus != ReviewPlaceFocus.DURATION) ReviewCard {
+            ReviewCardTitle(tr("星期偏好"), "calendar")
+            Spacer(Modifier.height(14.dp))
+            Box(Modifier.height(112.dp), contentAlignment = Alignment.BottomCenter) {
+                ReviewWeekdayColumns(selection.weekdayValues, selection.weekdayLabels, barHeight = 72f, minimumHeight = 7f, zeroAlpha = 0.10f)
+            }
+        }
+
+        if (selection.memory?.focus != ReviewPlaceFocus.DURATION) ReviewCard {
+            ReviewCardTitle(tr("到访时刻"), "clock")
+            Spacer(Modifier.height(14.dp))
+            ReviewBarCanvas(selection.hourlyValues, Modifier.fillMaxWidth().height(92.dp),
+                denseThreshold = 60, denseSpacing = 1f, spacing = 2.5f, zeroHeight = 4f, minimumHeight = 6f)
+            Spacer(Modifier.height(14.dp))
+            ReviewHourAxis(fontSize = 12)
+        }
+
+        if (selection.memory?.focus != ReviewPlaceFocus.FREQUENCY) ReviewCard {
+            val visits = selection.visits
+            val values = selection.durations
+            val average = selection.averageDuration
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ReviewCardTitle(tr("停留时长变化"), "chart.bar.fill", Modifier.weight(1f))
+                Text(tr("平均 %@", placeDurationText(average)), fontSize = 12.sp, color = reviewSecondaryText())
+            }
+            Spacer(Modifier.height(14.dp))
+            ReviewBarCanvas(values, Modifier.fillMaxWidth().height(104.dp),
+                denseThreshold = 60, denseSpacing = 1f, spacing = 2.5f, zeroHeight = 4f, minimumHeight = 6f)
+            if (visits.isNotEmpty()) {
+                Spacer(Modifier.height(14.dp))
+                Row(Modifier.fillMaxWidth()) {
+                    Text(AppLanguage.dateFormat("yMMMd").format(visits.last().startTime), fontSize = 12.sp, color = reviewSecondaryText())
+                    Spacer(Modifier.weight(1f))
+                    Text(AppLanguage.dateFormat("yMMMd").format(visits.first().startTime), fontSize = 12.sp, color = reviewSecondaryText())
+                }
+            }
+        }
+    }
+}
+
 /** iOS ReviewPlaceView map: a static 170 pt map around the place. */
 @Composable
 private fun ReviewPlaceMap(selection: ReviewPlaceSelection) {
-    val visits = selection.visits
-    val center = visits.firstNotNullOfOrNull { visit ->
-        visit.shareCenter()?.takeIf { it.isRenderable }
-    } ?: return
-    // iOS centers a 0.012° span on the place.
-    val bounds = ReviewMapBounds(center.lat - 0.0038, center.lat + 0.0038, center.lon - 0.0038, center.lon + 0.0038)
+    selection.mapBounds?.let { bounds ->
+        ReviewMiniMap(selection.id, selection.visits, bounds, modifier = Modifier.padding(horizontal = 18.dp))
+    }
+}
+
+@Composable
+private fun ReviewMiniMap(
+    id: String,
+    visits: List<FootprintEntity>,
+    bounds: ReviewMapBounds,
+    data: ReviewSnapshot.MapData? = null,
+    modifier: Modifier = Modifier
+) {
     ReviewMapView(
         footprints = visits,
         places = emptyList(),
-        routes = emptyList(),
-        overviewPoints = emptyList(),
+        routes = data?.routes.orEmpty(),
+        overviewPoints = data?.overviewPoints.orEmpty(),
         bounds = bounds,
         interactive = false,
-        revision = selection.id,
-        modifier = Modifier.padding(horizontal = 18.dp).fillMaxWidth().height(170.dp).clip(RoundedCornerShape(22.dp))
+        revision = id,
+        modifier = modifier.fillMaxWidth().height(170.dp).clip(RoundedCornerShape(22.dp))
     )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun ReviewDaySheet(memory: ReviewMemory, onDismiss: () -> Unit) {
+    val detail = memory.detail ?: return
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp)
+        ) {
+            Text(memory.reason, style = MaterialTheme.typography.titleMedium)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(detail.date, color = reviewSecondaryText(), fontSize = 15.sp)
+                Text(detail.headline, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                detail.summary?.let { Text(it, color = DfkAccent, fontWeight = FontWeight.SemiBold) }
+            }
+            memory.dayMap?.let { map ->
+                map.bounds?.let { bounds -> ReviewMiniMap(memory.id, detail.pins, bounds, map) }
+            }
+            ReviewDetailList {
+                detail.rows.forEach { row ->
+                    ReviewDetailRow(row.icon, row.color, row.name, row.value, row.subtitle)
+                    if (detail.rows.size > 1 && detail.maximum > 0.0) {
+                        ReviewMagnitudeBar(row.color, row.magnitude / detail.maximum)
+                        Spacer(Modifier.height(12.dp))
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -976,6 +1032,7 @@ internal fun FullReviewMapDialog(
 ) {
     var selectedPlace by remember { mutableStateOf<ReviewPlaceSelection?>(null) }
     var selectedCluster by remember { mutableStateOf<ReviewPlaceListSelection?>(null) }
+    val selectionScope = rememberCoroutineScope()
     ReviewDialogScaffold(title, onDismiss) {
         ReviewMapView(
             footprints = snapshot.footprints,
@@ -988,15 +1045,16 @@ internal fun FullReviewMapDialog(
             modifier = Modifier.fillMaxSize(),
             showsUserLocation = true,
             onFootprintsTap = { footprints ->
-                if (footprints.size == 1) {
-                    val footprint = footprints.first()
-                    selectedPlace = snapshot.mapPlaceSelection("review-place-${footprint.footprintID}", footprints)
-                } else {
-                    val places = snapshot.mapPlaceSelections(footprints)
-                    if (places.size > 1) {
-                        selectedCluster = ReviewPlaceListSelection("cluster:${places.joinToString("|") { it.id }}", tr("附近地点"), places)
-                    } else {
-                        selectedPlace = places.firstOrNull()
+                selectionScope.launch {
+                    val (place, cluster) = withContext(Dispatchers.Default) {
+                        val places = snapshot.mapPlaceSelections(footprints)
+                        if (places.size > 1) {
+                            null to ReviewPlaceListSelection("cluster:${places.joinToString("|") { it.id }}", tr("附近地点"), places)
+                        } else places.firstOrNull() to null
+                    }
+                    if (selectedPlace == null && selectedCluster == null) {
+                        selectedPlace = place
+                        selectedCluster = cluster
                     }
                 }
             }

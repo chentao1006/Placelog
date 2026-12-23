@@ -117,6 +117,10 @@ import com.tencent.tencentmap.mapsdk.maps.model.PolylineOptions
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.delay
+import androidx.compose.ui.layout.positionInRoot
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -1035,6 +1039,37 @@ private fun actualTripItems(
     return (stops + moves).sortedBy { it.startTime }.mapIndexed { index, item -> item.copy(orderIndex = index) }
 }
 
+private class PlanViewport(private val compact: Boolean, density: Float) {
+    private val edge = AppConfig.PLAN_EDGE_DP * density
+    private val limits = if (compact) AppConfig.PLAN_VISIBLE_WIDTH_DP else AppConfig.PLAN_VISIBLE_HEIGHT_DP
+    private val minimum = limits.first * density
+    private val maximum = limits.last * density
+    private var viewport by mutableStateOf(Rect.Zero)
+    private val frames = mutableStateMapOf<String, Rect>()
+
+    fun track(id: String? = null): Modifier = Modifier.onGloballyPositioned {
+        val frame = Rect(it.positionInRoot(), androidx.compose.ui.geometry.Size(it.size.width.toFloat(), it.size.height.toFloat()))
+        if (id == null) viewport = frame else frames[id] = frame
+    }
+
+    @Composable
+    fun trackCard(id: String): Modifier {
+        DisposableEffect(this, id) { onDispose { frames.remove(id) } }
+        return track(id)
+    }
+
+    fun visibleIDs() = snapshotFlow {
+        val start = (if (compact) viewport.left else viewport.top) + edge
+        val end = (if (compact) viewport.right else viewport.bottom) - edge
+        frames.filterValues { frame ->
+            val from = if (compact) frame.left else frame.top
+            val to = if (compact) frame.right else frame.bottom
+            val required = ((to - from) * AppConfig.PLAN_VISIBLE_FRACTION).coerceIn(minimum, maximum)
+            minOf(end, to) - maxOf(start, from) >= required
+        }.keys.toSet()
+    }.flowOn(Dispatchers.Default)
+}
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 private fun PlannedTripScreen(
@@ -1065,7 +1100,7 @@ private fun PlannedTripScreen(
 
     val planListState = rememberLazyListState()
     val compactPlanListState = rememberLazyListState()
-    var mapFocusedItem by remember { mutableStateOf<TripItemEntity?>(null) }
+    var visiblePlanIDs by remember(trip.id) { mutableStateOf(emptySet<String>()) }
     var userDidScrollPlanTimeline by remember { mutableStateOf(false) }
     val planTimelineScrollObserver = remember {
         object : NestedScrollConnection {
@@ -1137,23 +1172,15 @@ private fun PlannedTripScreen(
                 nextDestinationBringIntoViewRequester.bringIntoView()
             }
         }
-        LaunchedEffect(planListState, isPlanPanelCollapsed, userDidScrollPlanTimeline) {
-            if (isPlanPanelCollapsed || !userDidScrollPlanTimeline) return@LaunchedEffect
-            snapshotFlow { planListState.firstVisibleItemIndex to planListState.firstVisibleItemScrollOffset }
-                .collect { (lazyIndex, _) ->
-                    val day = orderedDays.getOrNull((lazyIndex - 1).coerceAtLeast(0))
-                    mapFocusedItem = day?.let { visibleDay ->
-                        items.firstOrNull { it.tripDayID == visibleDay.id && it.latitude != null && it.longitude != null }
-                    }
-                }
-        }
-        LaunchedEffect(compactPlanListState, isPlanPanelCollapsed, userDidScrollPlanTimeline) {
-            if (!isPlanPanelCollapsed || !userDidScrollPlanTimeline) return@LaunchedEffect
-            snapshotFlow { compactPlanListState.firstVisibleItemIndex to compactPlanListState.firstVisibleItemScrollOffset }
-                .collect { (itemIndex, _) ->
-                    mapFocusedItem = orderedPlanItems.getOrNull(itemIndex)
-                        ?.takeIf { it.latitude != null && it.longitude != null }
-                }
+        val density = LocalDensity.current.density
+        val viewport = remember(isPlanPanelCollapsed, density) { PlanViewport(isPlanPanelCollapsed, density) }
+        LaunchedEffect(viewport, detent, userDidScrollPlanTimeline) {
+            if (!userDidScrollPlanTimeline || detent == SheetDetent.LARGE) return@LaunchedEffect
+            viewport.visibleIDs().collectLatest { ids ->
+                if (ids.isEmpty()) return@collectLatest
+                delay(if (isPlanPanelCollapsed) AppConfig.PLAN_COMPACT_FIT_DELAY_MS else AppConfig.PLAN_FIT_DELAY_MS)
+                visiblePlanIDs = ids
+            }
         }
 
         TripMap(
@@ -1162,7 +1189,10 @@ private fun PlannedTripScreen(
             footprints = allFootprints,
             activityTypes = activityTypes,
             transportRecords = transportRecords,
-            selectedItem = mapFocusedItem,
+            selectedItem = null,
+            visiblePlanIDs = visiblePlanIDs,
+            planHeightPx = panel.heightPx,
+            suspendPlanFit = detent == SheetDetent.LARGE,
             bottomPaddingPx = panel.targetPx,
             homeCity = homeCity,
             routePreferenceVersion = routePreferenceVersion,
@@ -1218,7 +1248,7 @@ private fun PlannedTripScreen(
                     if (isPlanPanelCollapsed) {
                     Column(Modifier.fillMaxSize().padding(top = 8.dp)) {
                         LazyRow(
-                            modifier = Modifier.nestedScroll(planTimelineScrollObserver),
+                            modifier = Modifier.nestedScroll(planTimelineScrollObserver).then(viewport.track()),
                             state = compactPlanListState,
                             contentPadding = PaddingValues(horizontal = 16.dp),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -1241,7 +1271,7 @@ private fun PlannedTripScreen(
                                     }
                                     Card(
                                         onClick = { placeSelection = TripPlaceDetailSelection(item) },
-                                        modifier = Modifier.width(220.dp).height(66.dp),
+                                        modifier = Modifier.width(220.dp).height(66.dp).then(viewport.trackCard(item.id)),
                                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                                     ) {
                                         Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1279,7 +1309,7 @@ private fun PlannedTripScreen(
                         }
                     }
                     } else LazyColumn(
-                    Modifier.fillMaxSize().nestedScroll(planTimelineScrollObserver),
+                    Modifier.fillMaxSize().nestedScroll(planTimelineScrollObserver).then(viewport.track()),
                     state = planListState,
                     contentPadding = PaddingValues(start = 16.dp, top = 0.dp, end = 16.dp, bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -1353,6 +1383,7 @@ private fun PlannedTripScreen(
                                     Card(
                                         onClick = { placeSelection = TripPlaceDetailSelection(item) },
                                         modifier = Modifier
+                                            .then(viewport.trackCard(item.id))
                                             .fillMaxWidth()
                                             .then(
                                                 if (isNext) Modifier.bringIntoViewRequester(nextDestinationBringIntoViewRequester)
@@ -2560,9 +2591,12 @@ private fun buildTripEditorLayout(
 ): TripEditorLayout {
     val itemsByDay = allItems.groupBy { it.tripDayID }
     val citiesByDay = allCities.groupBy { it.tripDayID }
-    val orderedDraftStops = days.sortedWith(compareBy<TripDayEntity> { it.day }.thenBy { it.orderIndex })
+    val chronologicalDays = days.sortedWith(compareBy<TripDayEntity> { it.day }.thenBy { it.orderIndex })
+    val orderedDraftStops = chronologicalDays
         .flatMap { day -> itemsByDay[day.id].orEmpty().filter { it.kindRaw == "stop" }.sortedBy { it.orderIndex } }
-    val dayLayouts = days.map { day ->
+    // Only carry the recommendation scope forward. Empty days stay empty.
+    var latestArea: GeocodeService.SearchArea? = null
+    val dayLayouts = chronologicalDays.map { day ->
         val dayItems = itemsByDay[day.id].orEmpty().sortedBy { it.orderIndex }
         val stops = dayItems.filter { it.kindRaw == "stop" }
         val storedCities = citiesByDay[day.id].orEmpty().sortedBy { it.orderIndex }
@@ -2588,7 +2622,8 @@ private fun buildTripEditorLayout(
                 cityGroups += TripEditorCityGroup("$key#empty", key, city.cityName, city.id, emptyList())
             }
         }
-        TripEditorDayLayout(day, stops, cityGroups, storedCities.lastOrNull()?.searchArea())
+        latestArea = storedCities.lastOrNull()?.searchArea() ?: latestArea
+        TripEditorDayLayout(day, stops, cityGroups, latestArea)
     }
     return TripEditorLayout(orderedDraftStops, dayLayouts)
 }
@@ -3068,10 +3103,10 @@ private fun TripEditorScreen(
     placeTarget?.let { target ->
         val preferredArea = remember(target) {
             target.item?.let { item -> item.cityName?.let {
-                GeocodeService.SearchArea(it, item.countryCode.orEmpty(), identifier = item.cityIdentifier)
+                GeocodeService.SearchArea(it, item.countryCode.orEmpty(), item.latitude, item.longitude, item.cityIdentifier)
             } } ?: target.area
         }
-        TripPlaceEditorDialog(target = target, preferredArea = preferredArea, onDismiss = { placeTarget = null }) { update ->
+        val savePlace: (TripPlaceUpdate) -> Unit = { update ->
             val selection = update.selection
             val base = target.item ?: TripItemEntity(tripDayID = target.day.id, kindRaw = "stop", orderIndex = allItems.count { it.tripDayID == target.day.id })
             val updatedItem = (selection?.let { base.withTripPlace(it) } ?: base).copy(
@@ -3083,6 +3118,13 @@ private fun TripEditorScreen(
             if (selection != null) draftCities.includeTripCity(updatedItem)
             draftDirty = true
             placeTarget = null
+        }
+        if (target.item == null) {
+            TripPlaceSearchDialog(preferredArea, onDismiss = { placeTarget = null }) {
+                savePlace(TripPlaceUpdate(it, null))
+            }
+        } else {
+            TripPlaceEditorDialog(target, preferredArea, onDismiss = { placeTarget = null }, onSave = savePlace)
         }
     }
     itemTarget?.let { target ->
@@ -3457,7 +3499,7 @@ private fun TripPlaceEditorDialog(
     if (showingSearch) {
         TripPlaceSearchDialog(
             preferredArea = selectedPlace?.details?.let {
-                GeocodeService.SearchArea(it.cityName.orEmpty(), it.countryCode.orEmpty(), identifier = it.cityIdentifier)
+                GeocodeService.SearchArea(it.cityName.orEmpty(), it.countryCode.orEmpty(), selectedPlace?.result?.latitude, selectedPlace?.result?.longitude, it.cityIdentifier)
             } ?: preferredArea,
             onDismiss = { showingSearch = false }
         ) { selection ->
@@ -3479,19 +3521,26 @@ private fun TripPlaceSearchDialog(
     var searching by remember { mutableStateOf(false) }
     var resolving by remember { mutableStateOf(false) }
     var resolutionError by remember { mutableStateOf<String?>(null) }
-    val searchCity = remember { preferredArea }
+    var searchCity by remember { mutableStateOf(preferredArea) }
+    var showingCities by remember { mutableStateOf(false) }
+    val resultList = rememberLazyListState()
+    val popular = query.text.isBlank() && searchCity != null
     var retry by remember { mutableIntStateOf(0) }
     var searchFailed by remember { mutableStateOf(false) }
-    LaunchedEffect(query.text, retry) {
+    LaunchedEffect(query.text, searchCity, retry) {
         val value = query.text.trim()
+        resultList.scrollToItem(0)
         results = emptyList()
         searchFailed = false
         resolutionError = null
-        searching = value.isNotEmpty()
+        searching = popular || value.isNotEmpty()
         if (!searching) return@LaunchedEffect
-        kotlinx.coroutines.delay(AppConfig.UI_DEBOUNCE_INTERVAL_MS)
         try {
-            results = GeocodeService.shared.searchPlaces(value, searchCity)
+            results = if (popular) GeocodeService.shared.popularPlaces(requireNotNull(searchCity))
+            else {
+                delay(AppConfig.UI_DEBOUNCE_INTERVAL_MS)
+                GeocodeService.shared.searchPlaces(value, searchCity)
+            }
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
         } catch (_: Exception) {
@@ -3507,10 +3556,31 @@ private fun TripPlaceSearchDialog(
                     Text(tr("选择地点"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 }
                 OutlinedTextField(query, { query = it }, placeholder = { Text(tr("搜索地点")) }, leadingIcon = { Icon(Icons.Default.Search, null) }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+                TextButton(
+                    onClick = { showingCities = true },
+                    enabled = !resolving,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)
+                ) {
+                    val city = searchCity?.city
+                    Icon(Icons.Default.Place, null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        when {
+                            city.isNullOrBlank() -> tr("选择城市")
+                            popular -> tr("%@ · 热门地点", city)
+                            else -> city
+                        },
+                        modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis
+                    )
+                    Icon(Icons.Default.SwapHoriz, if (city.isNullOrBlank()) null else tr("选择城市"))
+                }
                 if (searching || resolving) LinearProgressIndicator(Modifier.fillMaxWidth())
-                else if (query.text.isNotBlank() && results.isEmpty()) {
+                if (popular && searching) {
+                    Text(tr("正在加载热门地点…"), Modifier.padding(16.dp))
+                } else if (!searching && (popular || query.text.isNotBlank()) && results.isEmpty()) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(if (searchFailed) tr("暂时未获取到当前城市的地点，请重试或搜索地点名称。") else tr("未找到地点"),
+                        if (popular && searchFailed) Text(tr("热门地点加载失败"), style = MaterialTheme.typography.titleMedium)
+                        Text(if (searchFailed) tr("暂时未获取到当前城市的地点，请重试或搜索地点名称。") else if (popular) tr("暂无热门地点") else tr("未找到地点"),
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                         if (searchFailed) TextButton(onClick = { retry++ }) { Text(tr("重试")) }
                     }
@@ -3518,7 +3588,7 @@ private fun TripPlaceSearchDialog(
                 resolutionError?.let {
                     Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                 }
-                LazyColumn {
+                LazyColumn(state = resultList) {
                     items(results, key = { "${it.name}|${it.latitude}|${it.longitude}" }) { result ->
                         ListItem(
                             headlineContent = { Text(result.name) },
@@ -3540,6 +3610,14 @@ private fun TripPlaceSearchDialog(
                     }
                 }
             }
+        }
+    }
+    if (showingCities) {
+        TripCitySearchDialog(onDismiss = { showingCities = false }) { city ->
+            searchCity = GeocodeService.SearchArea(
+                city.cityName, city.countryCode, city.latitude, city.longitude, city.cityIdentifier
+            )
+            showingCities = false
         }
     }
 }
@@ -3774,6 +3852,9 @@ private fun TripMap(
     transportRecords: List<TransportRecordEntity>,
     selectedItem: TripItemEntity?,
     bottomPaddingPx: Int,
+    visiblePlanIDs: Set<String>? = null,
+    planHeightPx: Int = 0,
+    suspendPlanFit: Boolean = false,
     playbackRequest: Int = 0,
     onPlaybackStateChange: (Boolean) -> Unit = {},
     onRoutePrepared: (List<GeoPoint>) -> Unit = {},
@@ -3850,6 +3931,24 @@ private fun TripMap(
             )
         }
     }
+    val planFit by produceState<TimelineCameraFit?>(null, visiblePlanIDs, display, plannedNavigationRoutes) {
+        val ids = visiblePlanIDs ?: return@produceState
+        val model = display ?: return@produceState
+        value = withContext(Dispatchers.Default) {
+            val points = if (ids.isEmpty()) model.allCoordinates else buildList {
+                plannedStops.forEachIndexed { index, stop ->
+                    if (stop.id in ids) {
+                        add(LatLng(stop.latitude!!, stop.longitude!!))
+                        if (index > 0) addAll(plannedNavigationRoutes[stop.id].orEmpty())
+                    }
+                }
+            }
+            if (points.isEmpty()) null else TimelineCameraFit(
+                key = points.joinToString("|") { "${it.latitude},${it.longitude}" },
+                points = points
+            )
+        }
+    }
     LaunchedEffect(display?.playbackCoordinates) {
         onRoutePrepared(display?.playbackCoordinates.orEmpty().map { GeoPoint(it.latitude, it.longitude) })
     }
@@ -3881,7 +3980,7 @@ private fun TripMap(
     }
     DisposableEffect(Unit) { onDispose { mapView.value?.onPause(); mapView.value?.onDestroy() } }
     AndroidView(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().timelineMapOffset(planHeightPx),
         factory = { ctx -> createPlacelogMapView(ctx).also { it.onResume(); mapView.value = it } },
         update = { view ->
             val map = view.map
@@ -3926,6 +4025,16 @@ private fun TripMap(
                         )
                     }
                 }
+            }
+            if (visiblePlanIDs != null) {
+                view.creditOffsetPx = planHeightPx / 2
+                val fit = planFit ?: return@AndroidView
+                if (!suspendPlanFit && (fit.key != holder.cameraBaseKey || bottomPaddingPx != holder.cameraBottom)) {
+                    holder.cameraBaseKey = fit.key
+                    holder.cameraBottom = bottomPaddingPx
+                    applyFit(map, view, fit, bottomPaddingPx, view.resources.displayMetrics.density)
+                }
+                return@AndroidView
             }
             if (current.cameraBaseKey != holder.cameraBaseKey || bottomPaddingPx != holder.cameraBottom) {
                 holder.cameraBaseKey = current.cameraBaseKey

@@ -55,6 +55,11 @@ import com.tencent.tencentmap.mapsdk.maps.model.PolylineOptions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Locale
+import kotlin.math.abs
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlin.math.cos
+import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.ln
 import kotlin.math.max
@@ -103,6 +108,7 @@ fun ReviewMapView(
     var photoBitmaps by remember { mutableStateOf<Map<String, Bitmap>>(emptyMap()) }
 
     val holder = remember { ReviewMapHolder() }
+    var mapWidthDp by remember { mutableStateOf(0.0) }
     var previewSize by remember { mutableStateOf(IntSize.Zero) }
     holder.interactive = interactive
     holder.onFootprintsTap = onFootprintsTap
@@ -115,10 +121,11 @@ fun ReviewMapView(
         }
     }
 
-    LaunchedEffect(prepared, visibleRegion, interactive) {
+    LaunchedEffect(prepared, visibleRegion, interactive, mapWidthDp) {
+        val width = mapWidthDp
         val source = prepared ?: return@LaunchedEffect
         val region = if (interactive) visibleRegion else null
-        display = withContext(Dispatchers.Default) { buildReviewMapDisplay(source, region, interactive) }
+        display = withContext(Dispatchers.Default) { buildReviewMapDisplay(source, region, interactive, width) }
     }
 
     // Latest photo of every single-place pin, as on the home map (loadPinThumbnail).
@@ -158,7 +165,10 @@ fun ReviewMapView(
     Box(modifier = modifier) {
         AndroidView(
             factory = { ctx -> createPlacelogMapView(ctx).apply { onResume() } },
-            modifier = Modifier.fillMaxSize().onSizeChanged { if (!interactive) previewSize = it },
+            modifier = Modifier.fillMaxSize().onSizeChanged {
+                mapWidthDp = it.width.toDouble() / density.density
+                if (!interactive) previewSize = it
+            },
             onRelease = { view ->
                 view.onPause()
                 view.onDestroy()
@@ -322,18 +332,11 @@ private class ReviewPlaceAggregate(
     val placeCount: Int
 )
 
-/** One transport record's distance midpoint for the per-type icon grid. */
-private class ReviewRouteMidpoint(
-    val type: TransportType,
-    val midpoint: LatLng,
-    val travelsWest: Boolean
-)
-
 private class ReviewMapPrepared(
     val places: List<ReviewPlaceAggregate>,
     /** iOS renderedTransportSegments, with each segment's extent for visibility tests. */
     val segments: List<ReviewSegment>,
-    val routeMidpoints: List<ReviewRouteMidpoint>,
+    val overviewIcons: List<ReviewTransportIconPoint>,
     /** iOS fusedTransportPoints. */
     val fusedPoints: List<ReviewTransportOverviewPoint>,
     /** iOS placeClusterRegion. */
@@ -341,6 +344,7 @@ private class ReviewMapPrepared(
 )
 
 private class ReviewSegment(
+    val route: ReviewMapRoute,
     val coordinates: List<LatLng>,
     val minLatitude: Double,
     val maxLatitude: Double,
@@ -392,11 +396,11 @@ private fun prepareReviewMap(
     }
     return ReviewMapPrepared(
         places = placeAggregates,
-        segments = renderedReviewSegments(renderableRoutes.flatMap { it.second }),
-        routeMidpoints = renderableRoutes.mapNotNull { (route, segments) ->
-            val coordinates = segments.flatten()
-            val midpoint = coordinates.distanceMidpoint() ?: return@mapNotNull null
-            ReviewRouteMidpoint(route.type, midpoint, coordinates.travelsWest())
+        segments = renderedReviewSegments(renderableRoutes),
+        overviewIcons = renderableRoutes.sortedByDescending { it.first.distance }.mapNotNull { (route, segments) ->
+            val points = segments.flatten()
+            val center = points.distanceMidpoint() ?: return@mapNotNull null
+            ReviewTransportIconPoint(center.latitude, center.longitude, route.type, points.travelsWest())
         },
         fusedPoints = overviewPoints.ifEmpty { fuseRoutePoints(renderableRoutes.flatMap { it.second }) },
         initialRegion = bounds?.reviewRegion()
@@ -460,10 +464,10 @@ private fun aggregateReviewPlaces(
 }
 
 /** iOS renderedTransportSegments: drop routes whose 24-sample shape repeats forward or reversed. */
-private fun renderedReviewSegments(segments: List<List<LatLng>>): List<ReviewSegment> {
+private fun renderedReviewSegments(routes: List<Pair<ReviewMapRoute, List<List<LatLng>>>>): List<ReviewSegment> {
     val seen = HashSet<String>()
     val result = mutableListOf<ReviewSegment>()
-    for (coordinates in segments) {
+    for ((route, segments) in routes) for (coordinates in segments) {
         if (coordinates.size < 2) continue
         val step = max(1, coordinates.size / 24)
         val sampled = (coordinates.indices step step).map { coordinates[it] }.toMutableList()
@@ -481,6 +485,7 @@ private fun renderedReviewSegments(segments: List<List<LatLng>>): List<ReviewSeg
         if (!seen.add(key)) continue
         result.add(
             ReviewSegment(
+                route = route,
                 coordinates = coordinates,
                 minLatitude = coordinates.minOf { it.latitude },
                 maxLatitude = coordinates.maxOf { it.latitude },
@@ -521,10 +526,72 @@ private fun fuseRoutePoints(segments: List<List<LatLng>>): List<ReviewTransportO
 
 // region Display (re-run when the visible region settles)
 
-private fun buildReviewMapDisplay(
+// Clip only for coverage and icon placement. The map draws the original path.
+private fun ReviewMapRegion.clip(a: LatLng, b: LatLng): Pair<LatLng, LatLng>? {
+    val dx = b.longitude - a.longitude
+    val dy = b.latitude - a.latitude
+    var start = 0.0
+    var end = 1.0
+    fun intersects(delta: Double, offset: Double, half: Double): Boolean {
+        if (delta == 0.0) return abs(offset) <= half
+        val t0 = (-half - offset) / delta
+        val t1 = (half - offset) / delta
+        start = max(start, min(t0, t1))
+        end = min(end, max(t0, t1))
+        return start <= end
+    }
+    if (!intersects(dx, a.longitude - centerLongitude, longitudeDelta / 2) ||
+        !intersects(dy, a.latitude - centerLatitude, latitudeDelta / 2)) return null
+    fun point(t: Double) = when (t) {
+        0.0 -> a
+        1.0 -> b
+        else -> LatLng(a.latitude + dy * t, a.longitude + dx * t)
+    }
+    return point(start) to point(end)
+}
+
+private suspend fun mergedReviewPaths(segments: List<ReviewSegment>, region: ReviewMapRegion?): List<ReviewSegment> {
+    if (region == null || region.maxSpan <= 0) return segments.take(AppConfig.REVIEW_MAP_ROUTE_LIMIT)
+    val divisions = AppConfig.REVIEW_MAP_GRID_DIVISIONS
+    val cell = region.maxSpan / divisions
+    val stride = divisions.toInt() + 2
+    val candidates = mutableListOf<Pair<ReviewSegment, Set<Int>>>()
+    val context = currentCoroutineContext()
+    for (segment in segments) {
+        val tiles = HashSet<Int>()
+        val points = segment.coordinates
+        for (i in 1 until points.size) {
+            context.ensureActive()
+            val (a, b) = region.clip(points[i - 1], points[i]) ?: continue
+            val dx = (b.longitude - a.longitude) / cell
+            val dy = (b.latitude - a.latitude) / cell
+            val steps = max(1, ceil(max(abs(dx), abs(dy))).toInt())
+            val x = (a.longitude - region.centerLongitude) / cell
+            val y = (a.latitude - region.centerLatitude) / cell
+            for (k in 0..steps) {
+                val t = k.toDouble() / steps
+                tiles.add(floor(y + dy * t).toInt() * stride + floor(x + dx * t).toInt())
+            }
+        }
+        if (tiles.isNotEmpty()) candidates.add(segment to tiles)
+    }
+    val covered = HashSet<Int>()
+    val selected = mutableListOf<ReviewSegment>()
+    for ((segment, tiles) in candidates.sortedByDescending { it.second.size }) {
+        context.ensureActive()
+        if (tiles.count { it !in covered } < AppConfig.REVIEW_MAP_MIN_NEW_COVERAGE * tiles.size) continue
+        selected.add(segment)
+        covered.addAll(tiles)
+        if (selected.size >= AppConfig.REVIEW_MAP_ROUTE_LIMIT) break
+    }
+    return selected
+}
+
+private suspend fun buildReviewMapDisplay(
     prepared: ReviewMapPrepared,
     visibleRegion: ReviewMapRegion?,
-    interactive: Boolean
+    interactive: Boolean,
+    width: Double
 ): ReviewMapDisplay {
     val clusterRegion = visibleRegion ?: prepared.initialRegion
     val clustered = clusterReviewPlaces(prepared.places, clusterRegion)
@@ -548,9 +615,9 @@ private fun buildReviewMapDisplay(
         )
     }
 
-    val showsDetailedPaths = interactive && visibleRegion != null &&
-        visibleRegion.maxSpan <= AppConfig.REVIEW_MAP_TRAJECTORY_PATH_MAX_SPAN
-    val segments = if (showsDetailedPaths && visibleRegion != null) {
+    val showsDetailedPaths = clusterRegion != null &&
+        clusterRegion.maxSpan <= AppConfig.REVIEW_MAP_TRAJECTORY_PATH_MAX_SPAN
+    val segments = if (visibleRegion != null) {
         // iOS visibleDetailedTransportSegments (dashed segments never exist on Android).
         prepared.segments.filter { segment ->
             segment.maxLatitude >= visibleRegion.paddedMinLatitude &&
@@ -562,17 +629,18 @@ private fun buildReviewMapDisplay(
         prepared.segments
     }
 
+    val selected = if (showsDetailedPaths) mergedReviewPaths(segments, clusterRegion) else segments
     return ReviewMapDisplay(
         interactive = interactive,
         markers = markers,
         footprintsByMarkerID = clustered.associate { it.id to it.footprints },
-        segments = segments.map { it.coordinates },
+        segments = selected.map { it.coordinates },
         showsDetailedPaths = showsDetailedPaths,
         overviewPoints = if (showsDetailedPaths) emptyList() else displayedOverviewPoints(
             prepared.fusedPoints,
             if (interactive) visibleRegion else null
         ),
-        iconPoints = transportIconPoints(prepared.routeMidpoints, clusterRegion)
+        iconPoints = transportIconPoints(selected, clusterRegion, width, if (showsDetailedPaths) null else prepared.overviewIcons)
     )
 }
 
@@ -616,7 +684,7 @@ private fun displayedOverviewPoints(
     if (region == null || points.isEmpty()) return points
     val visible = points.filter { region.paddedContains(it.latitude, it.longitude) }
     val baseCell = AppConfig.REVIEW_MAP_TRAJECTORY_BASE_CELL_DEGREES
-    val adaptiveCell = max(baseCell, region.maxSpan / 110)
+    val adaptiveCell = max(baseCell, region.maxSpan / AppConfig.REVIEW_MAP_GRID_DIVISIONS)
     if (adaptiveCell <= baseCell) return visible
 
     class Bucket(var latitude: Double = 0.0, var longitude: Double = 0.0, var intensity: Int = 0)
@@ -640,50 +708,57 @@ private fun displayedOverviewPoints(
     }
 }
 
-/** iOS displayedTransportIconPoints: one icon per transport type per 1/7 region cell. */
-private fun transportIconPoints(
-    midpoints: List<ReviewRouteMidpoint>,
-    region: ReviewMapRegion?
-): List<ReviewTransportIconPoint> {
-    val latitudeCell = max((region?.latitudeDelta ?: 0.05) / 7, 0.000_01)
-    val longitudeCell = max((region?.longitudeDelta ?: 0.05) / 7, 0.000_01)
+private const val REVIEW_ICON_DIAMETER_DP = 24
 
-    class Bucket(
-        var latitude: Double,
-        var longitude: Double,
-        var count: Int,
-        val type: TransportType,
-        var westwardCount: Int
-    )
-    val buckets = linkedMapOf<String, Bucket>()
-    midpoints.forEach { item ->
-        val x = (item.midpoint.longitude / longitudeCell).roundToLong()
-        val y = (item.midpoint.latitude / latitudeCell).roundToLong()
-        val key = "${item.type.raw}:$x:$y"
-        val bucket = buckets[key]
-        if (bucket == null) {
-            buckets[key] = Bucket(
-                item.midpoint.latitude,
-                item.midpoint.longitude,
-                1,
-                item.type,
-                if (item.travelsWest) 1 else 0
-            )
-        } else {
-            bucket.latitude += item.midpoint.latitude
-            bucket.longitude += item.midpoint.longitude
-            bucket.count += 1
-            if (item.travelsWest) bucket.westwardCount += 1
+/** Longest trips claim screen space first, regardless of transport type. */
+private fun transportIconPoints(
+    segments: List<ReviewSegment>,
+    region: ReviewMapRegion?,
+    width: Double,
+    overview: List<ReviewTransportIconPoint>?
+): List<ReviewTransportIconPoint> {
+    if (region == null || width <= 0 || region.longitudeDelta <= 0) return emptyList()
+    val spacing = REVIEW_ICON_DIAMETER_DP * AppConfig.REVIEW_MAP_ICON_SPACING_RATIO
+    val radius = spacing * region.longitudeDelta / width
+    val latitudeScale = cos(Math.toRadians(region.centerLatitude))
+    val kept = mutableListOf<ReviewTransportIconPoint>()
+    fun keep(point: ReviewTransportIconPoint) {
+        if (kept.any {
+                val dx = it.longitude - point.longitude
+                val dy = (it.latitude - point.latitude) / latitudeScale
+                dx * dx + dy * dy < radius * radius
+            }) return
+        kept.add(point)
+    }
+    if (overview != null) {
+        for (point in overview) {
+            if (region.paddedContains(point.latitude, point.longitude)) keep(point)
         }
+        return kept
     }
-    return buckets.values.map { bucket ->
-        ReviewTransportIconPoint(
-            latitude = bucket.latitude / bucket.count,
-            longitude = bucket.longitude / bucket.count,
-            type = bucket.type,
-            travelsWest = bucket.westwardCount * 2 > bucket.count
-        )
+    for (item in segments.sortedByDescending { it.route.distance }) {
+        var best = emptyList<LatLng>()
+        var run = mutableListOf<LatLng>()
+        var length = 0.0
+        var longest = 0.0
+        val points = item.coordinates
+        for (i in 1 until points.size) {
+            val (a, b) = region.clip(points[i - 1], points[i]) ?: continue
+            if (run.lastOrNull() != a) {
+                run = mutableListOf(a)
+                length = 0.0
+            }
+            run.add(b)
+            length += kotlin.math.hypot((a.longitude - b.longitude) * latitudeScale, a.latitude - b.latitude)
+            if (length > longest) {
+                longest = length
+                best = run
+            }
+        }
+        val point = best.distanceMidpoint() ?: continue
+        keep(ReviewTransportIconPoint(point.latitude, point.longitude, item.route.type, points.travelsWest()))
     }
+    return kept
 }
 
 // endregion
@@ -753,7 +828,7 @@ private fun drawReviewMap(
                     icon = point.type.icon,
                     isDark = isDark,
                     flipped = point.travelsWest,
-                    diameterPx = (24 * density).roundToInt(),
+                    diameterPx = (REVIEW_ICON_DIAMETER_DP * density).roundToInt(),
                     iconSizePx = 12 * density,
                     strokeWidthPx = 1.5f * density,
                     accentColor = accent

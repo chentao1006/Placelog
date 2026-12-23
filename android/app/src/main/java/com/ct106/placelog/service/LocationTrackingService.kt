@@ -88,6 +88,8 @@ class LocationTrackingService : Service() {
                 private const val EXTRA_ONGOING_PLACE_ID = "ongoing_place_id"
                 private const val EXTRA_ONGOING_PLACE_NAME = "ongoing_place_name"
 
+                private val acceptedFix = MutableStateFlow<TrackingFix?>(null)
+                internal val dashboardFixes = acceptedFix.asStateFlow()
                 val stateFlow = MutableStateFlow<TrackingState>(TrackingState.Idle)
 
                 private val liveStatusState = MutableStateFlow(LiveTrackingStatus())
@@ -121,6 +123,7 @@ class LocationTrackingService : Service() {
                         }
                         runCatching { context.startService(intent) }
                                 .onFailure { context.stopService(intent) }
+                        acceptedFix.value = null
                         stateFlow.value = TrackingState.Idle
                         liveStatusState.value = LiveTrackingStatus()
                 }
@@ -196,6 +199,7 @@ class LocationTrackingService : Service() {
                 val movingSince: Date? = null,
                 val transportTypeRaw: String? = null,
                 val lastFixTime: Date? = null,
+                val altitudeMeters: Double? = null,
                 val isStationaryLowPower: Boolean = false,
                 val todayPlaceCount: Int = 0,
                 val todayMileageMeters: Double = 0.0
@@ -204,7 +208,7 @@ class LocationTrackingService : Service() {
                 val canConfirmArrival: Boolean get() = isTracking && stayStart == null
         }
 
-        private enum class LocationProfile { INITIAL, INITIAL_FALLBACK, MOVING, CONTINUOUS, LOW_POWER_WATCH, POWER_SAVING, HIGH, BALANCED }
+        private enum class LocationProfile { DASHBOARD, INITIAL, INITIAL_FALLBACK, MOVING, CONTINUOUS, LOW_POWER_WATCH, POWER_SAVING, HIGH, BALANCED }
 
         val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         private val prefs by lazy { (application as PlacelogApp).preferences }
@@ -303,6 +307,7 @@ class LocationTrackingService : Service() {
                 else TencentLocationRequest.HIGH_ACCURACY_MODE
 
         private fun desiredProfile(): LocationProfile = when {
+                acceptedFix.subscriptionCount.value > 0 -> LocationProfile.DASHBOARD
                 !hasAcquiredFirstLocation && !initialLocationAcquisitionTimedOut -> LocationProfile.INITIAL
                 !hasAcquiredFirstLocation -> LocationProfile.INITIAL_FALLBACK
                 currentAccuracyMode == "high" -> LocationProfile.HIGH
@@ -326,6 +331,7 @@ class LocationTrackingService : Service() {
                 if (!isTrackingActive) return
                 val profile = desiredProfile()
                 val (mode, interval, allowGps) = when (profile) {
+                        LocationProfile.DASHBOARD -> Triple(preciseLocationMode(), AppConfig.DASHBOARD_LOCATION_INTERVAL_MS, true)
                         LocationProfile.INITIAL -> Triple(TencentLocationRequest.HIGH_ACCURACY_MODE, 2_000L, true)
                         LocationProfile.INITIAL_FALLBACK -> Triple(TencentLocationRequest.ONLY_NETWORK_MODE, TrackingConfig.POWER_SAVING_INTERVAL_MS, false)
                         LocationProfile.HIGH -> Triple(preciseLocationMode(), 5_000L, true)
@@ -388,14 +394,7 @@ class LocationTrackingService : Service() {
                                 } else if (networkStateChanged) {
                                         applyLocationProfile(force = true)
                                 }
-                                val fix = TrackingFix(
-                                        timeMs = location.time,
-                                        latitude = location.latitude,
-                                        longitude = location.longitude,
-                                        accuracy = location.accuracy.toDouble(),
-                                        speed = location.speed.toDouble()
-                                )
-                                fixChannel.trySend(fix to addressCandidates(location))
+                                enqueueLocation(location)
                         } else {
                                 Log.e(TAG, "定位失败: $errorCode - $errorInfo (VPN/代理: $vpn)")
                                 if (networkStateChanged) applyLocationProfile(force = true)
@@ -408,11 +407,27 @@ class LocationTrackingService : Service() {
                 override fun onStatusUpdate(name: String?, status: Int, desc: String?) = Unit
                 override fun onLocationChanged(location: TencentLocation?, errorCode: Int, errorInfo: String?) {
                         if (location == null || errorCode != TencentLocation.ERROR_OK) return
-                        fixChannel.trySend(
-                                TrackingFix(location.time, location.latitude, location.longitude,
-                                        location.accuracy.toDouble(), location.speed.toDouble()) to addressCandidates(location)
-                        )
+                        enqueueLocation(location)
                 }
+        }
+
+        private fun enqueueLocation(location: TencentLocation) {
+                // Network fixes can report zero when altitude is absent. A satellite
+                // fix at sea level is valid, as are negative elevations.
+                val satellite = when (location.sourceProvider) {
+                        TencentLocation.GPS_PROVIDER, TencentLocation.BEIDOU_PROVIDER, TencentLocation.RTK_PROVIDER -> true
+                        else -> location.provider == TencentLocation.GPS_PROVIDER
+                }
+                val fix = TrackingFix(
+                        timeMs = location.time,
+                        latitude = location.latitude,
+                        longitude = location.longitude,
+                        accuracy = location.accuracy.toDouble(),
+                        speed = location.speed.toDouble(),
+                        courseDegrees = location.bearing.toDouble().takeIf { satellite && it in 0.0..<360.0 },
+                        altitudeMeters = location.altitude.takeIf { it.isFinite() && (satellite || it != 0.0) }
+                )
+                fixChannel.trySend(fix to addressCandidates(location))
         }
 
         /** Raw name candidates read on the SDK callback; matching happens in [getShortAddress]. */
@@ -432,6 +447,9 @@ class LocationTrackingService : Service() {
 
         override fun onCreate() {
                 super.onCreate()
+                serviceScope.launch {
+                        acceptedFix.subscriptionCount.collect { applyLocationProfile() }
+                }
                 activeInstance = this
                 NotificationHelper.cleanupLegacyChannels(this)
                 loadPersistedStayState()
@@ -568,6 +586,7 @@ class LocationTrackingService : Service() {
                         prefs.setPendingStayPlaceOverride(null)
                 }
                 pendingStayClear = clear
+                acceptedFix.value = null
                 stateFlow.value = TrackingState.Idle
                 liveStatusState.value = LiveTrackingStatus()
                 // stopSelfResult keeps the service alive if a newer start arrived meanwhile.
@@ -588,6 +607,7 @@ class LocationTrackingService : Service() {
                 locationClient = null
                 fixChannel.close()
                 serviceScope.cancel()
+                acceptedFix.value = null
                 stateFlow.value = TrackingState.Idle
                 liveStatusState.value = LiveTrackingStatus()
                 super.onDestroy()
@@ -614,7 +634,10 @@ class LocationTrackingService : Service() {
 
                 val previousLocation = lastLocation
                 if (previousLocation == null || fix.timeMs >= previousLocation.timeMs) lastLocation = fix
-                if (isFresh) groundSpeedMeter.accept(fix, previousLocation)
+                if (isFresh) {
+                        groundSpeedMeter.accept(fix, previousLocation)
+                        if (lastLocation === fix) acceptedFix.value = fix
+                }
                 if (isFresh) lastFreshUpdateMs = now
                 if (isFresh) completeNextPlannedStopIfArrived(fix)
 
@@ -1279,6 +1302,7 @@ class LocationTrackingService : Service() {
                         movingSince = movingSince?.let { Date(it) },
                         transportTypeRaw = transportRaw,
                         lastFixTime = last?.let { Date(it.timeMs) },
+                        altitudeMeters = last?.altitudeMeters,
                         isStationaryLowPower = isLowPower,
                         todayPlaceCount = todayPlaceCount,
                         todayMileageMeters = todayMileage

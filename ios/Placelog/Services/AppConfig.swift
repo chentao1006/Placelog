@@ -943,6 +943,13 @@ class AppConfig {
         int(forKey: "REVIEW_RANGE_CACHE_MEMORY_LIMIT_MB") * 1024 * 1024
     }
 
+    var reviewMapTrajectoryPathMaxSpan: Double { double(forKey: "REVIEW_MAP_TRAJECTORY_PATH_MAX_SPAN") }
+    var reviewMapIconSpacingRatio: Double { double(forKey: "REVIEW_MAP_ICON_SPACING_RATIO") }
+    var reviewMapRouteLimit: Int { Int(double(forKey: "REVIEW_MAP_ROUTE_LIMIT")) }
+    var reviewMapGridDivisions: Double { double(forKey: "REVIEW_MAP_GRID_DIVISIONS") }
+    var reviewMapScaleFactor: Double { double(forKey: "REVIEW_MAP_SCALE_FACTOR") }
+    var reviewMapMinNewCoverage: Double { double(forKey: "REVIEW_MAP_MIN_NEW_COVERAGE") }
+
     var reviewMapTrajectoryBaseCellDegrees: Double {
         double(forKey: "REVIEW_MAP_TRAJECTORY_BASE_CELL_DEGREES")
     }

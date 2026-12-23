@@ -16,7 +16,7 @@ const placelogPrivacy = {
       ]],
       ["3. Data storage and security", "By default, your location data is stored on your device and in your private iCloud storage. We do not upload your sensitive raw location history to our own servers, except when needed for AI processing, and it is not retained afterward.", []],
       ["4. Permissions", "The app asks for \"Always\" location access so it can keep recording your places while the screen is off or the app is running in the background.", []],
-      ["5. Third-party services", "The app may use third-party map services (such as Amap or Apple Maps) to display maps. These services may collect necessary non-identifying information under their own privacy policies.", []]
+      ["5. Third-party services", "The app may use third-party map services (such as Amap or Apple Maps) to display maps. These services may collect necessary non-identifying information under their own privacy policies. When the Android dashboard is open, it requests a forecast from MET Norway. The service receives your IP address and coordinates rounded to one decimal place.", []]
     ],
     "footer": ["© 2026 Placelog", "A way to record and understand your life."]
   },
@@ -37,7 +37,7 @@ const placelogPrivacy = {
       ]],
       ["3. 数据存储与安全", "您的位置数据默认存储在您的本地设备及您的私人 iCloud 空间中。我们不会将您的敏感原始轨迹上传至我们的私有服务器，除非是为了必要的 AI 逻辑处理（且处理后不予保留）。", []],
       ["4. 权限说明", "应用会请求“始终允许”访问位置权限，这是为了确保在屏幕关闭或应用后台运行期间，依然能为您持续记录足迹。", []],
-      ["5. 第三方服务", "本应用可能接入第三方地图服务（如高德地图或 Apple Maps）以显示地图背景。这些服务可能会根据其自身的隐私政策收集必要的非标识性信息。", []]
+      ["5. 第三方服务", "本应用可能接入第三方地图服务（如高德地图或 Apple Maps）以显示地图背景。这些服务可能会根据其自身的隐私政策收集必要的非标识性信息。 安卓仪表盘打开时会向 MET Norway 请求天气预报。该服务会收到你的 IP 地址和保留一位小数的经纬度。", []]
     ],
     "footer": ["© 2026 地方客 Placelog 开发团队", "理解自己生活的记录方式。"]
   },
@@ -58,7 +58,7 @@ const placelogPrivacy = {
       ]],
       ["3. 資料儲存與安全", "您的位置資料預設儲存在您的本機裝置及您的私人 iCloud 空間中。我們不會將您的敏感原始軌跡上傳至我們的私有伺服器，除非是為了必要的 AI 邏輯處理（且處理後不予保留）。", []],
       ["4. 權限說明", "App 會要求「永遠允許」取用位置權限，這是為了確保在螢幕關閉或 App 於背景執行期間，依然能為您持續記錄足跡。", []],
-      ["5. 第三方服務", "本 App 可能接入第三方地圖服務（如高德地圖或 Apple 地圖）以顯示地圖背景。這些服務可能會依其自身的隱私權政策收集必要的非識別性資訊。", []]
+      ["5. 第三方服務", "本 App 可能接入第三方地圖服務（如高德地圖或 Apple 地圖）以顯示地圖背景。這些服務可能會依其自身的隱私權政策收集必要的非識別性資訊。 Android 儀表板開啟時會向 MET Norway 請求天氣預報。該服務會收到你的 IP 位址與四捨五入至小數點後一位的經緯度。", []]
     ],
     "footer": ["© 2026 地方客 Placelog 開發團隊", "理解自己生活的記錄方式。"]
   },
@@ -79,7 +79,7 @@ const placelogPrivacy = {
       ]],
       ["3. データの保存とセキュリティ", "位置データは、デフォルトでお使いのデバイスと個人の iCloud ストレージに保存されます。AI 処理に必要な場合を除き、機密性の高い位置履歴の生データを当方のサーバにアップロードすることはなく、処理後に保持することもありません。", []],
       ["4. アクセス許可", "画面がオフのときや App がバックグラウンドで動作しているときも記録を続けられるよう、位置情報へのアクセスを「常に」許可するよう求めます。", []],
-      ["5. サードパーティサービス", "本 App は、地図を表示するためにサードパーティの地図サービス（Amap や Apple マップなど）を利用する場合があります。これらのサービスは、それぞれのプライバシーポリシーに基づき、個人を特定しない必要な情報を収集する場合があります。", []]
+      ["5. サードパーティサービス", "本 App は、地図を表示するためにサードパーティの地図サービス（Amap や Apple マップなど）を利用する場合があります。これらのサービスは、それぞれのプライバシーポリシーに基づき、個人を特定しない必要な情報を収集する場合があります。 Android のダッシュボードを開いている間、天気予報を取得するため、MET Norway に IP アドレスと小数第 1 位に丸めた緯度・経度が送信されます。", []]
     ],
     "footer": ["© 2026 Placelog", "自分の暮らしを記録し、理解するために。"]
   },
@@ -100,7 +100,7 @@ const placelogPrivacy = {
       ]],
       ["3. 데이터 저장 및 보안", "위치 데이터는 기본적으로 사용자의 기기와 개인 iCloud 저장 공간에 저장됩니다. AI 처리에 필요한 경우를 제외하고 민감한 원본 위치 기록을 당사 서버에 업로드하지 않으며, 처리 후에는 보관하지 않습니다.", []],
       ["4. 권한 안내", "화면이 꺼져 있거나 앱이 백그라운드에서 실행 중일 때도 계속 기록할 수 있도록 위치 접근 권한을 '항상'으로 요청합니다.", []],
-      ["5. 제3자 서비스", "앱은 지도를 표시하기 위해 제3자 지도 서비스(Amap 또는 Apple 지도 등)를 사용할 수 있습니다. 이러한 서비스는 자체 개인정보 처리방침에 따라 개인을 식별하지 않는 필요한 정보를 수집할 수 있습니다.", []]
+      ["5. 제3자 서비스", "앱은 지도를 표시하기 위해 제3자 지도 서비스(Amap 또는 Apple 지도 등)를 사용할 수 있습니다. 이러한 서비스는 자체 개인정보 처리방침에 따라 개인을 식별하지 않는 필요한 정보를 수집할 수 있습니다. Android 대시보드가 열려 있는 동안 일기예보를 받기 위해 IP 주소와 소수점 첫째 자리까지 반올림한 위도 및 경도가 MET Norway에 전송됩니다.", []]
     ],
     "footer": ["© 2026 Placelog", "나의 삶을 기록하고 이해하는 방법."]
   },
@@ -121,7 +121,7 @@ const placelogPrivacy = {
       ]],
       ["3. Speicherung und Sicherheit", "Deine Standortdaten werden standardmäßig auf deinem Gerät und in deinem privaten iCloud-Speicher gespeichert. Wir laden deinen sensiblen, unbearbeiteten Standortverlauf nicht auf unsere eigenen Server hoch, außer wenn dies für die KI-Verarbeitung erforderlich ist; danach wird er nicht gespeichert.", []],
       ["4. Berechtigungen", "Die App fragt nach dem Standortzugriff „Immer“, damit deine Orte auch bei ausgeschaltetem Bildschirm oder im Hintergrund weiter aufgezeichnet werden.", []],
-      ["5. Dienste Dritter", "Die App kann Kartendienste Dritter (z. B. Amap oder Apple Karten) nutzen, um Karten anzuzeigen. Diese Dienste können gemäß ihren eigenen Datenschutzrichtlinien notwendige, nicht identifizierende Informationen erfassen.", []]
+      ["5. Dienste Dritter", "Die App kann Kartendienste Dritter (z. B. Amap oder Apple Karten) nutzen, um Karten anzuzeigen. Diese Dienste können gemäß ihren eigenen Datenschutzrichtlinien notwendige, nicht identifizierende Informationen erfassen. Bei geöffnetem Android-Dashboard ruft die App die Wettervorhersage von MET Norway ab. Der Dienst erhält Ihre IP-Adresse und Ihre auf eine Nachkommastelle gerundeten Koordinaten.", []]
     ],
     "footer": ["© 2026 Placelog", "Dein Leben festhalten und verstehen."]
   },
@@ -142,7 +142,7 @@ const placelogPrivacy = {
       ]],
       ["3. Stockage et sécurité", "Par défaut, vos données de localisation sont stockées sur votre appareil et dans votre espace iCloud privé. Nous ne téléversons pas votre historique de localisation brut et sensible sur nos propres serveurs, sauf lorsque cela est nécessaire au traitement par l’IA, et il n’est pas conservé ensuite.", []],
       ["4. Autorisations", "L’app demande l’accès à la localisation « Toujours » afin de continuer à enregistrer vos lieux lorsque l’écran est éteint ou que l’app fonctionne en arrière-plan.", []],
-      ["5. Services tiers", "L’app peut utiliser des services de cartographie tiers (comme Amap ou Plans d’Apple) pour afficher les cartes. Ces services peuvent collecter les informations non identifiantes nécessaires conformément à leur propre politique de confidentialité.", []]
+      ["5. Services tiers", "L’app peut utiliser des services de cartographie tiers (comme Amap ou Plans d’Apple) pour afficher les cartes. Ces services peuvent collecter les informations non identifiantes nécessaires conformément à leur propre politique de confidentialité. Lorsque le tableau de bord Android est ouvert, l’application demande les prévisions à MET Norway. Le service reçoit votre adresse IP et vos coordonnées arrondies à une décimale.", []]
     ],
     "footer": ["© 2026 Placelog", "Une façon d’enregistrer et de comprendre votre vie."]
   },
@@ -163,7 +163,7 @@ const placelogPrivacy = {
       ]],
       ["3. Almacenamiento y seguridad", "De forma predeterminada, tus datos de ubicación se guardan en tu dispositivo y en tu espacio privado de iCloud. No subimos tu historial de ubicación original y sensible a nuestros propios servidores, salvo cuando es necesario para el procesamiento con IA, y no se conserva después.", []],
       ["4. Permisos", "La app solicita acceso a la ubicación «Siempre» para seguir registrando tus lugares con la pantalla apagada o mientras funciona en segundo plano.", []],
-      ["5. Servicios de terceros", "La app puede usar servicios de mapas de terceros (como Amap o Mapas de Apple) para mostrar mapas. Estos servicios pueden recopilar la información necesaria no identificativa según sus propias políticas de privacidad.", []]
+      ["5. Servicios de terceros", "La app puede usar servicios de mapas de terceros (como Amap o Mapas de Apple) para mostrar mapas. Estos servicios pueden recopilar la información necesaria no identificativa según sus propias políticas de privacidad. Con el panel de Android abierto, la aplicación solicita el pronóstico a MET Norway. El servicio recibe tu dirección IP y tus coordenadas redondeadas a un decimal.", []]
     ],
     "footer": ["© 2026 Placelog", "Una forma de registrar y entender tu vida."]
   },
@@ -184,7 +184,7 @@ const placelogPrivacy = {
       ]],
       ["3. Armazenamento e segurança", "Por padrão, seus dados de localização ficam armazenados no seu dispositivo e no seu espaço privado do iCloud. Não enviamos seu histórico de localização original e sensível aos nossos próprios servidores, exceto quando necessário para o processamento por IA, e ele não é mantido depois.", []],
       ["4. Permissões", "O app solicita acesso à localização \"Sempre\" para continuar registrando seus lugares com a tela desligada ou enquanto funciona em segundo plano.", []],
-      ["5. Serviços de terceiros", "O app pode usar serviços de mapas de terceiros (como Amap ou Mapas da Apple) para exibir mapas. Esses serviços podem coletar as informações necessárias não identificáveis de acordo com suas próprias políticas de privacidade.", []]
+      ["5. Serviços de terceiros", "O app pode usar serviços de mapas de terceiros (como Amap ou Mapas da Apple) para exibir mapas. Esses serviços podem coletar as informações necessárias não identificáveis de acordo com suas próprias políticas de privacidade. Com o painel do Android aberto, o app solicita a previsão do tempo ao MET Norway. O serviço recebe seu endereço IP e suas coordenadas arredondadas para uma casa decimal.", []]
     ],
     "footer": ["© 2026 Placelog", "Uma forma de registrar e entender sua vida."]
   }

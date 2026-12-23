@@ -19,15 +19,36 @@ private extension MKCoordinateRegion {
     }
 }
 
-/// Review-map transport data, exactly as the review map has always drawn it,
-/// but computed in background tasks and only read by the view.
+/// Background route selection shared by the review map and its snapshot.
 private struct DFKReviewTransportGeometry {
     struct Route {
         let segment: TransportLineSegment
-        let minLatitude: Double
-        let maxLatitude: Double
-        let minLongitude: Double
-        let maxLongitude: Double
+        let bounds: DFKCoordinateBounds
+        let type: TransportType
+        let travelsWest: Bool
+        let distance: Double
+    }
+
+    struct Scale {
+        let divisions, minimumCoverage, detailSpan: Double
+        let limit: Int
+        let baseCell, factor: Double
+
+        func overviewCell(in region: MKCoordinateRegion) -> Double? {
+            let span = max(region.span.latitudeDelta, region.span.longitudeDelta)
+            guard span > detailSpan else { return nil }
+            let adaptive = max(baseCell, span / divisions)
+            return baseCell * pow(factor, ceil(log(adaptive / baseCell) / log(factor)))
+        }
+
+        init(config: AppConfig) {
+            baseCell = config.reviewMapTrajectoryBaseCellDegrees
+            factor = config.reviewMapScaleFactor
+            limit = config.reviewMapRouteLimit
+            divisions = config.reviewMapGridDivisions
+            minimumCoverage = config.reviewMapMinNewCoverage
+            detailSpan = config.reviewMapTrajectoryPathMaxSpan
+        }
     }
 
     struct Midpoint {
@@ -57,13 +78,13 @@ private struct DFKReviewTransportGeometry {
         private var cell: Double?
         private var routes: [Int: PreparedRoute] = [:]
 
-        func value(for cell: Double, layers: [BrowseMapPreferences.StrokeLayer]) -> [Int: PreparedRoute] {
+        func value(for cell: Double?, layers: [BrowseMapPreferences.StrokeLayer]) -> [Int: PreparedRoute] {
             lock.lock()
             defer { lock.unlock() }
             return self.cell == cell && self.layers == layers ? routes : [:]
         }
 
-        func store(_ routes: [Int: PreparedRoute], cell: Double, layers: [BrowseMapPreferences.StrokeLayer]) {
+        func store(_ routes: [Int: PreparedRoute], cell: Double?, layers: [BrowseMapPreferences.StrokeLayer]) {
             lock.lock()
             defer { lock.unlock() }
             guard !Task.isCancelled else { return }
@@ -76,7 +97,6 @@ private struct DFKReviewTransportGeometry {
     var key: String?
     /// Routes with the same shape drawn once, with their bounds for culling.
     var routes: [Route] = []
-    var segments: [TransportLineSegment] = []
     var midpoints: [Midpoint] = []
     private let scaleCache = ScaleCache()
 
@@ -120,8 +140,8 @@ private struct DFKReviewTransportGeometry {
                 var bounds = DFKCoordinateBounds()
                 bounds.add(contentsOf: coordinates)
                 geometry.routes.append(.init(
-                    segment: segment, minLatitude: bounds.minLatitude, maxLatitude: bounds.maxLatitude,
-                    minLongitude: bounds.minLongitude, maxLongitude: bounds.maxLongitude
+                    segment: segment, bounds: bounds, type: transport.currentType,
+                    travelsWest: display.travelsWest, distance: transport.distance
                 ))
             }
         }
@@ -131,7 +151,6 @@ private struct DFKReviewTransportGeometry {
             if $0.segment.isDashed != $1.segment.isDashed { return !$0.segment.isDashed }
             return $0.segment.coordinates.count > $1.segment.coordinates.count
         }
-        geometry.segments = geometry.routes.map(\.segment)
         return geometry
     }
 
@@ -147,40 +166,52 @@ private struct DFKReviewTransportGeometry {
         )
     }
 
-    /// Prepare continuous routes once per scale, then only cull on a pan.
-    func visibleSegments(in region: MKCoordinateRegion, baseCell: Double, layers: [BrowseMapPreferences.StrokeLayer]) -> [BrowseRouteBatch.Line] {
+    /// Rank by visible coverage, never by the number of GPS samples.
+    /// The grid selects whole records only. A repeated crossing cannot create overlays.
+    private func detailSelection(in region: MKCoordinateRegion, scale: Scale) -> [Int] {
+        let span = max(region.span.latitudeDelta, region.span.longitudeDelta)
+        guard span > 0 else { return [] }
+        let cell = span / scale.divisions
         let bounds = Self.paddedBounds(region)
-        let adaptiveCell = max(baseCell, max(region.span.latitudeDelta, region.span.longitudeDelta) / 110)
-        let level = adaptiveCell > baseCell ? Int(ceil(log(adaptiveCell / baseCell) / log(1.6))) : 0
-        let cell = baseCell * pow(1.6, Double(level))
-        var cached = scaleCache.value(for: cell, layers: layers)
-        var lines: [BrowseRouteBatch.Line] = []
-        var drawnEdges: Set<CellEdge> = []
-        for (index, route) in routes.enumerated() {
+        var candidates: [(index: Int, tiles: Set<Int>)] = []
+        let stride = Int(scale.divisions) + 2
+        for (i, route) in routes.enumerated() {
             guard !Task.isCancelled else { return [] }
-            guard route.maxLatitude >= bounds.minLatitude, route.minLatitude <= bounds.maxLatitude,
-                  route.maxLongitude >= bounds.minLongitude, route.minLongitude <= bounds.maxLongitude else { continue }
-            // Reject a repeated sub-cell trip before scanning its points or allocating overlays.
-            let x = Int((route.minLongitude / cell).rounded())
-            let y = Int((route.minLatitude / cell).rounded())
-            if x == Int((route.maxLongitude / cell).rounded()),
-               y == Int((route.maxLatitude / cell).rounded()),
-               drawnEdges.contains(CellEdge(fromX: x, fromY: y, toX: x, toY: y, isDashed: route.segment.isDashed)) {
-                continue
+            guard !route.segment.isDashed,
+                  route.bounds.maxLatitude >= bounds.minLatitude, route.bounds.minLatitude <= bounds.maxLatitude,
+                  route.bounds.maxLongitude >= bounds.minLongitude, route.bounds.minLongitude <= bounds.maxLongitude else { continue }
+            var tiles = Set<Int>()
+            let points = route.segment.coordinates
+            let inside = region.contains(route.bounds)
+            for j in points.indices.dropFirst() {
+                if Task.isCancelled { return [] }
+                let start = points[j - 1], end = points[j]
+                let piece = inside ? (start, end) : [CLLocationCoordinate2D].clipped(start, end, in: region)
+                guard let (a, b) = piece else { continue }
+                let dx = (b.longitude - a.longitude) / cell
+                let dy = (b.latitude - a.latitude) / cell
+                let steps = max(1, Int(ceil(max(abs(dx), abs(dy)))))
+                let x = (a.longitude - region.center.longitude) / cell
+                let y = (a.latitude - region.center.latitude) / cell
+                for k in 0...steps {
+                    let t = Double(k) / Double(steps)
+                    tiles.insert(Int(floor(y + dy * t)) * stride + Int(floor(x + dx * t)))
+                }
             }
-            let prepared: PreparedRoute
-            if let existing = cached[index] {
-                prepared = existing
-            } else {
-                prepared = prepare(route, cell: cell, layers: layers)
-                cached[index] = prepared
-            }
-            guard !prepared.edges.isSubset(of: drawnEdges) else { continue }
-            drawnEdges.formUnion(prepared.edges)
-            lines.append(prepared.line)
+            if !tiles.isEmpty { candidates.append((i, tiles)) }
         }
-        scaleCache.store(cached, cell: cell, layers: layers)
-        return lines
+        candidates.sort { $0.tiles.count > $1.tiles.count }
+        var covered = Set<Int>()
+        var selected: [Int] = []
+        for candidate in candidates {
+            guard !Task.isCancelled else { return [] }
+            let added = candidate.tiles.reduce(0) { $0 + (covered.contains($1) ? 0 : 1) }
+            guard Double(added) >= scale.minimumCoverage * Double(candidate.tiles.count) else { continue }
+            selected.append(candidate.index)
+            covered.formUnion(candidate.tiles)
+            if selected.count >= scale.limit { break }
+        }
+        return selected
     }
 
     private func prepare(_ route: Route, cell: Double, layers: [BrowseMapPreferences.StrokeLayer]) -> PreparedRoute {
@@ -220,43 +251,66 @@ private struct DFKReviewTransportGeometry {
         )
     }
 
-    /// Longest routes claim nearby same-type icon positions first, using
-    /// the same screen-space rule as the footprint map. Snapshot drawing
-    /// performs its own merge after projecting into the snapshot's size.
-    func iconPoints(in region: MKCoordinateRegion, culls: Bool, viewWidth: CGFloat, diameter: CGFloat) -> [DFKTransportIconPoint] {
-        let bounds = Self.paddedBounds(region)
+    func render(in region: MKCoordinateRegion, scale: Scale, layers: [BrowseMapPreferences.StrokeLayer],
+                viewWidth: CGFloat, diameter: CGFloat) -> (lines: [BrowseRouteBatch.Line], icons: [DFKTransportIconPoint]) {
+        let cell = scale.overviewCell(in: region)
+        let cached = scaleCache.value(for: cell, layers: layers)
+        var next: [Int: PreparedRoute] = [:]
+        var lines: [BrowseRouteBatch.Line] = []
         var kept: [DFKTransportIconPoint] = []
-        for index in midpoints.indices {
-            guard !Task.isCancelled else { return [] }
-            let midpoint = midpoints[index]
-            let coordinate: CLLocationCoordinate2D
-            if culls {
-                guard midpoint.bounds.maxLatitude >= bounds.minLatitude && midpoint.bounds.minLatitude <= bounds.maxLatitude &&
-                        midpoint.bounds.maxLongitude >= bounds.minLongitude && midpoint.bounds.minLongitude <= bounds.maxLongitude else { continue }
-                if region.contains(midpoint.bounds) {
-                    coordinate = midpoint.coordinate
-                } else {
-                    guard let visible = midpoint.coordinates.visibleDistanceMidpoint(in: region) else { continue }
-                    coordinate = visible
+        if let cell {
+            // Original overview: inferred and observed edges have separate identities.
+            let bounds = Self.paddedBounds(region)
+            var drawnEdges = Set<CellEdge>()
+            for (index, route) in routes.enumerated() {
+                guard !Task.isCancelled else { return ([], []) }
+                guard route.bounds.maxLatitude >= bounds.minLatitude, route.bounds.minLatitude <= bounds.maxLatitude,
+                      route.bounds.maxLongitude >= bounds.minLongitude, route.bounds.minLongitude <= bounds.maxLongitude else { continue }
+                // Skip repeated sub-cell trips before allocating MapKit overlays.
+                let x = Int((route.bounds.minLongitude / cell).rounded())
+                let y = Int((route.bounds.minLatitude / cell).rounded())
+                if x == Int((route.bounds.maxLongitude / cell).rounded()),
+                   y == Int((route.bounds.maxLatitude / cell).rounded()),
+                   drawnEdges.contains(CellEdge(fromX: x, fromY: y, toX: x, toY: y, isDashed: route.segment.isDashed)) {
+                    continue
                 }
-            } else {
-                coordinate = midpoint.coordinate
+                let prepared = cached[index] ?? prepare(route, cell: cell, layers: layers)
+                guard !prepared.edges.isSubset(of: drawnEdges) else { continue }
+                drawnEdges.formUnion(prepared.edges)
+                next[index] = prepared
+                lines.append(prepared.line)
             }
-            kept.append(DFKTransportIconPoint(
-                id: "\(midpoint.type.rawValue):\(index)",
-                coordinate: coordinate,
-                type: midpoint.type,
-                travelsWest: midpoint.travelsWest
-            ))
+            for (index, trip) in midpoints.enumerated() {
+                guard !Task.isCancelled else { return ([], []) }
+                guard trip.bounds.maxLatitude >= bounds.minLatitude, trip.bounds.minLatitude <= bounds.maxLatitude,
+                      trip.bounds.maxLongitude >= bounds.minLongitude, trip.bounds.minLongitude <= bounds.maxLongitude else { continue }
+                let point = region.contains(trip.bounds) ? trip.coordinate : trip.coordinates.visibleDistanceMidpoint(in: region)
+                guard let point else { continue }
+                kept.append(.init(id: "trip-\(index)", coordinate: point, type: trip.type, travelsWest: trip.travelsWest))
+            }
+        } else {
+            let selected = detailSelection(in: region, scale: scale)
+            for index in selected.sorted(by: { routes[$0].distance > routes[$1].distance }) {
+                guard !Task.isCancelled else { return ([], []) }
+                let route = routes[index]
+                let points = route.segment.coordinates
+                let prepared = cached[index] ?? PreparedRoute(line: .init(
+                    polyline: MKPolyline(coordinates: points, count: points.count), dashed: false, layers: layers), edges: [])
+                next[index] = prepared
+                lines.append(prepared.line)
+                guard let point = points.visibleDistanceMidpoint(in: region) else { continue }
+                kept.append(.init(id: "segment-\(index)", coordinate: point, type: route.type, travelsWest: route.travelsWest))
+            }
         }
+        scaleCache.store(next, cell: cell, layers: layers)
         let indices = MapTransportIconMerge.keptIndices(
             coordinates: kept.map(\.coordinate),
-            types: kept.map(\.type.rawValue),
+            types: nil,
             region: region,
             viewWidth: viewWidth,
             diameter: diameter
         )
-        return indices.map { kept[$0] }
+        return (lines, indices.map { kept[$0] })
     }
 }
 
@@ -928,7 +982,8 @@ private struct DFKMapSnapshotDrawing {
     let placeCircles: [DFKMapPlaceCircle]
     let usesReviewTransportOverview: Bool
     let segments: [TransportLineSegment]
-    let iconPoints: [DFKTransportIconPoint]
+    let reviewGeometry: DFKReviewTransportGeometry
+    let reviewScale: DFKReviewTransportGeometry.Scale
     let annotationTransports: [DFKMapTransportDisplay]
     let footprintMarkers: [(coordinate: CLLocationCoordinate2D, image: UIImage)]
     let heatmapPoints: [DFKMapView.HeatmapPoint]
@@ -970,23 +1025,33 @@ private struct DFKMapSnapshotDrawing {
             ctx.cgContext.setLineCap(.round)
             ctx.cgContext.setLineJoin(.round)
 
-            for segment in segments {
-                guard segment.coordinates.count >= 2 else { continue }
+            func drawRoute(_ coordinates: [CLLocationCoordinate2D], dashed: Bool) {
+                guard coordinates.count >= 2 else { return }
                 let path = UIBezierPath()
-                for (index, coordinate) in segment.coordinates.enumerated() {
+                for (index, coordinate) in coordinates.enumerated() {
                     let point = snapshot.point(for: coordinate)
                     if index == 0 { path.move(to: point) } else { path.addLine(to: point) }
                 }
-                preferences.draw(path, baseWidth: segment.isDashed ? 1 : 2.5,
-                                 dash: segment.isDashed ? [4, 4] : [],
-                                 baseAlpha: segment.isDashed ? 0.4 : 0.65, baseColor: themeColor)
+                preferences.draw(path, baseWidth: dashed ? 1 : 2.5,
+                                 dash: dashed ? [4, 4] : [],
+                                 baseAlpha: dashed ? 0.4 : 0.65, baseColor: themeColor)
             }
             let transportColor = preferences.colorHex.isEmpty ? themeColor : UIColor(preferences.color())
+            if !usesReviewTransportOverview {
+                for segment in segments { drawRoute(segment.coordinates, dashed: segment.isDashed) }
+            }
             if usesReviewTransportOverview {
+                let drawing = reviewGeometry.render(in: region, scale: reviewScale, layers: [.route], viewWidth: 0, diameter: 24)
+                for line in drawing.lines {
+                    let count = line.polyline.pointCount
+                    var coordinates = Array(repeating: CLLocationCoordinate2D(), count: count)
+                    line.polyline.getCoordinates(&coordinates, range: NSRange(location: 0, length: count))
+                    drawRoute(coordinates, dashed: line.dashed)
+                }
+                let iconPoints = drawing.icons
                 let keptIcons = MapTransportIconMerge.keptIndices(
                     points: iconPoints.map { snapshot.point(for: $0.coordinate) },
-                    types: iconPoints.map(\.type.rawValue),
-                    diameter: 24
+                    types: nil, diameter: 24
                 )
                 for iconPoint in keptIcons.map({ iconPoints[$0] }) {
                     let point = snapshot.point(for: iconPoint.coordinate)
@@ -1792,11 +1857,6 @@ struct DFKMapView: View {
         condensesTransportOverview && clustersPlacesByMapScale
     }
 
-    private var renderedTransportSegments: [TransportLineSegment] {
-        guard usesReviewTransportOverview else { return mapContent.transportSegments }
-        return reviewTransportGeometry.segments
-    }
-
     private var reviewTransportGeometryKey: String {
         guard usesReviewTransportOverview else { return "off" }
         return mapContent.key.map { String($0) } ?? "pending"
@@ -1839,30 +1899,25 @@ struct DFKMapView: View {
               let region = transportVisibleRegion ?? placeClusterRegion else { return }
         let geometry = reviewTransportGeometry
         let layers = BrowseMapSettings.shared.value.strokeLayers
-        let baseCell = AppConfig.shared.reviewMapTrajectoryBaseCellDegrees
+        let scale = DFKReviewTransportGeometry.Scale(config: AppConfig.shared)
         let previous = reviewRoutes
-        let lineTask = Task.detached(priority: .userInitiated) {
-            let lines = geometry.visibleSegments(in: region, baseCell: baseCell, layers: layers)
-            guard !lines.elementsEqual(previous.lines, by: { $0.polyline === $1.polyline }) else { return previous }
-            return BrowseRouteBatch(lines: lines)
+        let viewWidth = transportMapWidth
+        let diameter = RouteTransportMarker.diameter
+        let task = Task.detached(priority: .userInitiated) {
+            let (lines, icons) = geometry.render(in: region, scale: scale, layers: layers,
+                                                 viewWidth: viewWidth, diameter: diameter)
+            let batch = lines.elementsEqual(previous.lines, by: { $0.polyline === $1.polyline })
+                ? previous : BrowseRouteBatch(lines: lines)
+            return (batch, icons)
         }
-        let culls = isInteractive && transportVisibleRegion != nil
-        let viewWidth = isInteractive ? transportMapWidth : 0
-        let diameter = transportIconSize
-        let iconTask = Task.detached(priority: .userInitiated) {
-            geometry.iconPoints(in: region, culls: culls, viewWidth: viewWidth, diameter: diameter)
-        }
-        await withTaskCancellationHandler {
-            let lines = await lineTask.value
-            guard !Task.isCancelled, geometry.key == reviewTransportGeometry.key else { return }
-            if lines !== previous { reviewRoutes = lines }
-            let icons = await iconTask.value
-            guard !Task.isCancelled, geometry.key == reviewTransportGeometry.key else { return }
-            reviewTransportIcons = icons
+        let (batch, icons) = await withTaskCancellationHandler {
+            await task.value
         } onCancel: {
-            lineTask.cancel()
-            iconTask.cancel()
+            task.cancel()
         }
+        guard !Task.isCancelled, geometry.key == reviewTransportGeometry.key else { return }
+        if batch !== previous { reviewRoutes = batch }
+        reviewTransportIcons = icons
     }
 
     private var renderedTransportAnnotationItems: [DFKMapTransportDisplay] {
@@ -1880,7 +1935,7 @@ struct DFKMapView: View {
     }
 
     /// Moves each transport icon to the middle of the visible part of its
-    /// route and merges nearby same-type icons, off the main thread.
+    /// route and merges nearby icons, off the main thread.
     private func refreshVisibleTransportMidpoints() async {
         guard isInteractive, !usesReviewTransportOverview, let region = transportVisibleRegion else {
             visibleTransportMidpoints = [:]
@@ -2933,7 +2988,7 @@ struct DFKMapView: View {
         let styleKey = preferences == BrowseMapPreferences() ? schemeKey : "\(colorScheme)-\(preferences.cacheKey)"
         let insetKey = "inset:\(Int(topContentInset.rounded())):\(Int(bottomContentInset.rounded()))"
         let routeStyleKey = usesReviewTransportOverview
-            ? "review-routes-share-style-v3:\(reviewTransportGeometry.key ?? "pending"):\(reviewTransportIcons.count)"
+            ? "review-routes-share-style-v7:\(reviewTransportGeometry.key ?? "pending"):\(reviewTransportIcons.count)"
             : "standard-transport-routes-dashed-v3"
         if let timelineUpdateIdentifier {
             return [
@@ -3144,8 +3199,9 @@ struct DFKMapView: View {
             deepRedColor: UIColor(Color.dfkDeepRed),
             placeCircles: mapContent.snapshotPlaceCircles,
             usesReviewTransportOverview: usesReviewTransportOverview,
-            segments: renderedTransportSegments,
-            iconPoints: displayedTransportIconPoints,
+            segments: mapContent.transportSegments,
+            reviewGeometry: reviewTransportGeometry,
+            reviewScale: .init(config: AppConfig.shared),
             annotationTransports: renderedTransportAnnotationItems,
             footprintMarkers: renderedFootprintMarkers,
             heatmapPoints: heatmapPoints,
@@ -3903,7 +3959,7 @@ private final class MapImageAnnotation: NSObject, MKAnnotation {
     dynamic var coordinate: CLLocationCoordinate2D
     var image: UIImage
     let centerOffset: CGPoint
-    /// A transport icon hidden behind a nearby same-type icon.
+    /// A transport icon hidden behind a nearby icon.
     var isMerged = false
 
     init(coordinate: CLLocationCoordinate2D, kind: Kind, image: UIImage, centerOffset: CGPoint = .zero) {
@@ -3971,13 +4027,15 @@ extension View {
 /// Nearby same-type transport icons are shown as one at the configured spacing.
 enum MapTransportIconMerge {
     /// Indices of the icons to draw, in input order: an icon is dropped when
-    /// it is within the configured diameter ratio of a kept same-type icon.
-    static func keptIndices(points: [CGPoint], types: [String], diameter: CGFloat) -> [Int] {
-        let mergeDistance = diameter * CGFloat(AppConfig.shared.mapTransportIconMergeDiameterRatio)
+    /// it is within the configured diameter ratio of a kept icon. Review passes nil to merge across types.
+    static func keptIndices(points: [CGPoint], types: [String]?, diameter: CGFloat) -> [Int] {
+        let config = AppConfig.shared
+        let ratio = types == nil ? config.reviewMapIconSpacingRatio : config.mapTransportIconMergeDiameterRatio
+        let mergeDistance = diameter * CGFloat(ratio)
         var kept: [Int] = []
         for index in points.indices {
             let isNearby = kept.contains { other in
-                types[other] == types[index] &&
+                (types == nil || types?[other] == types?[index]) &&
                     hypot(points[other].x - points[index].x, points[other].y - points[index].y) < mergeDistance
             }
             if !isNearby { kept.append(index) }
@@ -3989,7 +4047,7 @@ enum MapTransportIconMerge {
     /// Pure map-point math, so it runs off the main thread.
     static func keptIndices(
         coordinates: [CLLocationCoordinate2D],
-        types: [String],
+        types: [String]?,
         region: MKCoordinateRegion,
         viewWidth: CGFloat,
         diameter: CGFloat
@@ -4089,6 +4147,42 @@ extension Array where Element == CLLocationCoordinate2D {
         return self[count / 2]
     }
     
+    // Liang–Barsky clipping of one segment; endpoints left untouched are
+    // returned exactly so consecutive pieces join into one run.
+    static func clipped(_ a: CLLocationCoordinate2D, _ b: CLLocationCoordinate2D, in region: MKCoordinateRegion) -> (CLLocationCoordinate2D, CLLocationCoordinate2D)? {
+        let minLatitude = region.center.latitude - region.span.latitudeDelta / 2
+        let maxLatitude = region.center.latitude + region.span.latitudeDelta / 2
+        let minLongitude = region.center.longitude - region.span.longitudeDelta / 2
+        let maxLongitude = region.center.longitude + region.span.longitudeDelta / 2
+        if Swift.max(a.longitude, b.longitude) < minLongitude || Swift.min(a.longitude, b.longitude) > maxLongitude ||
+            Swift.max(a.latitude, b.latitude) < minLatitude || Swift.min(a.latitude, b.latitude) > maxLatitude { return nil }
+        let dx = b.longitude - a.longitude
+        let dy = b.latitude - a.latitude
+        var t0 = 0.0
+        var t1 = 1.0
+        for (p, q) in [(-dx, a.longitude - minLongitude), (dx, maxLongitude - a.longitude),
+                       (-dy, a.latitude - minLatitude), (dy, maxLatitude - a.latitude)] {
+            if p == 0 {
+                if q < 0 { return nil }
+                continue
+            }
+            let r = q / p
+            if p < 0 {
+                if r > t1 { return nil }
+                t0 = Swift.max(t0, r)
+            } else {
+                if r < t0 { return nil }
+                t1 = Swift.min(t1, r)
+            }
+        }
+        func point(_ t: Double) -> CLLocationCoordinate2D {
+            if t == 0 { return a }
+            if t == 1 { return b }
+            return CLLocationCoordinate2D(latitude: a.latitude + dy * t, longitude: a.longitude + dx * t)
+        }
+        return (point(t0), point(t1))
+    }
+
     /// 路线在可见范围内的距离中点：把路线裁到范围内，取最长一段连续可见路线的
     /// 中点，让交通图标始终落在屏幕内的线条中间。整条路线可见时等同于
     /// `distanceMidpoint`；完全不可见时返回 nil。
@@ -4102,36 +4196,6 @@ extension Array where Element == CLLocationCoordinate2D {
                   first.latitude >= minLatitude, first.latitude <= maxLatitude,
                   first.longitude >= minLongitude, first.longitude <= maxLongitude else { return nil }
             return first
-        }
-
-        // Liang–Barsky clipping of one segment; endpoints left untouched are
-        // returned exactly so consecutive pieces join into one run.
-        func clipped(_ a: CLLocationCoordinate2D, _ b: CLLocationCoordinate2D) -> (CLLocationCoordinate2D, CLLocationCoordinate2D)? {
-            let dx = b.longitude - a.longitude
-            let dy = b.latitude - a.latitude
-            var t0 = 0.0
-            var t1 = 1.0
-            for (p, q) in [(-dx, a.longitude - minLongitude), (dx, maxLongitude - a.longitude),
-                           (-dy, a.latitude - minLatitude), (dy, maxLatitude - a.latitude)] {
-                if p == 0 {
-                    if q < 0 { return nil }
-                    continue
-                }
-                let r = q / p
-                if p < 0 {
-                    if r > t1 { return nil }
-                    t0 = Swift.max(t0, r)
-                } else {
-                    if r < t0 { return nil }
-                    t1 = Swift.min(t1, r)
-                }
-            }
-            func point(_ t: Double) -> CLLocationCoordinate2D {
-                if t == 0 { return a }
-                if t == 1 { return b }
-                return CLLocationCoordinate2D(latitude: a.latitude + dy * t, longitude: a.longitude + dx * t)
-            }
-            return (point(t0), point(t1))
         }
 
         func length(_ run: [CLLocationCoordinate2D]) -> Double {
@@ -4153,7 +4217,7 @@ extension Array where Element == CLLocationCoordinate2D {
             }
         }
         for index in 0..<(count - 1) {
-            guard let piece = clipped(self[index], self[index + 1]) else {
+            guard let piece = Self.clipped(self[index], self[index + 1], in: region) else {
                 closeRun()
                 run = []
                 continue

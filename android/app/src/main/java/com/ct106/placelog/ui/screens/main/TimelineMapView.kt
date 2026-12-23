@@ -87,7 +87,6 @@ private class TimelineMapHolder {
     var lastFollowRequest: Int = 0
     var lastPlaybackRequest: Int = 0
     var lastUser: LatLng? = null
-    var lastDark: Boolean? = null
     var lastBottomPadding: Int = -1
     var lastFitSize = IntSize.Zero
     var ownsFit = false
@@ -250,11 +249,6 @@ fun TimelineMapView(
                 override fun onMapStable() {}
             })
         }
-        if (holder.lastDark != isDark) {
-            holder.lastDark = isDark
-            map.mapType = if (isDark) TencentMap.MAP_TYPE_DARK else TencentMap.MAP_TYPE_NORMAL
-        }
-
         val current = prepared
         val needsRedraw = current != null && holder.lastPrepared !== current
         if (needsRedraw && current != null) {
@@ -362,7 +356,7 @@ internal fun timelinePlaybackDelays(times: List<Long?>): List<Long> {
     } + fallback
 }
 
-private fun applyFit(
+internal fun applyFit(
     map: TencentMap,
     view: TextureMapView,
     fit: TimelineCameraFit,

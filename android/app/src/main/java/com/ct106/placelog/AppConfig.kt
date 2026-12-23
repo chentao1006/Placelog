@@ -39,6 +39,7 @@ data class RawDeletionPeriod(
 /** 对应 iOS 的 Config.plist + AppConfig.swift 所有算法阈值与服务配置集中在此处 */
 object AppConfig {
     const val WORLD_MAP_STYLE = "https://tiles.openfreemap.org/styles/liberty"
+    const val WORLD_MAP_DARK_STYLE = "https://tiles.openfreemap.org/styles/dark"
     const val WORLD_MAP_TILE_TIMEOUT_MS = 15_000L
     const val WORLD_MAP_TILE_VERSION = 2
     const val WORLD_MAP_CACHE_BLOCKS = 4
@@ -72,6 +73,16 @@ object AppConfig {
     const val TRIP_PLAN_ARRIVAL_RADIUS_METERS = 200.0
     const val TRIP_PLAN_ARRIVAL_CHECK_INTERVAL_SECONDS = 15.0
 
+    // Trip POI settings mirror iOS Config.plist, with distance in metres.
+    const val TRIP_POPULAR_RADIUS_METERS = 15_000
+    const val NEARBY_POI_PAGE_SIZE = 30
+    const val TRIP_POPULAR_LIMIT = NEARBY_POI_PAGE_SIZE
+    const val TRIP_POPULAR_TENCENT_QUERY = "旅游景点"
+    const val TRIP_POPULAR_OSM_QUERY = "[tourism=attraction]"
+    const val TRIP_POI_TIMEOUT_SECONDS = 20L
+    const val NOMINATIM_SEARCH_URL = "https://nominatim.openstreetmap.org/search"
+    const val NOMINATIM_INTERVAL_MS = 1_000L
+    const val NOMINATIM_CONTACT = "support@ct106.com"
     val PHOTON_URL = BuildConfig.PHOTON_URL
     // Tencent place suggestions reject larger pages (status 348).
     const val PLACE_SUGGESTION_PAGE_SIZE = 20
@@ -230,7 +241,29 @@ object AppConfig {
     const val ROUTE_VIDEO_FOLLOW_SPAN_MULTIPLIER = 2.0
     const val ROUTE_VIDEO_OVERVIEW_MINIMUM_SPAN = 0.008
     const val ROUTE_VIDEO_FOLLOW_MINIMUM_SPAN = 0.006
+    // TripView significantVisiblePlanItemIDs / significantVisibleCompactPlanItemIDs
+    const val PLAN_EDGE_DP = 8
+    const val PLAN_VISIBLE_FRACTION = 0.3f
+    val PLAN_VISIBLE_HEIGHT_DP = 16..44
+    val PLAN_VISIBLE_WIDTH_DP = 24..60
+    const val PLAN_FIT_DELAY_MS = 120L
+    const val PLAN_COMPACT_FIT_DELAY_MS = 80L
     const val TIMELINE_MAP_SINGLE_POINT_SPAN_METERS = 150f
+    const val DASHBOARD_LOCATION_INTERVAL_MS = 1_000L
+    const val DASHBOARD_SPEED_REFRESH_MS = 100L
+    const val DASHBOARD_MOTION_INTERVAL_US = 40_000
+    const val DASHBOARD_SPEED_FILTER_MS = 500L
+    const val DASHBOARD_MOTION_DECAY_SECONDS = 0.35
+    const val DASHBOARD_MAX_MOTION_ACCELERATION_MPS2 = 8.0
+
+    // iOS DASHBOARD_WEATHER_REFRESH_SECONDS, expressed in milliseconds.
+    const val DASHBOARD_WEATHER_REFRESH_MS = 900_000L
+    const val DASHBOARD_WEATHER_RETRY_MS = 60_000L
+    const val DASHBOARD_WEATHER_COORDINATE_DECIMALS = 1
+    const val DASHBOARD_WEATHER_CACHE_BYTES = 4L * 1024 * 1024
+    const val DASHBOARD_WEATHER_URL = "https://api.met.no/weatherapi/locationforecast/2.0/compact"
+    const val DASHBOARD_WEATHER_LICENSE = "https://api.met.no/doc/TermsOfService#attribution"
+
     /** Matches iOS DASHBOARD_RESUME_SECONDS: resume following after a map pan. */
     const val DASHBOARD_FOLLOW_RESUME_MS = 10_000L
 
@@ -300,17 +333,24 @@ object AppConfig {
     const val REVIEW_MEMORY_FREQUENT_VISIT_MIN_COUNT = 3
     const val REVIEW_MEMORY_UNUSUAL_DURATION_RATIO = 2.0
     const val REVIEW_MEMORY_MINIMUM_SCORE = 3.0
-    const val REVIEW_MEMORY_MAXIMUM_COUNT = 6
+    const val REVIEW_MEMORY_DAILY_VARIETY_MIN_COUNT = 3
+    const val REVIEW_MEMORY_BUSY_DAY_MIN_LEGS = 6
+    const val REVIEW_MEMORY_BUSY_DAY_MAX_STAY_SECONDS = 3600.0
+    const val REVIEW_MEMORY_MAXIMUM_COUNT = 10
     /** 大卡照片轮播间隔与动画时长（秒） */
     const val REVIEW_MEMORY_CAROUSEL_INTERVAL = 4.0
     const val REVIEW_MEMORY_CAROUSEL_ANIMATION_DURATION = 0.8
     /** 单日远行距离 / 单日步行距离（米）/ 单日交通方式种类数 */
     const val REVIEW_MEMORY_TRAVEL_DISTANCE_MIN = 10000.0
     const val REVIEW_MEMORY_WALK_DISTANCE_MIN = 3000.0
-    const val REVIEW_MEMORY_DIVERSE_TRANSPORT_MIN_COUNT = 2
+    const val REVIEW_MEMORY_DIVERSE_TRANSPORT_MIN_COUNT = 4
     /** 回顾页首次进入时，足迹数不超过此值则介绍从照片补充过去足迹 */
     const val REVIEW_PHOTO_IMPORT_SUGGESTION_MAX_FOOTPRINTS = 10
     /** 回顾地图轨迹点：初始融合网格（经纬度）与最终最大绘制点数 */
+    const val REVIEW_MAP_ICON_SPACING_RATIO = 2.5
+    const val REVIEW_MAP_ROUTE_LIMIT = 24
+    const val REVIEW_MAP_GRID_DIVISIONS = 110.0
+    const val REVIEW_MAP_MIN_NEW_COVERAGE = 0.5
     const val REVIEW_MAP_TRAJECTORY_BASE_CELL_DEGREES = 0.0003
     const val REVIEW_MAP_TRAJECTORY_MAX_DRAW_POINTS = 450
     /** 放大到此经纬跨度以内时，改为显示当前区域内的真实实线路径 */

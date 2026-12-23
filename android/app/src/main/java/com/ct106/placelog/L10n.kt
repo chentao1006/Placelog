@@ -106,6 +106,11 @@ object AppLanguage {
     fun flagEmoji(countryCode: String): String =
         countryCode.uppercase(Locale.ROOT).map { String(Character.toChars(127397 + it.code)) }.joinToString("")
 
+    fun countText(count: Int, unit: String): String =
+        if (locale.language in setOf("zh", "ja", "ko")) "$count$unit" else "$count $unit"
+
+    val listSeparator: String get() = if (locale.language in setOf("zh", "ja")) "、" else ", "
+
     /** 按当前语言生成日期格式，替代写死的 "M月d日" 等中文模式。skeleton 如 "MMMd"、"yMMMdEEEE"。 */
     fun dateFormat(skeleton: String): SimpleDateFormat =
         SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, skeleton), locale)

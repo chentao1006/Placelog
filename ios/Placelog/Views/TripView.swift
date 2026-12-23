@@ -10683,20 +10683,20 @@ private struct TripPlaceSearchView: View {
     @State private var isSearchPresented = false
     @State private var resolvingID: String?
     @State private var resolutionError: String?
-    let searchScope: PlaceSearchScope?
+    @State private var showingCities = false
+    @State private var searchScope: PlaceSearchScope?
     let onSelect: (TripPlaceSelection) -> Void
+
+    init(searchScope: PlaceSearchScope?, onSelect: @escaping (TripPlaceSelection) -> Void) {
+        _searchScope = State(initialValue: searchScope)
+        self.onSelect = onSelect
+    }
 
     var body: some View {
         NavigationStack {
             List {
-                Section {
-                    ForEach(search.searchResults) { result in
-                        placeRow(result)
-                    }
-                } header: {
-                    if search.isShowingPopularPlaces && !search.searchResults.isEmpty {
-                        Text(String(localized: "\(String(describing: searchScope?.cityName ?? "")) · 热门地点"))
-                    }
+                ForEach(search.searchResults) { result in
+                    placeRow(result)
                 }
             }
             .overlay {
@@ -10721,6 +10721,43 @@ private struct TripPlaceSearchView: View {
                     )
                 }
             }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                Button {
+                    showingCities = true
+                } label: {
+                    HStack {
+                        Image(systemName: "mappin.circle")
+                        if let city = searchScope?.cityName, !city.isEmpty {
+                            if search.isShowingPopularPlaces {
+                                Text(String(localized: "\(city) · 热门地点"))
+                            } else {
+                                Text(city)
+                            }
+                        } else {
+                            Text("选择城市")
+                        }
+                        Spacer()
+                        Image(systemName: "arrow.left.arrow.right")
+                    }
+                    .font(.subheadline.weight(.medium))
+                    .lineLimit(1)
+                    .padding(.horizontal)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .disabled(resolvingID != nil)
+                .accessibilityHint(Text("选择城市"))
+                .background(.regularMaterial)
+            }
+            .sheet(isPresented: $showingCities) {
+                TripCitySearchView { city in
+                    searchScope = PlaceSearchScope(
+                        cityName: city.cityName, countryCode: city.countryCode, countryName: city.countryName,
+                        latitude: city.latitude, longitude: city.longitude
+                    )
+                    showingCities = false
+                }
+            }
             .navigationTitle("选择地点")
             .navigationBarTitleDisplayMode(.inline)
             .searchable(
@@ -10729,7 +10766,7 @@ private struct TripPlaceSearchView: View {
                 placement: .navigationBarDrawer(displayMode: .always),
                 prompt: "搜索地点"
             )
-            .task {
+            .task(id: searchScope) {
                 search.search(query: query, userCoord: searchScope?.coordinate, scope: searchScope, suggestPopularPlaces: true)
             }
             .onChange(of: query) { _, value in
@@ -11133,7 +11170,14 @@ private struct IsolatedTripEditorLoader: View {
 }
 
 /// Per-body derived ordering for the trip editor; see `rebuildEditorIndex`.
+private struct TripAddPlaceTarget: Identifiable {
+    let day: TripDay
+    let scope: PlaceSearchScope?
+    var id: UUID { day.id }
+}
+
 private struct TripEditorIndex {
+    var dayScopes: [(id: UUID, scope: PlaceSearchScope?)] = []
     var itemsByDay: [UUID: [TripItem]] = [:]
     var citiesByDay: [UUID: [TripDayCity]] = [:]
     var sequenceByStopID: [UUID: Int] = [:]
@@ -11189,7 +11233,7 @@ private struct TripEditorView: View {
     @State private var title: String
     @State private var notes: String
     @State private var placeTarget: PlaceTarget?
-    @State private var addPlaceDay: TripDay?
+    @State private var addPlaceTarget: TripAddPlaceTarget?
     @State private var routeSelection: TripPlanRouteSelection?
     @State private var activityStyles: [TripActivityStyle] = []
     @State private var activityTypeValue: String?
@@ -11320,13 +11364,13 @@ private struct TripEditorView: View {
                 confirmingDiscard = true
             }
         }
-        .sheet(item: $addPlaceDay) { day in
-            TripPlaceSearchView(searchScope: placeSearchScope(for: day)) { selection in
+        .sheet(item: $addPlaceTarget) { target in
+            TripPlaceSearchView(searchScope: target.scope) { selection in
                 save(
                     selection,
                     arrivalTime: nil,
                     notes: "",
-                    target: PlaceTarget(day: day, item: nil)
+                    target: PlaceTarget(day: target.day, item: nil)
                 )
             }
         }
@@ -11573,7 +11617,16 @@ private struct TripEditorView: View {
 
     private func addPlaceButton(for day: TripDay) -> some View {
         Button {
-            addPlaceDay = day
+            let scopes = editorIndexBox.index.dayScopes
+            let dayID = day.id
+            Task { @MainActor in
+                let scope = await Task.detached(priority: .userInitiated) { () -> PlaceSearchScope? in
+                    guard let end = scopes.firstIndex(where: { $0.id == dayID }) else { return nil }
+                    return scopes[...end].last(where: { $0.scope != nil })?.scope
+                }.value
+                guard addPlaceTarget == nil else { return }
+                addPlaceTarget = TripAddPlaceTarget(day: day, scope: scope)
+            }
         } label: {
             HStack(spacing: 12) {
                 Image(systemName: "plus")
@@ -11607,8 +11660,11 @@ private struct TripEditorView: View {
         if let item, let cityName = item.cityName, !cityName.isEmpty {
             return PlaceSearchScope(cityName: cityName, countryCode: item.countryCode ?? "", countryName: item.countryName ?? "", latitude: item.latitude, longitude: item.longitude)
         }
-        guard let city = editorIndexBox.index.citiesByDay[day.id]?.last else { return nil }
-        return PlaceSearchScope(cityName: city.cityName, countryCode: city.countryCode, countryName: city.countryName, latitude: city.latitude, longitude: city.longitude)
+        return editorIndexBox.index.citiesByDay[day.id]?.last.map(citySearchScope)
+    }
+
+    private func citySearchScope(_ city: TripDayCity) -> PlaceSearchScope {
+        PlaceSearchScope(cityName: city.cityName, countryCode: city.countryCode, countryName: city.countryName, latitude: city.latitude, longitude: city.longitude)
     }
 
     /// One pass over the queries per body: per-day rows, stop sequence numbers
@@ -11629,7 +11685,11 @@ private struct TripEditorView: View {
 
         // Sequence numbers follow days ordered by date.
         let sequenceDays = tripDays.sorted { $0.day < $1.day }
-        let sequenceOrder = Dictionary(sequenceDays.enumerated().map { ($0.element.id, $0.offset) }, uniquingKeysWith: { first, _ in first })
+        let sequenceOrder = Dictionary(sequenceDays.enumerated().map { offset, day in
+            let scope = index.citiesByDay[day.id]?.last.map(citySearchScope)
+            index.dayScopes.append((day.id, scope))
+            return (day.id, offset)
+        }, uniquingKeysWith: { first, _ in first })
         let sequenceStops = stops.sorted {
             let leftDay = sequenceOrder[$0.tripDayID] ?? .max
             let rightDay = sequenceOrder[$1.tripDayID] ?? .max

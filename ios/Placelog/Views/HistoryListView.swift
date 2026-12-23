@@ -462,14 +462,7 @@ struct HistoryListView: View {
             }
 
             if hasOpenedStatistics {
-                HistoryStatisticsView(
-                    onFootprintSelected: { footprint in
-                        onFootprintPresentationChanged?(footprint)
-                    },
-                    onDateSelected: { date in
-                        onDateSelected?(date)
-                    }
-                )
+                HistoryStatisticsView()
                     .opacity(viewMode == .statistics ? 1 : 0)
                     .allowsHitTesting(viewMode == .statistics)
                     .accessibilityHidden(viewMode != .statistics)

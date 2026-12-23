@@ -26,7 +26,7 @@ import kotlin.math.*
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-internal class WorldMapTiles(private val language: String) : TileProvider {
+internal class WorldMapTiles(private val language: String, private val dark: Boolean) : TileProvider {
     override fun getTile(x: Int, y: Int, zoom: Int): Tile {
         if (Looper.myLooper() == Looper.getMainLooper()) return TileProvider.NO_TILE
         return try {
@@ -34,7 +34,7 @@ internal class WorldMapTiles(private val language: String) : TileProvider {
             if (mask.isEmpty) return TileProvider.NO_TILE
             val bytes = runBlocking {
                 withTimeout(AppConfig.WORLD_MAP_TILE_TIMEOUT_MS) {
-                    WorldRenderer.render(language, x, y, zoom, mask)
+                    WorldRenderer.render(language, dark, x, y, zoom, mask)
                 }
             }
             Tile(SIZE, SIZE, bytes)
@@ -109,17 +109,17 @@ private object WorldRenderer {
     private val lock = Mutex()
     private val client by lazy { OkHttpClient() }
     private var renderer: MapSnapshotter? = null
-    private var activeLanguage: String? = null
+    private var activeStyle: Pair<String, Boolean>? = null
 
     // A parent tile at twice the resolution yields four adjacent child tiles.
     // Keep the last few blocks so parallel requests share style and glyph work.
-    private data class Block(val language: String, val x: Int, val y: Int, val zoom: Int)
+    private data class Block(val style: Pair<String, Boolean>, val x: Int, val y: Int, val zoom: Int)
     private val blocks = LruCache<Block, Bitmap>(AppConfig.WORLD_MAP_CACHE_BLOCKS)
 
-    suspend fun render(language: String, x: Int, y: Int, zoom: Int, mask: Path): ByteArray {
-        val key = Block(language, x / 2, y / 2, zoom - 1)
+    suspend fun render(language: String, dark: Boolean, x: Int, y: Int, zoom: Int, mask: Path): ByteArray {
+        val key = Block(language to dark, x / 2, y / 2, zoom - 1)
         val bitmap = lock.withLock {
-            blocks.get(key) ?: snapshot(language, LatLngBounds.from(key.zoom, key.x, key.y))
+            blocks.get(key) ?: snapshot(key.style, LatLngBounds.from(key.zoom, key.x, key.y))
                 .also { blocks.put(key, it) }
         }
         val left = x % 2 * SIZE
@@ -135,15 +135,15 @@ private object WorldRenderer {
         }
     }
 
-    private suspend fun snapshot(language: String, bounds: LatLngBounds): Bitmap {
-        val style = if (activeLanguage != language || renderer == null) loadStyle(language) else null
+    private suspend fun snapshot(key: Pair<String, Boolean>, bounds: LatLngBounds): Bitmap {
+        val style = if (activeStyle != key || renderer == null) loadStyle(key.first, key.second) else null
         return withContext(Dispatchers.Main.immediate) {
             if (style != null) {
                 val context = PlacelogApp.instance
                 MapLibre.getInstance(context)
                 renderer = MapSnapshotter(context, MapSnapshotter.Options(SIZE * 2, SIZE * 2)
                     .withStyleBuilder(Style.Builder().fromJson(style)).withLogo(false).withAttribution(false).withPixelRatio(1f))
-                activeLanguage = language
+                activeStyle = key
             }
             val engine = requireNotNull(renderer)
             engine.setRegion(bounds)
@@ -159,8 +159,8 @@ private object WorldRenderer {
         }
     }
 
-    private fun loadStyle(language: String): String {
-        val request = Request.Builder().url(AppConfig.WORLD_MAP_STYLE).build()
+    private fun loadStyle(language: String, dark: Boolean): String {
+        val request = Request.Builder().url(if (dark) AppConfig.WORLD_MAP_DARK_STYLE else AppConfig.WORLD_MAP_STYLE).build()
         val style = client.newCall(request).execute().use {
             check(it.isSuccessful)
             JSONObject(requireNotNull(it.body).string())

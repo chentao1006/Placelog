@@ -145,3 +145,11 @@
 "隐私与记录" = "Privacidade e registro";
 "需要后台定位权限" = "Localização em segundo plano necessária";
 "行程已更改，请根据最新安排重新生成建议。" = "Seu itinerário mudou. Peça novas sugestões para o plano atual.";
+"晴朗" = "Céu limpo";
+"少云" = "Parcialmente nublado";
+"多云" = "Nublado";
+"有雾" = "Neblina";
+"降雨" = "Chuva";
+"雨夹雪" = "Chuva com neve";
+"降雪" = "Neve";
+"雷暴" = "Trovoadas";

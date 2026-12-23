@@ -16,7 +16,10 @@ data class TrackingFix(
     /** Horizontal accuracy in metres; <= 0 means unknown/invalid. */
     val accuracy: Double,
     /** Reported speed in m/s; < 0 means unknown. */
-    val speed: Double
+    val speed: Double,
+    /** Live-only altitude in metres. Not part of the raw location store. */
+    val altitudeMeters: Double? = null,
+    val courseDegrees: Double? = null
 ) {
     fun distanceTo(other: TrackingFix): Double =
         GeoMath.distance(latitude, longitude, other.latitude, other.longitude)

@@ -1,6 +1,7 @@
 package com.ct106.placelog.ui.screens.map
 
 import android.content.Context
+import android.content.res.Configuration
 import android.view.Gravity
 import android.view.View
 import android.widget.TextView
@@ -35,6 +36,9 @@ internal class PlacelogMapView(context: Context) : TextureMapView(context) {
         }
         map.setLanguage(labels)
         map.setForeignLanguage(labels)
+        // The activity is recreated for uiMode changes. Set both layers before first draw.
+        val dark = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+        map.mapType = if (dark) TencentMap.MAP_TYPE_DARK else TencentMap.MAP_TYPE_NORMAL
         map.installWorldLayer()
         // Keep attribution outside the SDK's child layout. Relayout of its
         // texture during a camera callback can interrupt the next frame.
@@ -95,7 +99,9 @@ internal fun TencentMap.clearPlacelogOverlays() {
 
 private fun TencentMap.installWorldLayer() {
     val language = AppLanguage.identifier
-    addTileOverlay(TileOverlayOptions().tileProvider(WorldMapTiles(language))
-        .versionInfo("OpenFreeMap-$language-${AppConfig.WORLD_MAP_TILE_VERSION}")
-        .diskCacheDir("world-$language"))
+    val dark = mapType == TencentMap.MAP_TYPE_DARK
+    val cacheKey = if (dark) "$language-dark" else language
+    addTileOverlay(TileOverlayOptions().tileProvider(WorldMapTiles(language, dark))
+        .versionInfo("OpenFreeMap-$cacheKey-${AppConfig.WORLD_MAP_TILE_VERSION}")
+        .diskCacheDir("world-$cacheKey"))
 }

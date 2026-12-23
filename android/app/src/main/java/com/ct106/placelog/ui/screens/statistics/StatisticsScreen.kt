@@ -7,6 +7,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -42,7 +43,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ct106.placelog.AppConfig
-import com.ct106.placelog.data.db.entity.FootprintEntity
 import com.ct106.placelog.tr
 import com.ct106.placelog.ui.components.FootprintPhotoThumbnail
 import com.ct106.placelog.ui.components.getIconForName
@@ -55,6 +55,7 @@ import com.ct106.placelog.ui.share.ShareStatsReview
 import com.ct106.placelog.ui.theme.DfkAccent
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Calendar
@@ -96,14 +97,17 @@ internal fun reviewSecondaryText(): Color = MaterialTheme.colorScheme.onSurfaceV
 /** SF Symbols used by the review page → Material icons; anything else goes through [getIconForName]. */
 internal fun reviewIcon(name: String): ImageVector = when (name) {
     "globe.asia.australia.fill" -> Icons.Default.Public
-    "building.2.fill" -> Icons.Default.Apartment
+    "building.2", "building.2.fill" -> Icons.Default.Apartment
     "mappin.and.ellipse" -> Icons.Default.Place
     "mappin.circle.fill" -> Icons.Default.Place
     "road.lanes" -> Icons.Default.AddRoad
     "point.topleft.down.to.point.bottomright.curvepath",
     "point.bottomleft.forward.to.point.topright.scurvepath" -> Icons.Default.Route
     "sparkles" -> Icons.Default.AutoAwesome
-    "flag.fill" -> Icons.Default.Flag
+    "chair.lounge.fill" -> Icons.Default.Weekend
+    "circle.hexagongrid" -> Icons.Default.Apps
+    "arrow.triangle.swap" -> Icons.Default.Route
+    "flag.2.crossed", "flag.fill" -> Icons.Default.Flag
     "hourglass.bottomhalf.filled", "hourglass" -> Icons.Default.HourglassBottom
     "repeat.circle.fill" -> Icons.Default.Repeat
     "clock.fill", "clock" -> Icons.Default.Schedule
@@ -229,8 +233,6 @@ fun RangePickerRow(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun StatisticsContent(
-    onFootprintSelected: (FootprintEntity) -> Unit,
-    onDateSelected: (Date) -> Unit,
     dismissedPastMemoryID: String? = null,
     onDismissPastMemory: (String) -> Unit = {},
     modifier: Modifier = Modifier,
@@ -245,17 +247,16 @@ fun StatisticsContent(
     var selectedPlaceList by remember { mutableStateOf<ReviewPlaceListSelection?>(null) }
     val placeSelectionScope = rememberCoroutineScope()
     var selectedBentoDetail by remember { mutableStateOf<ReviewBentoDetail?>(null) }
-    var showingAllFavorites by remember { mutableStateOf(false) }
+    var favoritesSnapshot by remember { mutableStateOf<ReviewSnapshot?>(null) }
+    var selectedDay by remember { mutableStateOf<ReviewMemory?>(null) }
 
     LaunchedEffect(Unit) { viewModel.onAppear() }
     // iOS onChange(of: selectedRange): dismiss nothing, but every presented
     // page belongs to the applied range, so a rebuild clears them.
     LaunchedEffect(snapshot) {
         showingFullMap = false
-        selectedPlace = null
         selectedPlaceList = null
         selectedBentoDetail = null
-        showingAllFavorites = false
     }
 
     LazyColumn(
@@ -304,13 +305,22 @@ fun StatisticsContent(
                             dismissedPastMemoryID = dismissedPastMemoryID,
                             onDismissPastMemory = onDismissPastMemory,
                             onMemoryTap = { memory ->
-                                when {
-                                    memory.isFavorite -> showingAllFavorites = true
-                                    memory.isPastMemory -> onDateSelected(memory.date)
-                                    // The footprint scan for the place runs off main; only the result is assigned here.
-                                    else -> placeSelectionScope.launch {
-                                        val place = withContext(Dispatchers.Default) { snapshot.placeSelection(memory) }
-                                        if (place != null) selectedPlace = place else onDateSelected(memory.date)
+                                if (memory.isFavorite) {
+                                    favoritesSnapshot = snapshot
+                                } else {
+                                    val rangeMap = state.mapData
+                                    placeSelectionScope.launch {
+                                        val (day, place) = withContext(Dispatchers.Default) {
+                                            if (memory.detail != null) {
+                                                memory.copy(dayMap = snapshot.dayMap(memory, rangeMap)) to null
+                                            } else {
+                                                null to memory.footprint?.let { snapshot.placeSelection(it, memory) }
+                                            }
+                                        }
+                                        if (selectedDay == null && selectedPlace == null && favoritesSnapshot == null) {
+                                            selectedDay = day
+                                            selectedPlace = place
+                                        }
                                     }
                                 }
                             }
@@ -351,22 +361,25 @@ fun StatisticsContent(
                 onDismiss = { showingFullMap = false }
             )
         }
-        selectedPlace?.let { ReviewPlaceDialog(it, onDismiss = { selectedPlace = null }) }
         selectedPlaceList?.let { ReviewPlaceListSheet(it, onDismiss = { selectedPlaceList = null }) }
         selectedBentoDetail?.let { detail ->
             ReviewBentoDetailDialog(detail = detail, snapshot = snapshot, onDismiss = { selectedBentoDetail = null })
         }
-        if (showingAllFavorites) {
-            ReviewFavoritesDialog(
-                snapshot = snapshot,
-                onDismiss = { showingAllFavorites = false },
-                onFootprintSelected = { footprint ->
-                    showingAllFavorites = false
-                    onFootprintSelected(footprint)
-                }
-            )
-        }
     }
+    selectedDay?.let { ReviewDaySheet(it) { selectedDay = null } }
+    favoritesSnapshot?.let { opening ->
+        ReviewFavoritesDialog(
+            snapshot = opening,
+            onDismiss = { favoritesSnapshot = null },
+            onFootprintSelected = { footprint ->
+                placeSelectionScope.launch {
+                    val place = withContext(Dispatchers.Default) { opening.placeSelection(footprint) }
+                    if (favoritesSnapshot === opening && selectedPlace == null) selectedPlace = place
+                }
+            }
+        )
+    }
+    selectedPlace?.let { ReviewPlaceDialog(it, onDismiss = { selectedPlace = null }) }
 }
 
 /** iOS prepareStatsShare: the stats card built from what the review page already computed. */
@@ -526,7 +539,7 @@ private fun ReviewMemorableSection(
     onDismissPastMemory: (String) -> Unit,
     onMemoryTap: (ReviewMemory) -> Unit
 ) {
-    val featured = memories.firstOrNull { !it.isFavorite }
+    val featured = memories.firstOrNull { !it.isFavorite && it.photoUris.isNotEmpty() }
     val visiblePastMemory = pastMemory?.takeUnless { it.id == dismissedPastMemoryID }
     val compact = memories.filter { it.isFavorite } + listOfNotNull(visiblePastMemory) +
         memories.filter { it.id != featured?.id && !it.isFavorite }
@@ -685,13 +698,15 @@ private fun ReviewMemoryPhotoCarousel(photoUris: List<String>, modifier: Modifie
         activity?.lifecycle?.addObserver(observer)
         onDispose { activity?.lifecycle?.removeObserver(observer) }
     }
-    LaunchedEffect(isActive, photoUris) {
-        if (!isActive || photoUris.size <= 1) return@LaunchedEffect
-        val interval = (max(1.0, AppConfig.REVIEW_MEMORY_CAROUSEL_INTERVAL) * 1000).toLong()
-        while (true) {
-            delay(interval)
+    val isDragged by pager.interactionSource.collectIsDraggedAsState()
+    LaunchedEffect(isActive, photoUris, isDragged, pager.settledPage) {
+        if (!isActive || isDragged || photoUris.size <= 1) return@LaunchedEffect
+        // Wait for the fling or snap-back before starting a fresh interval.
+        snapshotFlow { pager.isScrollInProgress }.first { !it }
+        delay((max(1.0, AppConfig.REVIEW_MEMORY_CAROUSEL_INTERVAL) * 1000).toLong())
+        if (!pager.isScrollInProgress) {
             pager.animateScrollToPage(
-                (pager.currentPage + 1) % photoUris.size,
+                (pager.settledPage + 1) % photoUris.size,
                 animationSpec = tween((AppConfig.REVIEW_MEMORY_CAROUSEL_ANIMATION_DURATION * 1000).toInt())
             )
         }

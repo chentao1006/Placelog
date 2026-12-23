@@ -145,3 +145,11 @@
 "隐私与记录" = "Privacy & recording";
 "需要后台定位权限" = "Background location required";
 "行程已更改，请根据最新安排重新生成建议。" = "Your itinerary has changed. Ask for new suggestions based on the latest plan.";
+"晴朗" = "Clear";
+"少云" = "Partly cloudy";
+"多云" = "Cloudy";
+"有雾" = "Fog";
+"降雨" = "Rain";
+"雨夹雪" = "Sleet";
+"降雪" = "Snow";
+"雷暴" = "Thunderstorms";

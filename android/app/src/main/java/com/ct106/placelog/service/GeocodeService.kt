@@ -11,6 +11,7 @@ import com.ct106.placelog.PlacelogApp
 import com.ct106.placelog.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -451,15 +452,92 @@ class GeocodeService private constructor() {
         }
     }
 
-    suspend fun searchPlaces(keyword: String, preferred: SearchArea? = null): List<SearchResult> = withContext(Dispatchers.IO) {
-        val query = keyword.trim()
-        if (query.isEmpty()) return@withContext emptyList()
+    private fun resolvedArea(preferred: SearchArea?): SearchArea? {
         val city = preferred?.city?.trim().orEmpty()
         val configured = if (city.isEmpty()) null else AppConfig.TRIP_MAJOR_CITIES.firstOrNull { entry ->
             (preferred?.country.isNullOrEmpty() || entry.countryCode.equals(preferred?.country, true)) &&
                 (entry.cityName.equals(city, true) || entry.searchAliases.any { it.equals(city, true) })
         }
-        val area = configured?.let { SearchArea(it.cityName, it.countryCode, it.latitude, it.longitude, preferred?.identifier) } ?: preferred
+        return configured?.let { SearchArea(it.cityName, it.countryCode, it.latitude, it.longitude, preferred?.identifier) } ?: preferred
+    }
+
+    private val popularCache = ConcurrentHashMap<Pair<SearchArea, String>, List<SearchResult>>()
+    private val popularLock = kotlinx.coroutines.sync.Mutex()
+    private var nextOsmRequest = 0L
+
+    suspend fun popularPlaces(preferred: SearchArea): List<SearchResult> = withContext(Dispatchers.IO) {
+        val area = if (preferred.latitude != null && preferred.longitude != null) preferred
+            else resolvedArea(preferred) ?: preferred
+        val key = area to AppLanguage.identifier
+        popularLock.withLock {
+            popularCache[key]?.let { return@withLock it }
+            val radius = AppConfig.TRIP_POPULAR_RADIUS_METERS
+            val lat = area.latitude
+            val lon = area.longitude
+            val results = if (area.country.equals("CN", true)) {
+                val query = AppConfig.TRIP_POPULAR_TENCENT_QUERY
+                val nearby = if (lat != null && lon != null)
+                    searchTencentPois(query, lat, lon, radius, AppConfig.TRIP_POPULAR_LIMIT) else emptyList()
+                nearby.ifEmpty {
+                    val matches = placeSuggestions(query, area.city)?.places().orEmpty()
+                    if (lat != null && lon != null) matches.nearbyOnly(lat, lon, radius) else matches
+                }
+            } else if (lat != null && lon != null) {
+                osmAttractions(area, lat, lon, radius, key.second)
+            } else emptyList()
+            val places = results.distinctBy { Triple(it.name, it.latitude, it.longitude) }.take(AppConfig.TRIP_POPULAR_LIMIT)
+            if (places.isEmpty()) throw java.io.IOException("No city POIs")
+            popularCache[key] = places
+            places
+        }
+    }
+
+    private suspend fun osmAttractions(area: SearchArea, lat: Double, lon: Double, radius: Int, language: String): List<SearchResult> {
+        val dy = Math.toDegrees(radius / 6371000.0)
+        val dx = dy / kotlin.math.cos(Math.toRadians(lat))
+        val url = Uri.parse(AppConfig.NOMINATIM_SEARCH_URL).buildUpon()
+            .appendQueryParameter("format", "jsonv2")
+            .appendQueryParameter("q", "${AppConfig.TRIP_POPULAR_OSM_QUERY} $lat,$lon")
+            .appendQueryParameter("viewbox", "${lon-dx},${lat+dy},${lon+dx},${lat-dy}")
+            .appendQueryParameter("bounded", "1")
+            .appendQueryParameter("limit", AppConfig.TRIP_POPULAR_LIMIT.toString())
+            .appendQueryParameter("addressdetails", "1")
+            .appendQueryParameter("accept-language", language)
+            .appendQueryParameter("email", AppConfig.NOMINATIM_CONTACT).build()
+        val request = Request.Builder().url(url.toString())
+            .header("User-Agent", "Placelog/${BuildConfig.VERSION_NAME} (Android; ${BuildConfig.APPLICATION_ID})").build()
+        kotlinx.coroutines.delay(nextOsmRequest - android.os.SystemClock.elapsedRealtime())
+        nextOsmRequest = android.os.SystemClock.elapsedRealtime() + AppConfig.NOMINATIM_INTERVAL_MS
+        val rows = httpClient.newBuilder().readTimeout(AppConfig.TRIP_POI_TIMEOUT_SECONDS, java.util.concurrent.TimeUnit.SECONDS)
+            .build().newCall(request).execute().use {
+                if (!it.isSuccessful) throw java.io.IOException("POI HTTP ${it.code}")
+                JSONArray(requireNotNull(it.body).string())
+            }
+        return buildList {
+            for (i in 0 until rows.length()) {
+                val row = rows.optJSONObject(i) ?: continue
+                val address = row.optJSONObject("address") ?: continue
+                val code = address.optString("country_code").uppercase(Locale.ROOT)
+                if (area.country.isNotBlank() && !code.equals(area.country, true)) continue
+                val name = row.optString("name").trim()
+                val y = row.optDouble("lat")
+                val x = row.optDouble("lon")
+                if (name.isBlank() || !y.isFinite() || !x.isFinite()) continue
+                val title = row.optString("display_name")
+                val city = listOf("city", "town", "village", "municipality").firstNotNullOfOrNull {
+                    address.optString(it).takeIf(String::isNotBlank)
+                } ?: area.city
+                add(SearchResult(name, title, y, x, details = ReverseGeocodeResult(title, code,
+                    address.optString("country"), city, area.identifier?.takeIf { city == area.city })))
+            }
+        }.nearbyOnly(lat, lon, radius)
+    }
+
+    suspend fun searchPlaces(keyword: String, preferred: SearchArea? = null): List<SearchResult> = withContext(Dispatchers.IO) {
+        val query = keyword.trim()
+        if (query.isEmpty()) return@withContext emptyList()
+        val area = resolvedArea(preferred)
+        val city = preferred?.city?.trim().orEmpty()
         val abroad = area != null && area.country.isNotEmpty() && !area.country.equals("CN", true)
         val internationalQuery = abroad || query.any { it in 'A'..'Z' || it in 'a'..'z' } ||
             AppConfig.TRIP_MAJOR_CITIES.any { entry ->
@@ -497,10 +575,10 @@ class GeocodeService private constructor() {
         platformResults.distinctBy { Triple(it.name, it.latitude, it.longitude) }
     }
 
-    private suspend fun searchTencentPois(keyword: String, lat: Double, lon: Double, radius: Int): List<SearchResult> =
+    private suspend fun searchTencentPois(keyword: String, lat: Double, lon: Double, radius: Int, limit: Int = AppConfig.NEARBY_POI_PAGE_SIZE): List<SearchResult> =
         withContext(Dispatchers.IO) {
             val encodedKeyword = Uri.encode(keyword)
-            val json = getJson("/place/v1/search?keyword=$encodedKeyword&boundary=nearby($lat,$lon,$radius)&page_size=30")
+            val json = getJson("/place/v1/search?keyword=$encodedKeyword&boundary=nearby($lat,$lon,$radius)&page_size=$limit")
                 ?: return@withContext emptyList()
             val data = json.optJSONArray("data") ?: return@withContext emptyList()
             data.places().nearbyOnly(lat, lon, radius)

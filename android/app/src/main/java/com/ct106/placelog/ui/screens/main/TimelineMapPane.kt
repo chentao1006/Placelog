@@ -227,9 +227,7 @@ internal fun TimelineMapPane(
             },
             // Keep the texture full size. Its center tracks the exposed map
             // continuously without restarting an SDK animation on every frame.
-            modifier = Modifier.fillMaxSize().graphicsLayer {
-                translationY = -bottomPaddingPx / 2f
-            }
+            modifier = Modifier.fillMaxSize().timelineMapOffset(bottomPaddingPx)
         )
 
         if (userLocation != null) {
@@ -410,3 +408,7 @@ internal fun loadPinThumbnail(context: android.content.Context, uriString: Strin
         }
     }
 }.getOrNull()
+
+internal fun Modifier.timelineMapOffset(bottomPaddingPx: Int) = graphicsLayer {
+    translationY = -bottomPaddingPx / 2f
+}

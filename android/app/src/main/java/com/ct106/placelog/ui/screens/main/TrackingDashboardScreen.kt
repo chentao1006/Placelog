@@ -3,8 +3,11 @@ package com.ct106.placelog.ui.screens.main
 import com.ct106.placelog.ui.screens.map.createPlacelogMapView
 import com.ct106.placelog.tr
 import android.content.Context
+import android.os.SystemClock
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.Orientation
@@ -15,6 +18,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DirectionsWalk
 import androidx.compose.material.icons.filled.Speed
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import com.ct106.placelog.service.tracking.dashboardSpeeds
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -54,45 +60,59 @@ internal fun TrackingDashboardScreen(onClose: () -> Unit) {
     // A dashboard reading is a presentation session, not the lifetime of the
     // current trip or stay. This mirrors iOS: closing the dashboard ends this
     // meter; reopening starts a clean one.
-    val dashboardStartedAt = remember { System.currentTimeMillis() }
+    val dashboardStartedAt = remember { SystemClock.elapsedRealtime() }
     val context = LocalContext.current
     val preferences = remember(context) { context.getSharedPreferences("dashboard_layout", Context.MODE_PRIVATE) }
     var showsClock by remember(preferences) { mutableStateOf(preferences.getBoolean("dashboardShowsClock", false)) }
     val timeReading by produceState(Triple(0L, "", ""), context, dashboardStartedAt) {
         withContext(Dispatchers.Default) {
+            val clockFormat = android.text.format.DateFormat.getTimeFormat(context)
+            val locale = context.resources.configuration.locales[0]
             while (true) {
-                val now = System.currentTimeMillis()
-                val seconds = (now - dashboardStartedAt).coerceAtLeast(0) / 1_000
-                val clock = android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(now))
-                value = Triple(seconds, formatDashboardDuration(seconds), clock)
-                delay(1_000)
+                val elapsedMs = SystemClock.elapsedRealtime() - dashboardStartedAt
+                val seconds = elapsedMs / 1_000
+                value = Triple(seconds, formatDashboardDuration(seconds, locale), clockFormat.format(java.util.Date()))
+                delay(1_000 - elapsedMs % 1_000)
             }
         }
     }
     val (elapsed, timer, clock) = timeReading
-    val speed = (when (val state = trackingState) {
-        is LocationTrackingService.TrackingState.Tracking -> state.speed
-        is LocationTrackingService.TrackingState.OngoingStay -> state.speed
-        LocationTrackingService.TrackingState.Idle -> 0.0
-    } * 3.6).coerceAtLeast(0.0)
-    val dashboardPoints = remember { mutableStateListOf<LatLng>() }
+    val altitude by produceState<String?>(null, context) {
+        withContext(Dispatchers.Default) {
+            val locale = context.resources.configuration.locales[0]
+            LocationTrackingService.liveStatusFlow.collect { status ->
+                value = status.altitudeMeters?.let { String.format(locale, "%.0f", it) }
+            }
+        }
+    }
+    var speed by remember { mutableDoubleStateOf(0.0) }
     var highestSpeed by remember { mutableDoubleStateOf(0.0) }
+    val lifecycle = remember(context) { context.findComponentActivity()?.lifecycle }
+    LaunchedEffect(lifecycle) {
+        lifecycle?.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            dashboardSpeeds(context).collect { reading ->
+                speed = reading
+                highestSpeed = maxOf(highestSpeed, reading)
+            }
+        }
+    }
+    val dashboardPoints = remember { mutableStateListOf<LatLng>() }
     var confirmClose by remember { mutableStateOf(false) }
     LaunchedEffect(trackingState) {
         val point = when (val state = trackingState) {
             is LocationTrackingService.TrackingState.Tracking -> state.lat?.let { lat -> state.lon?.let { lon -> LatLng(lat, lon) } }
             is LocationTrackingService.TrackingState.OngoingStay -> LatLng(state.lat, state.lon)
             LocationTrackingService.TrackingState.Idle -> null
-        }?.takeIf { it.latitude.isFinite() && it.longitude.isFinite() && it.latitude != 0.0 }
+        }?.takeIf { it.latitude in -90.0..90.0 && it.longitude in -180.0..180.0 && (it.latitude != 0.0 || it.longitude != 0.0) }
         if (point != null && dashboardPoints.lastOrNull() != point) {
             dashboardPoints += point
             // The dashboard does not need unbounded history; its route is a
             // live visual aid while the full trajectory remains in RawLocationStore.
             if (dashboardPoints.size > DashboardRoutePointLimit) dashboardPoints.removeAt(0)
         }
-        highestSpeed = maxOf(highestSpeed, speed)
     }
     val routePoints = dashboardPoints.toList()
+    val weather = rememberDashboardWeather(routePoints.lastOrNull())
     val sessionDistanceMeters by produceState(0.0, routePoints) {
         value = withContext(Dispatchers.Default) {
             routePoints.zipWithNext().sumOf { (first, second) -> dashboardDistanceMeters(first, second) }
@@ -140,7 +160,7 @@ internal fun TrackingDashboardScreen(onClose: () -> Unit) {
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                    Text("—", color = Color.White.copy(alpha = 0.62f), fontSize = 24.sp, modifier = Modifier.width(68.dp))
+                    DashboardWeather(weather, Modifier.width(68.dp))
                     Column(
                         Modifier.weight(1f).heightIn(min = 48.dp)
                             .clickable(
@@ -154,8 +174,11 @@ internal fun TrackingDashboardScreen(onClose: () -> Unit) {
                     ) {
                         val timeText = if (showsClock) clock else timer
                         BoxWithConstraints {
-                            val size = with(density) { maxWidth.toSp().value / (maxOf(clock.length, timer.length, 1) * 0.62f) }
-                            Text(timeText, color = Color.White, fontSize = minOf(42f, size).sp, lineHeight = 50.sp,
+                            val available = with(density) { maxWidth.toSp().value }
+                            val width = maxOf(clock.length, timer.length, 1) * 0.62f
+                            val size = listOf(44f, 44f * .85f, 44f * .7f, 44f * .55f)
+                                .firstOrNull { width * it <= available } ?: (available / width)
+                            Text(timeText, color = Color.White, fontSize = size.sp, lineHeight = 50.sp,
                                 fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold, maxLines = 1)
                         }
                         Text(if (showsClock) timer else clock, color = Color.White.copy(alpha = 0.62f),
@@ -163,15 +186,23 @@ internal fun TrackingDashboardScreen(onClose: () -> Unit) {
                     }
                     DashboardInstrumentMetric(tr("里程"), String.format(Locale.CHINA, "%.2f", sessionDistanceMeters / 1_000.0), "km", Alignment.End, Modifier.widthIn(min = 68.dp))
                 }
-                Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                    DashboardSegmentSpeed(speed, Modifier.fillMaxWidth().height(150.dp))
-                    Column(Modifier.align(Alignment.BottomCenter), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(
+                    Modifier.fillMaxWidth().weight(1f).padding(vertical = 12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)
+                ) {
+                    DashboardSegmentSpeed(speed, Modifier.fillMaxWidth().weight(1f, fill = false).height(108.dp))
                     Text("km/h", color = Color.White.copy(alpha = 0.6f), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                    }
                 }
                 Row(Modifier.fillMaxWidth()) {
                     DashboardInstrumentMetric(tr("均速"), String.format(Locale.CHINA, "%.1f", averageSpeed), "km/h", Alignment.Start, Modifier.weight(1f))
-                    DashboardInstrumentMetric(tr("海拔"), "—", "m", Alignment.CenterHorizontally, Modifier.weight(1f))
+                    val estimate = weather.estimatedElevation?.takeIf { altitude == null }
+                    DashboardInstrumentMetric(tr("海拔"), altitude ?: estimate?.let { "≈$it" } ?: "—",
+                        "m", Alignment.CenterHorizontally, Modifier.weight(1f).then(
+                            if (estimate == null) Modifier else Modifier.clearAndSetSemantics {
+                                contentDescription = tr("海拔") + " " + tr("约%@米", estimate)
+                            }
+                        ))
                     DashboardInstrumentMetric(tr("最高"), String.format(Locale.CHINA, "%.1f", highestSpeed), "km/h", Alignment.End, Modifier.weight(1f))
                 }
             }
@@ -319,12 +350,12 @@ private fun DashboardSegmentSpeed(speed: Double, modifier: Modifier = Modifier) 
     val masks = intArrayOf(0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f)
     Canvas(modifier) {
         val number = speed.takeIf { it.isFinite() }?.toInt()?.coerceIn(0, 999)
-        val digitWidth = size.height * 0.48f
-        val digitHeight = size.height * 0.72f
+        val digitHeight = minOf(size.height, size.width / (3 + 2 * 0.16f) * 1.5f)
+        val digitWidth = digitHeight / 1.5f
         val gap = digitWidth * 0.16f
         val fullWidth = digitWidth * 3 + gap * 2
         val left = (size.width - fullWidth) / 2f
-        val top = (size.height - digitHeight) / 2f
+        val top = size.height - digitHeight
         fun segment(x: Float, y: Float, w: Float, h: Float, active: Boolean) {
             drawRoundRect(
                 color = if (active) Color(0xFFFFFFFF) else Color.White.copy(alpha = 0.07f),
@@ -348,6 +379,8 @@ private fun DashboardSegmentSpeed(speed: Double, modifier: Modifier = Modifier) 
     }
 }
 
-private fun formatDashboardDuration(totalSeconds: Long): String = "%02d:%02d:%02d".format(
-    totalSeconds / 3_600, (totalSeconds % 3_600) / 60, totalSeconds % 60
-)
+// Swift Duration.TimeFormatStyle.minuteSecond / hourMinute(roundSeconds: .down).
+private fun formatDashboardDuration(totalSeconds: Long, locale: Locale): String {
+    val units = if (totalSeconds < 3_600) totalSeconds else totalSeconds / 60
+    return String.format(locale, "%d:%02d", units / 60, units % 60)
+}
