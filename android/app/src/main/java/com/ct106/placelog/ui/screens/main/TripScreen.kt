@@ -1039,7 +1039,34 @@ private fun actualTripItems(
     return (stops + moves).sortedBy { it.startTime }.mapIndexed { index, item -> item.copy(orderIndex = index) }
 }
 
-private class PlanViewport(private val compact: Boolean, density: Float) {
+@Composable
+private fun rememberTripViewport(compact: Boolean, enabled: Boolean, onVisible: (Set<String>) -> Unit): TripViewport {
+    var didScroll by remember { mutableStateOf(false) }
+    val observer = remember {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (source == NestedScrollSource.Drag) didScroll = true
+                return Offset.Zero
+            }
+        }
+    }
+    val density = LocalDensity.current.density
+    val viewport = remember(compact, density) { TripViewport(compact, density, observer) }
+    val report by rememberUpdatedState(onVisible)
+    LaunchedEffect(viewport, enabled, didScroll) {
+        if (!enabled || !didScroll) return@LaunchedEffect
+        viewport.visibleIDs().collectLatest { ids ->
+            if (ids.isEmpty()) return@collectLatest
+            delay(if (compact) AppConfig.PLAN_COMPACT_FIT_DELAY_MS else AppConfig.PLAN_FIT_DELAY_MS)
+            report(ids)
+        }
+    }
+    return viewport
+}
+
+private class TripViewport(private val compact: Boolean, density: Float, observer: NestedScrollConnection) {
+    val container = Modifier.nestedScroll(observer).then(track())
+
     private val edge = AppConfig.PLAN_EDGE_DP * density
     private val limits = if (compact) AppConfig.PLAN_VISIBLE_WIDTH_DP else AppConfig.PLAN_VISIBLE_HEIGHT_DP
     private val minimum = limits.first * density
@@ -1047,7 +1074,7 @@ private class PlanViewport(private val compact: Boolean, density: Float) {
     private var viewport by mutableStateOf(Rect.Zero)
     private val frames = mutableStateMapOf<String, Rect>()
 
-    fun track(id: String? = null): Modifier = Modifier.onGloballyPositioned {
+    private fun track(id: String? = null): Modifier = Modifier.onGloballyPositioned {
         val frame = Rect(it.positionInRoot(), androidx.compose.ui.geometry.Size(it.size.width.toFloat(), it.size.height.toFloat()))
         if (id == null) viewport = frame else frames[id] = frame
     }
@@ -1101,15 +1128,6 @@ private fun PlannedTripScreen(
     val planListState = rememberLazyListState()
     val compactPlanListState = rememberLazyListState()
     var visiblePlanIDs by remember(trip.id) { mutableStateOf(emptySet<String>()) }
-    var userDidScrollPlanTimeline by remember { mutableStateOf(false) }
-    val planTimelineScrollObserver = remember {
-        object : NestedScrollConnection {
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                if (source == NestedScrollSource.Drag) userDidScrollPlanTimeline = true
-                return Offset.Zero
-            }
-        }
-    }
     val nextDestinationBringIntoViewRequester = remember { BringIntoViewRequester() }
     // Day ordering, per-day filtering, legacy transport migration and lookups run off main.
     val plan by produceState(EmptyPlannedTripModel, days, allCities, allItems) {
@@ -1172,15 +1190,8 @@ private fun PlannedTripScreen(
                 nextDestinationBringIntoViewRequester.bringIntoView()
             }
         }
-        val density = LocalDensity.current.density
-        val viewport = remember(isPlanPanelCollapsed, density) { PlanViewport(isPlanPanelCollapsed, density) }
-        LaunchedEffect(viewport, detent, userDidScrollPlanTimeline) {
-            if (!userDidScrollPlanTimeline || detent == SheetDetent.LARGE) return@LaunchedEffect
-            viewport.visibleIDs().collectLatest { ids ->
-                if (ids.isEmpty()) return@collectLatest
-                delay(if (isPlanPanelCollapsed) AppConfig.PLAN_COMPACT_FIT_DELAY_MS else AppConfig.PLAN_FIT_DELAY_MS)
-                visiblePlanIDs = ids
-            }
+        val viewport = rememberTripViewport(isPlanPanelCollapsed, detent != SheetDetent.LARGE) {
+            visiblePlanIDs = it
         }
 
         TripMap(
@@ -1192,7 +1203,7 @@ private fun PlannedTripScreen(
             selectedItem = null,
             visiblePlanIDs = visiblePlanIDs,
             planHeightPx = panel.heightPx,
-            suspendPlanFit = detent == SheetDetent.LARGE,
+            suspendTimelineFit = detent == SheetDetent.LARGE,
             bottomPaddingPx = panel.targetPx,
             homeCity = homeCity,
             routePreferenceVersion = routePreferenceVersion,
@@ -1248,7 +1259,7 @@ private fun PlannedTripScreen(
                     if (isPlanPanelCollapsed) {
                     Column(Modifier.fillMaxSize().padding(top = 8.dp)) {
                         LazyRow(
-                            modifier = Modifier.nestedScroll(planTimelineScrollObserver).then(viewport.track()),
+                            modifier = viewport.container,
                             state = compactPlanListState,
                             contentPadding = PaddingValues(horizontal = 16.dp),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -1309,7 +1320,7 @@ private fun PlannedTripScreen(
                         }
                     }
                     } else LazyColumn(
-                    Modifier.fillMaxSize().nestedScroll(planTimelineScrollObserver).then(viewport.track()),
+                    Modifier.fillMaxSize().then(viewport.container),
                     state = planListState,
                     contentPadding = PaddingValues(start = 16.dp, top = 0.dp, end = 16.dp, bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -2302,6 +2313,13 @@ private fun TripDetailScreen(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         var detent by remember { mutableStateOf(SheetDetent.MEDIUM) }
         val panel = timelinePanel(maxHeight, detent, { detent = it })
+        val wide = currentWindowLayout().usesColumns
+        var visibleIDs by remember(trip.id, wide) { mutableStateOf<Set<String>?>(null) }
+        val follow = wide && !panel.collapsed && detent != SheetDetent.LARGE && !isRoutePlaybackRunning
+        val viewport = rememberTripViewport(false, follow) { ids ->
+            selectedTimelineItem = null
+            visibleIDs = ids
+        }
         Box(Modifier.fillMaxSize()) {
             TripMap(
                 cities = cities,
@@ -2310,6 +2328,8 @@ private fun TripDetailScreen(
                 activityTypes = activityTypes,
                 transportRecords = transportRecords,
                 selectedItem = selectedTimelineItem,
+                visibleRecordIDs = visibleIDs,
+                suspendTimelineFit = !follow,
                 bottomPaddingPx = panel.targetPx,
                 playbackRequest = routePlaybackRequest,
                 onPlaybackStateChange = { isRoutePlaybackRunning = it },
@@ -2368,7 +2388,7 @@ private fun TripDetailScreen(
                 }
                 if (!panel.collapsed) {
                     Column(
-                        Modifier.fillMaxWidth().weight(1f).verticalScroll(sheetScrollState).padding(horizontal = 18.dp),
+                        Modifier.fillMaxWidth().weight(1f).then(if (wide) viewport.container else Modifier).verticalScroll(sheetScrollState).padding(horizontal = 18.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                     activityTypes.firstOrNull { it.id == trip.activityTypeValue || it.name == trip.activityTypeValue }?.let { type ->
@@ -2394,7 +2414,11 @@ private fun TripDetailScreen(
                                     },
                                     transportRecord = row.transportRecord,
                                     photoUris = row.photoUris,
-                                    onSelect = { selectedTimelineItem = item }
+                                    modifier = if (wide) viewport.trackCard(item.id) else Modifier,
+                                    onSelect = {
+                                        visibleIDs = null
+                                        selectedTimelineItem = item
+                                    }
                                 )
                             }
                         }
@@ -3680,6 +3704,7 @@ private fun TripTimelineRow(
     activityType: ActivityTypeEntity?,
     transportRecord: TransportRecordEntity?,
     photoUris: List<String>,
+    modifier: Modifier = Modifier,
     onSelect: () -> Unit
 ) {
     val isTransport = item.kindRaw == "transport"
@@ -3689,7 +3714,7 @@ private fun TripTimelineRow(
     val spacing = TimelineLayout.minItemSpacing
 
     Row(
-        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).height(IntrinsicSize.Min).clickable(onClick = onSelect),
+        modifier = modifier.fillMaxWidth().heightIn(min = 52.dp).height(IntrinsicSize.Min).clickable(onClick = onSelect),
         verticalAlignment = Alignment.Top
     ) {
         Text(
@@ -3853,8 +3878,9 @@ private fun TripMap(
     selectedItem: TripItemEntity?,
     bottomPaddingPx: Int,
     visiblePlanIDs: Set<String>? = null,
+    visibleRecordIDs: Set<String>? = null,
     planHeightPx: Int = 0,
-    suspendPlanFit: Boolean = false,
+    suspendTimelineFit: Boolean = false,
     playbackRequest: Int = 0,
     onPlaybackStateChange: (Boolean) -> Unit = {},
     onRoutePrepared: (List<GeoPoint>) -> Unit = {},
@@ -3931,11 +3957,13 @@ private fun TripMap(
             )
         }
     }
-    val planFit by produceState<TimelineCameraFit?>(null, visiblePlanIDs, display, plannedNavigationRoutes) {
-        val ids = visiblePlanIDs ?: return@produceState
+    val timelineFit by produceState<TimelineCameraFit?>(null, visiblePlanIDs, visibleRecordIDs, display, plannedNavigationRoutes) {
+        val ids = visiblePlanIDs ?: visibleRecordIDs ?: return@produceState
         val model = display ?: return@produceState
         value = withContext(Dispatchers.Default) {
-            val points = if (ids.isEmpty()) model.allCoordinates else buildList {
+            val points = if (visibleRecordIDs != null) {
+                model.recordCoordinates.flatMap { (id, points) -> if (id in ids) points else emptyList() }
+            } else if (ids.isEmpty()) model.allCoordinates else buildList {
                 plannedStops.forEachIndexed { index, stop ->
                     if (stop.id in ids) {
                         add(LatLng(stop.latitude!!, stop.longitude!!))
@@ -4026,23 +4054,31 @@ private fun TripMap(
                     }
                 }
             }
+            if (visibleRecordIDs != null && (suspendTimelineFit || timelineFit == null)) return@AndroidView
             if (visiblePlanIDs != null) {
                 view.creditOffsetPx = planHeightPx / 2
-                val fit = planFit ?: return@AndroidView
-                if (!suspendPlanFit && (fit.key != holder.cameraBaseKey || bottomPaddingPx != holder.cameraBottom)) {
+                val fit = timelineFit ?: return@AndroidView
+                if (!suspendTimelineFit && (fit.key != holder.cameraBaseKey || bottomPaddingPx != holder.cameraBottom)) {
                     holder.cameraBaseKey = fit.key
                     holder.cameraBottom = bottomPaddingPx
                     applyFit(map, view, fit, bottomPaddingPx, view.resources.displayMetrics.density)
                 }
                 return@AndroidView
             }
-            if (current.cameraBaseKey != holder.cameraBaseKey || bottomPaddingPx != holder.cameraBottom) {
-                holder.cameraBaseKey = current.cameraBaseKey
+            val visibleFit = timelineFit.takeIf { visibleRecordIDs != null }
+            val cameraKey = visibleFit?.key ?: current.cameraBaseKey
+            if (cameraKey != holder.cameraBaseKey || bottomPaddingPx != holder.cameraBottom) {
+                holder.cameraBaseKey = cameraKey
                 holder.cameraBottom = bottomPaddingPx
                 val selectedRoute = current.selectedRoute
                 val selectedCoordinate = current.selectedCoordinate
                 val allCoordinates = current.allCoordinates
                 when {
+                    visibleFit?.center != null -> map.animateCamera(CameraUpdateFactory.newLatLngZoom(visibleFit.center, visibleFit.singlePointZoom))
+                    visibleFit?.bounds != null -> runCatching {
+                        val side = (24 * view.context.resources.displayMetrics.density).toInt()
+                        map.animateCamera(CameraUpdateFactory.newLatLngBoundsRect(visibleFit.bounds, side, side, side, bottomPaddingPx))
+                    }
                     selectedRoute.size > 1 -> runCatching {
                         val builder = LatLngBounds.Builder()
                         selectedRoute.forEach(builder::include)
@@ -4077,6 +4113,7 @@ private class TripMapDisplay(
     val footprintMarkers: List<PreparedFootprintMarker>,
     val selectedCoordinate: LatLng?,
     val selectedRoute: List<LatLng>,
+    val recordCoordinates: Map<String, List<LatLng>>,
     /** Ordered route points only; unlike allCoordinates this excludes marker-only cities. */
     val playbackCoordinates: List<LatLng>,
     val allCoordinates: List<LatLng>,
@@ -4227,6 +4264,14 @@ private fun buildTripMapDisplay(
         footprintMarkers = preparedFootprintMarkers,
         selectedCoordinate = selectedCoordinate,
         selectedRoute = selectedRoute,
+        recordCoordinates = items.associate { item ->
+            val route = item.sourceTransportRecordID?.let { transportSegments[it] }.orEmpty().flatten()
+            item.id to when {
+                route.isNotEmpty() -> route
+                item.latitude != null && item.longitude != null -> listOf(LatLng(item.latitude, item.longitude))
+                else -> emptyList()
+            }
+        },
         playbackCoordinates = playbackCoordinates,
         allCoordinates = allCoordinates,
         cameraBaseKey = cameraBaseKey

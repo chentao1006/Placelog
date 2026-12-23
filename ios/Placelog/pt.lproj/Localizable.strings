@@ -815,7 +815,7 @@
 "每日里程柱状图" = "Gráfico de barras da distância diária";
 "最高：%@ · %@" = "Máximo: %@ · %@";
 "星期平均里程" = "Distância média por dia da semana";
-"周%@最多" = "Máximo: %@";
+"%@最多" = "Máximo: %@";
 "星期节奏" = "Ritmo por dia da semana";
 "一天中的节奏" = "Ritmo ao longo do dia";
 "每日出行热度" = "Mapa de calor diário";

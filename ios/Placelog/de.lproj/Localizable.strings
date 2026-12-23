@@ -815,7 +815,7 @@
 "每日里程柱状图" = "Balkendiagramm der Tagesstrecke";
 "最高：%@ · %@" = "Höchstwert: %@ · %@";
 "星期平均里程" = "Durchschnittsstrecke nach Wochentag";
-"周%@最多" = "Spitzentag: %@";
+"%@最多" = "Spitzentag: %@";
 "星期节奏" = "Wochenrhythmus";
 "一天中的节奏" = "Tagesrhythmus";
 "每日出行热度" = "Tägliche Aktivitäts-Heatmap";

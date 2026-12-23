@@ -4747,7 +4747,7 @@ struct HistoryStatisticsView: View {
                     .font(.headline)
                 Spacer()
                 if let peakIndex, values[peakIndex] > 0 {
-                    Text(String(localized: "周\(String(describing: reviewRhythmWeekdaySymbols[peakIndex]))最多"))
+                    Text(String(localized: "\(String(describing: reviewRhythmWeekdaySymbols[peakIndex]))最多"))
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(Color.dfkAccent)
                 }

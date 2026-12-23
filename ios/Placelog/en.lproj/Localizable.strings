@@ -815,7 +815,7 @@
 "每日里程柱状图" = "Daily distance chart";
 "最高：%@ · %@" = "Peak: %@ · %@";
 "星期平均里程" = "Average distance by weekday";
-"周%@最多" = "Peak day: %@";
+"%@最多" = "Peak day: %@";
 "星期节奏" = "Weekly rhythm";
 "一天中的节奏" = "Daily rhythm";
 "每日出行热度" = "Daily activity heatmap";

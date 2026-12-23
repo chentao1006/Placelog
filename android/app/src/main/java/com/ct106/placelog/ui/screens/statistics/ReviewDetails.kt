@@ -64,15 +64,11 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-/**
- * iOS ReviewDataBuilder.weekdaySymbols, Monday first, in the app language. Simplified Chinese keeps the
- * single-character form so "周%@最多" still reads 周一最多.
- */
+/** Monday first, using the same standalone abbreviations as iOS. */
 private val weekdaySymbols: List<String>
     get() {
-        val width = if (AppLanguage.identifier == "zh-Hans") IcuDateFormatSymbols.NARROW else IcuDateFormatSymbols.ABBREVIATED
         val sundayFirst = IcuDateFormatSymbols.getInstance(AppLanguage.locale)
-            .getWeekdays(IcuDateFormatSymbols.STANDALONE, width).drop(1)
+            .getWeekdays(IcuDateFormatSymbols.STANDALONE, IcuDateFormatSymbols.ABBREVIATED).drop(1)
         return sundayFirst.drop(1) + sundayFirst.take(1)
     }
 
@@ -583,7 +579,7 @@ private fun ReviewRhythmDetail(snapshot: ReviewSnapshot) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 ReviewCardTitle(tr("星期平均里程"), "calendar", Modifier.weight(1f))
                 if (peak != null && values[peak] > 0) {
-                    Text(tr("周%@最多", weekdaySymbols[peak]), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = DfkAccent)
+                    Text(tr("%@最多", weekdaySymbols[peak]), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = DfkAccent)
                 }
             }
             Spacer(Modifier.height(14.dp))

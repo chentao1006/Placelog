@@ -4901,17 +4901,18 @@ private struct PlannedTripDetailView: View {
 
     private var plannedTimelineDetentHeight: CGFloat { collapsedTimelineDetentHeight + 82 }
 
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var mapDivision: DisplayFoldDivision?
 
     private var usesSidebarLayout: Bool {
-        mapDivision != nil || horizontalSizeClass == .regular
+        mapDivision != nil || horizontalSizeClass == .regular || verticalSizeClass == .compact
     }
 
     private var planSheetPresentation: Binding<Bool> {
         Binding(
             get: { showingPlanSheet && !usesSidebarLayout },
-            set: { showingPlanSheet = $0 }
+            set: { if !usesSidebarLayout { showingPlanSheet = $0 } }
         )
     }
 
@@ -5106,7 +5107,7 @@ private struct PlannedTripDetailView: View {
                 } else {
                     fitPlannedMap()
                 }
-            } else if isPlanSheetMedium {
+            } else if canFollowVerticalPlanTimeline {
                 renderedPlanCameraCoordinateKey = ""
                 if followsVisiblePlanTimelineContent, !visiblePlanItemIDs.isEmpty {
                     fitPlannedMap(to: visiblePlanItemIDs)
@@ -5116,13 +5117,13 @@ private struct PlannedTripDetailView: View {
             }
         }
         .onChange(of: visiblePlanItemIDs) { _, itemIDs in
-            guard followsVisiblePlanTimelineContent, !itemIDs.isEmpty, isPlanSheetMedium else { return }
+            guard followsVisiblePlanTimelineContent, !itemIDs.isEmpty, canFollowVerticalPlanTimeline else { return }
             visiblePlanMapUpdateTask?.cancel()
             let targetItemIDs = itemIDs
             visiblePlanMapUpdateTask = Task { @MainActor in
                 try? await Task.sleep(nanoseconds: 120_000_000)
                 guard !Task.isCancelled,
-                      isPlanSheetMedium,
+                      canFollowVerticalPlanTimeline,
                       targetItemIDs == latestVisiblePlanItemIDs else { return }
                 fitPlannedMap(to: targetItemIDs)
             }
@@ -5156,11 +5157,11 @@ private struct PlannedTripDetailView: View {
     }
 
     private var isPlanSheetCollapsed: Bool {
-        planDetent == .height(plannedTimelineDetentHeight)
+        !usesSidebarLayout && planDetent == .height(plannedTimelineDetentHeight)
     }
 
-    private var isPlanSheetMedium: Bool {
-        planDetent == .medium
+    private var canFollowVerticalPlanTimeline: Bool {
+        usesSidebarLayout || planDetent == .medium
     }
 
     private var plannedSheetSubtitle: String {
@@ -5257,25 +5258,18 @@ private struct PlannedTripDetailView: View {
                                 for: .scrollContent
                             )
                             .tripTimelineHiddenScrollEdges()
-                            .simultaneousGesture(
-                                DragGesture(minimumDistance: 8)
-                                    .onChanged { value in
-                                        guard abs(value.translation.height) > abs(value.translation.width) else { return }
-                                        followsVisiblePlanTimelineContent = true
-                                    }
-                            )
                             .background(Color.clear)
                             .coordinateSpace(name: "plannedTripList")
-                            .onPreferenceChange(TripTimelineItemFramePreferenceKey.self) { frames in
-                                let visibleIDs = significantVisiblePlanItemIDs(
-                                    in: frames,
-                                    viewportHeight: viewport.size.height
-                                )
+                            .modifier(TripTimelineVisibility(
+                                follows: $followsVisiblePlanTimelineContent,
+                                height: viewport.size.height,
+                                planned: true
+                            ) { visibleIDs in
                                 latestVisiblePlanItemIDs = visibleIDs
                                 if visibleIDs != visiblePlanItemIDs {
                                     visiblePlanItemIDs = visibleIDs
                                 }
-                            }
+                            })
                             // Keep timeline rows below the native title band,
                             // matching the footprint timeline sheet.
                             .clipped()
@@ -6002,7 +5996,7 @@ private struct PlannedTripDetailView: View {
     }
 
     private func fitPlannedMap(to itemIDs: Set<UUID> = []) {
-        guard usesSidebarLayout || isPlanSheetCollapsed || isPlanSheetMedium else { return }
+        guard isPlanSheetCollapsed || canFollowVerticalPlanTimeline else { return }
         let stopCoordinates: [CLLocationCoordinate2D]
         let routes: [TripPlannedRoute]
         if itemIDs.isEmpty {
@@ -6065,19 +6059,6 @@ private struct PlannedTripDetailView: View {
         }
     }
 
-    private func significantVisiblePlanItemIDs(
-        in frames: [UUID: CGRect],
-        viewportHeight: CGFloat
-    ) -> Set<UUID> {
-        guard viewportHeight > 0 else { return [] }
-        let bandTop: CGFloat = 8
-        let bandBottom = max(bandTop, viewportHeight - 8)
-        return Set(frames.compactMap { id, frame in
-            let visibleHeight = max(0, min(frame.maxY, bandBottom) - max(frame.minY, bandTop))
-            let minimumVisibleHeight = min(44, max(16, frame.height * 0.3))
-            return visibleHeight >= minimumVisibleHeight ? id : nil
-        })
-    }
 
     private func significantVisibleCompactPlanItemIDs(
         in frames: [UUID: CGRect],
@@ -6113,7 +6094,7 @@ private struct PlannedTripDetailView: View {
         plannedRoutes = loaded
         if followsVisiblePlanTimelineContent, isPlanSheetCollapsed, !visibleCompactPlanItemIDs.isEmpty {
             fitPlannedMap(to: visibleCompactPlanItemIDs)
-        } else if followsVisiblePlanTimelineContent, isPlanSheetMedium, !visiblePlanItemIDs.isEmpty {
+        } else if followsVisiblePlanTimelineContent, canFollowVerticalPlanTimeline, !visiblePlanItemIDs.isEmpty {
             fitPlannedMap(to: visiblePlanItemIDs)
         } else {
             fitPlannedMap()
@@ -9011,6 +8992,13 @@ struct TripDetailView: View {
 
     private var sidebarWidth: CGFloat {
         if !tripPlayback.frames.isEmpty { return 260 }
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            return ContinuousTimelineLayout.timeColumnWidth
+                + ContinuousTimelineLayout.markerSize
+                + 2 * ContinuousTimelineLayout.markerSpacing
+                + ContinuousTimelineLayout.multiPhotoGridMaxWidth
+                + 2 * ContinuousTimelineLayout.tripHorizontalPadding
+        }
         let windowWidth = UIApplication.shared.connectedScenes
             .compactMap { $0 as? UIWindowScene }
             .flatMap(\.windows)
@@ -9251,6 +9239,7 @@ struct TripDetailView: View {
         .onChange(of: selectedTimelineItemID) { _, selectedID in
             guard usesSidebarLayout || detailDetent != .large else { return }
             guard let selectedID, let item = displayedItem(selectedID) else { return }
+            renderedCameraCoordinateKey = ""
             if let sourceID = item.sourceTransportRecordID, let route = transportRoutes[sourceID] {
                 fitCamera(to: route.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lon) })
             } else if let latitude = item.latitude, let longitude = item.longitude {
@@ -9283,14 +9272,16 @@ struct TripDetailView: View {
             }
         }
         .onChange(of: visibleTimelineItemIDs) { _, itemIDs in
-            guard !itemIDs.isEmpty, detailDetent == .medium else { return }
+            guard !itemIDs.isEmpty, tripPlayback.frames.isEmpty,
+                  usesSidebarLayout || detailDetent == .medium else { return }
             selectedTimelineItemID = nil
             visibleMapUpdateTask?.cancel()
             let targetItemIDs = itemIDs
             let model = mapModel
             let orderedIDs = displayedItemIDs
             visibleMapUpdateTask = Task { @MainActor in
-                guard !Task.isCancelled, selectedTimelineItemID == nil else { return }
+                guard !Task.isCancelled, selectedTimelineItemID == nil, tripPlayback.frames.isEmpty,
+                      usesSidebarLayout || detailDetent == .medium else { return }
                 // Coordinate collection and the sorted key run off the main thread.
                 let visible = await Task.detached(priority: .userInitiated) {
                     let coordinates = orderedIDs.filter { targetItemIDs.contains($0) }
@@ -9301,7 +9292,8 @@ struct TripDetailView: View {
                         .joined(separator: "|")
                     return (coordinates: coordinates, key: key)
                 }.value
-                guard !Task.isCancelled, selectedTimelineItemID == nil else { return }
+                guard !Task.isCancelled, selectedTimelineItemID == nil, tripPlayback.frames.isEmpty,
+                      usesSidebarLayout || detailDetent == .medium else { return }
                 let coordinates = visible.coordinates
                 guard !coordinates.isEmpty else { return }
                 let coordinateKey = visible.key
@@ -10285,24 +10277,17 @@ private struct TripDetailSheet: View {
                     GeometryReader { viewport in
                         ScrollView {
                             detailContent
-                                .padding()
+                                .padding(.horizontal, ContinuousTimelineLayout.tripHorizontalPadding)
+                                .padding(.vertical)
                         }
                         .tripTimelineHiddenScrollEdges()
                         .coordinateSpace(name: "tripTimelineScroll")
-                        .simultaneousGesture(
-                            DragGesture(minimumDistance: 8)
-                                .onChanged { value in
-                                    guard abs(value.translation.height) > abs(value.translation.width) else { return }
-                                    followsVisibleTimelineContent = true
-                                    timelineScrollSettleTask?.cancel()
-                                }
-                        )
-                        .onPreferenceChange(TripTimelineItemFramePreferenceKey.self) { frames in
-                            guard followsVisibleTimelineContent else { return }
-                            let itemIDs = significantVisibleItemIDs(
-                                in: frames,
-                                viewportHeight: viewport.size.height
-                            )
+                        .modifier(TripTimelineVisibility(
+                            follows: $followsVisibleTimelineContent,
+                            height: viewport.size.height,
+                            planned: false
+                        ) { itemIDs in
+                            guard latestVisibleTimelineItemIDs != itemIDs else { return }
                             latestVisibleTimelineItemIDs = itemIDs
                             timelineScrollSettleTask?.cancel()
                             let settledItemIDs = itemIDs
@@ -10312,7 +10297,7 @@ private struct TripDetailSheet: View {
                                       settledItemIDs == latestVisibleTimelineItemIDs else { return }
                                 visibleTimelineItemIDsChanged(settledItemIDs)
                             }
-                        }
+                        })
                         // Keep timeline rows below the native title band so
                         // they cannot cover the sheet's glass top rim.
                         .clipped()
@@ -10432,6 +10417,7 @@ private struct TripDetailSheet: View {
             openRecordDetail(for: item)
         }
         .onDisappear {
+            latestVisibleTimelineItemIDs = []
             timelineScrollSettleTask?.cancel()
         }
         .toolbar(removing: .sidebarToggle)
@@ -10501,27 +10487,6 @@ private struct TripDetailSheet: View {
         return formatter.string(from: day.day)
     }
 
-    private func significantVisibleItemIDs(
-        in frames: [UUID: CGRect],
-        viewportHeight: CGFloat
-    ) -> Set<UUID> {
-        guard viewportHeight > 0 else { return [] }
-        let bandTop: CGFloat = 52
-        let bandBottom = max(bandTop, viewportHeight - 72)
-        let centerY = viewportHeight * 0.5
-        var result = Set<UUID>()
-        for (id, frame) in frames {
-            let visibleTop = max(frame.minY, bandTop)
-            let visibleBottom = min(frame.maxY, bandBottom)
-            let visibleHeight = max(0, visibleBottom - visibleTop)
-            let minimumVisibleHeight = min(48, max(16, frame.height * 0.3))
-            let containsCenter = frame.minY <= centerY && frame.maxY >= centerY
-            if visibleHeight >= minimumVisibleHeight || containsCenter {
-                result.insert(id)
-            }
-        }
-        return result
-    }
 
     private func openRecordDetail(for item: TripItem, startsExpanded: Bool = false) {
         selectedTimelineItemID = item.id
@@ -10642,6 +10607,70 @@ private struct TripDetailSheet: View {
     private func endTrip() {
         trip.state = .historical; trip.kind = .historical; trip.actualEndedAt = Date(); trip.endReasonRaw = TripEndReason.manual.rawValue; trip.updatedAt = Date(); try? context.save()
         TripScanManager.shared.endTripProgressActivity(for: trip.id)
+    }
+}
+
+private struct TripTimelineVisibility: ViewModifier {
+    @Binding var follows: Bool
+    let height: CGFloat
+    let planned: Bool
+    let changed: (Set<UUID>) -> Void
+    @State private var update: Task<Void, Never>?
+
+    func body(content: Content) -> some View {
+        observeScroll(content)
+            .onPreferenceChange(TripTimelineItemFramePreferenceKey.self) { frames in
+                guard follows || planned else { return }
+                update?.cancel()
+                let viewportHeight = height
+                let isPlan = planned
+                update = Task { @MainActor in
+                    let ids = await Task.detached(priority: .userInitiated) {
+                        Self.visibleIDs(in: frames, viewportHeight: viewportHeight, planned: isPlan)
+                    }.value
+                    guard !Task.isCancelled else { return }
+                    changed(ids)
+                }
+            }
+            .onDisappear { update?.cancel() }
+    }
+
+    @ViewBuilder
+    private func observeScroll(_ content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content.onScrollPhaseChange { _, phase in
+                if phase == .interacting || phase == .decelerating { follows = true }
+            }
+        } else {
+            content.simultaneousGesture(
+                DragGesture(minimumDistance: 8).onChanged { value in
+                    if abs(value.translation.height) > abs(value.translation.width) { follows = true }
+                }
+            )
+        }
+    }
+
+    nonisolated static func visibleIDs(
+        in frames: [UUID: CGRect],
+        viewportHeight: CGFloat,
+        planned: Bool
+    ) -> Set<UUID> {
+        guard viewportHeight > 0 else { return [] }
+        let bandTop: CGFloat = planned ? 8 : 52
+        let bandBottom = max(bandTop, viewportHeight - (planned ? 8 : 72))
+        let centerY = viewportHeight * 0.5
+        var result = Set<UUID>()
+        for (id, frame) in frames {
+            let visibleTop = max(frame.minY, bandTop)
+            let visibleBottom = min(frame.maxY, bandBottom)
+            let visibleHeight = max(0, visibleBottom - visibleTop)
+            let minimumVisibleHeight = min(planned ? 44 : 48, max(16, frame.height * 0.3))
+            let containsCenter = frame.minY <= centerY && frame.maxY >= centerY
+            if visibleHeight >= minimumVisibleHeight || (!planned && containsCenter) {
+                result.insert(id)
+            }
+        }
+        return result
     }
 }
 

@@ -7151,6 +7151,7 @@ enum ContinuousTimelineLayout {
     static let maxItemSpacing: CGFloat = 160
     static let photoThumbnailSize: CGFloat = 58
     static let multiPhotoGridMaxWidth: CGFloat = 252
+    static let tripHorizontalPadding: CGFloat = 16
     static let dateSeparatorOffset: CGFloat = -12
     static let lineColor = Color.secondary.opacity(0.35)
     static let footprintTitleFont: Font = .body.weight(.bold)
@@ -8214,35 +8215,30 @@ struct TimelinePhotoGrid: View {
                 Button {
                     onPhotoTap(assetID)
                 } label: {
-                    ContinuousTimelinePhotoThumbnail(
-                        assetIDs: [assetID],
-                        targetSide: 300,
-                        fitsOriginalAspectRatio: true,
-                        onImageSizeChange: { size in
-                            guard size.width > 0, size.height > 0 else { return }
-                            let ratio = size.width / size.height
-                            TimelinePhotoThumbnailCache.shared.setAspectRatio(ratio, for: assetID)
-                            guard abs(singlePhotoAspectRatio - ratio) > 0.01 else { return }
-                            measuredSinglePhotoAspectRatio = ratio
+                    Color.clear
+                        .aspectRatio(singlePhotoAspectRatio, contentMode: .fit)
+                        .frame(maxWidth: singlePhotoMaxWidth, alignment: .leading)
+                        .overlay {
+                            ContinuousTimelinePhotoThumbnail(
+                                assetIDs: [assetID],
+                                targetSide: 300,
+                                fitsOriginalAspectRatio: true,
+                                onImageSizeChange: { size in
+                                    guard size.width > 0, size.height > 0 else { return }
+                                    let ratio = size.width / size.height
+                                    TimelinePhotoThumbnailCache.shared.setAspectRatio(ratio, for: assetID)
+                                    guard abs(singlePhotoAspectRatio - ratio) > 0.01 else { return }
+                                    measuredSinglePhotoAspectRatio = ratio
+                                }
+                            )
                         }
-                    )
-                    .frame(
-                        width: singlePhotoSize.width,
-                        height: singlePhotoSize.height,
-                        alignment: .leading
-                    )
-                    .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 4, style: .continuous)
-                            .strokeBorder(Color.primary.opacity(0.06))
-                    }
+                        .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                .strokeBorder(Color.primary.opacity(0.06))
+                        }
                 }
                 .buttonStyle(.plain)
-                .frame(
-                    width: singlePhotoSize.width,
-                    height: singlePhotoSize.height,
-                    alignment: .leading
-                )
             } else {
                 LazyVGrid(columns: columns, alignment: .leading, spacing: 4) {
                     ForEach(Array(visibleAssetIDs.enumerated()), id: \.offset) { index, assetID in
@@ -8294,10 +8290,8 @@ struct TimelinePhotoGrid: View {
         return TimelinePhotoThumbnailCache.shared.aspectRatio(for: assetID) ?? 4 / 3
     }
 
-    private var singlePhotoSize: CGSize {
-        let ratio = max(0.01, singlePhotoAspectRatio)
-        let width = min(ContinuousTimelineLayout.multiPhotoGridMaxWidth, 220 * ratio)
-        return CGSize(width: width, height: width / ratio)
+    private var singlePhotoMaxWidth: CGFloat {
+        min(ContinuousTimelineLayout.multiPhotoGridMaxWidth, 220 * max(0.01, singlePhotoAspectRatio))
     }
 }
 

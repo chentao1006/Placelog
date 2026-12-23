@@ -815,7 +815,7 @@
 "每日里程柱状图" = "Histogramme de la distance quotidienne";
 "最高：%@ · %@" = "Record : %@ · %@";
 "星期平均里程" = "Distance moyenne par jour de la semaine";
-"周%@最多" = "Pic : %@";
+"%@最多" = "Pic : %@";
 "星期节奏" = "Rythme hebdomadaire";
 "一天中的节奏" = "Rythme dans la journée";
 "每日出行热度" = "Carte de chaleur des déplacements";
