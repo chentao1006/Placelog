@@ -2,7 +2,7 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
     <url>
         <loc>https://placelog.ct106.com/</loc>
-        <lastmod>2026-07-24</lastmod>
+        <lastmod>2026-12-24</lastmod>
         <priority>1.0</priority>
     </url>
     <url>
@@ -38,13 +38,13 @@
   <url><loc>https://placelog.ct106.com/zh-hant/location-timeline/</loc></url>
   <url><loc>https://placelog.ct106.com/zh-hant/find-places-from-photos/</loc></url>
   <!-- localized homepages -->
-  <url><loc>https://placelog.ct106.com/zh-hant/</loc></url>
-  <url><loc>https://placelog.ct106.com/en/</loc></url>
-  <url><loc>https://placelog.ct106.com/ja/</loc></url>
-  <url><loc>https://placelog.ct106.com/ko/</loc></url>
-  <url><loc>https://placelog.ct106.com/de/</loc></url>
-  <url><loc>https://placelog.ct106.com/fr/</loc></url>
-  <url><loc>https://placelog.ct106.com/es/</loc></url>
-  <url><loc>https://placelog.ct106.com/pt/</loc></url>
+  <url><loc>https://placelog.ct106.com/zh-hant/</loc><lastmod>2026-12-24</lastmod></url>
+  <url><loc>https://placelog.ct106.com/en/</loc><lastmod>2026-12-24</lastmod></url>
+  <url><loc>https://placelog.ct106.com/ja/</loc><lastmod>2026-12-24</lastmod></url>
+  <url><loc>https://placelog.ct106.com/ko/</loc><lastmod>2026-12-24</lastmod></url>
+  <url><loc>https://placelog.ct106.com/de/</loc><lastmod>2026-12-24</lastmod></url>
+  <url><loc>https://placelog.ct106.com/fr/</loc><lastmod>2026-12-24</lastmod></url>
+  <url><loc>https://placelog.ct106.com/es/</loc><lastmod>2026-12-24</lastmod></url>
+  <url><loc>https://placelog.ct106.com/pt/</loc><lastmod>2026-12-24</lastmod></url>
   <!-- end localized homepages -->
 </urlset>
