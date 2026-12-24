@@ -98,7 +98,10 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
     
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey : Any]? = nil) -> Bool {
         // Initialize Aptabase Analytics
-        Aptabase.shared.initialize(appKey: AppConfig.shared.aptabaseAppKey)
+        Aptabase.shared.initialize(
+            appKey: AppConfig.shared.aptabaseAppKey,
+            with: InitOptions(host: AppConfig.shared.aptabaseHost)
+        )
         Aptabase.shared.trackEvent("app_started")
         
         // 注册远程通知是激活 iCloud 实时同步的关键，它能让设备及时收到云端的变更推送

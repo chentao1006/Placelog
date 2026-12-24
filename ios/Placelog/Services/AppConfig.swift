@@ -578,6 +578,10 @@ class AppConfig {
         string(forKey: "APTABASE_APP_KEY")
     }
 
+    var aptabaseHost: String {
+        string(forKey: "APTABASE_HOST")
+    }
+
     var pedometerMinMovingStepDelta: Int {
         int(forKey: "PEDOMETER_MIN_MOVING_STEP_DELTA")
     }

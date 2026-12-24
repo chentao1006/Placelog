@@ -13,6 +13,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import com.aptabase.Aptabase
+import com.aptabase.InitOptions
 
 class PlacelogApp : Application() {
 
@@ -33,7 +34,7 @@ class PlacelogApp : Application() {
         instance = this
         
         // Initialize Aptabase Analytics
-        Aptabase.instance.initialize(this, AppConfig.APTABASE_APP_KEY)
+        Aptabase.instance.initialize(this, AppConfig.APTABASE_APP_KEY, InitOptions(AppConfig.APTABASE_HOST))
         Aptabase.instance.trackEvent("app_started")
         
         com.tencent.tencentmap.mapsdk.maps.TencentMapInitializer.setAgreePrivacy(true)

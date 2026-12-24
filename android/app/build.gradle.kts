@@ -67,6 +67,7 @@ android {
         buildConfigField("String", "SERVICE_SECRET", "\"${localProperties.getProperty("SERVICE_SECRET") ?: ""}\"")
         buildConfigField("String", "PUBLIC_SERVICE_URL", "\"${localProperties.getProperty("PUBLIC_SERVICE_URL") ?: ""}\"")
         buildConfigField("String", "APTABASE_APP_KEY", "\"${localProperties.getProperty("APTABASE_APP_KEY") ?: ""}\"")
+        buildConfigField("String", "APTABASE_HOST", "\"https://appstats.ct106.cc\"")
     }
 
     flavorDimensions += "distribution"

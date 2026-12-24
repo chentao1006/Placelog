@@ -87,7 +87,9 @@
 	<!-- 腾讯地图签名密钥；私密值应配置在 Secrets.plist -->
 	<key>TENCENT_MAP_SECRET</key>
 	<string></string>
-	<!-- 统计服务应用密钥；私密值应配置在 Secrets.plist -->
+	<!-- 自托管统计服务；A-SH 应用密钥应配置在 Secrets.plist -->
+	<key>APTABASE_HOST</key>
+	<string>https://appstats.ct106.cc</string>
 	<key>APTABASE_APP_KEY</key>
 	<string></string>
 

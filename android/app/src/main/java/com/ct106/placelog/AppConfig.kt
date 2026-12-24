@@ -128,6 +128,7 @@ object AppConfig {
 
     // ── 统计分析 ──────────────────────────────────────────────────
     val APTABASE_APP_KEY = BuildConfig.APTABASE_APP_KEY
+    val APTABASE_HOST = BuildConfig.APTABASE_HOST
 
     // ── 停留识别参数 ──────────────────────────────────────────────
     /** 停留识别的距离阈值（米）：超过此距离视为离开 */
