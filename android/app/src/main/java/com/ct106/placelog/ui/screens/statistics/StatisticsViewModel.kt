@@ -106,6 +106,8 @@ data class ReviewPlaceSelection(
     val title: String,
     val rangeText: String,
     val visits: List<FootprintEntity>,
+    val activityTypes: List<ActivityTypeEntity>,
+    val places: List<PlaceEntity>,
     private val suppliedPhotos: List<String>? = null,
     val memory: ReviewMemory? = null
 ) {
@@ -480,6 +482,8 @@ class ReviewSnapshot(
             rangeText = period,
             memory = memory,
             visits = ordered,
+            activityTypes = activityTypes,
+            places = places,
             suppliedPhotos = photoUris
         )
     }
@@ -512,7 +516,7 @@ class ReviewSnapshot(
             representative.address?.trim(),
             representative.cityName?.trim()
         ).firstOrNull { it.isNotEmpty() } ?: tr("地点")
-        return ReviewPlaceSelection(id, title, rangeText, ordered)
+        return ReviewPlaceSelection(id, title, rangeText, ordered, activityTypes, places)
     }
 
     /** iOS FullReviewMapView.placeSelections(from:). */
@@ -798,10 +802,7 @@ class ReviewSnapshot(
                     icon = "building.2.fill"
                     evidence = reviewMonthDay(footprint.startTime)
                     val day = startOfDay(footprint.startTime)
-                    val visits = days[day].orEmpty().filter {
-                        cityKey(it) == cityKey(footprint)
-                    }
-                    cityDetail = visitDetail(day, visits.groupBy { placeName(it) }, cityName, "mappin.and.ellipse")
+                    cityDetail = dayDetail(day, cityName, null, emptyList())
                 }
             }
             if (footprint.footprintID == longestFootprintID && duration >= longStayMin) {
@@ -1391,7 +1392,7 @@ class StatisticsViewModel(application: Application) : AndroidViewModel(applicati
         val mapData = withContext(Dispatchers.Default) { snapshot.buildMapData() }
         val memories = withContext(Dispatchers.Default) {
             snapshot.buildMemories().map { memory ->
-                if (memory.photoUris.isEmpty() || memory.detail != null)
+                if (memory.isFavorite || memory.photoUris.isEmpty() || memory.detail != null)
                     memory.copy(dayMap = snapshot.dayMap(memory, mapData))
                 else memory
             }

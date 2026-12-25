@@ -2039,6 +2039,7 @@ struct HistoryFavoritesView: View {
     @Query(filter: #Predicate<Footprint> { $0.isHighlight == true && $0.statusValue != "ignored" }, sort: \Footprint.startTime, order: .reverse) private var favoriteFootprints: [Footprint]
     @Query(sort: \Place.name) private var allPlaces: [Place]
     var includedFootprintIDs: Set<UUID>? = nil
+    var header: (() -> AnyView)? = nil
     /// The host presents the detail sheet from the root of the History sheet.
     /// Presented from here, deep inside History's content, dragging the detail
     /// between detents rebuilt it on every drag (new identity each time).
@@ -2067,6 +2068,7 @@ struct HistoryFavoritesView: View {
     var body: some View {
         ScrollView {
             LazyVStack(spacing: 0, pinnedViews: [.sectionHeaders]) {
+                header?()
                 ForEach(groupedFootprints, id: \.0) { date, footprints in
                     Section(header: favoriteHeader(for: date)) {
                         VStack(spacing: 12) {

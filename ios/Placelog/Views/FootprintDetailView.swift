@@ -423,12 +423,17 @@ private struct FootprintSheetHeightReader: UIViewRepresentable {
                 var responder: UIResponder? = self
                 while let current = responder {
                     if let controller = current as? UIViewController,
-                       let sheet = controller.sheetPresentationController {
-                        self.report?(sheet.isAtLargeDetent)
+                       let sheet = controller.sheetPresentationController,
+                       let presented = sheet.presentedView,
+                       self.isDescendant(of: presented) {
+                        // Only the detail sheet has both detents. A surrounding
+                        // review sheet can already be large during presentation.
+                        self.report?(sheet.detents.contains { $0.identifier == .medium } && sheet.isAtLargeDetent)
                         return
                     }
                     responder = current.next
                 }
+                self.report?(false)
             }
         }
     }
@@ -471,25 +476,12 @@ private struct FootprintReasonEditor: View {
 
 extension FootprintModalView {
     private var footprintDetailContent: some View {
-        VStack(spacing: 0) {
-            scrollableFootprintContent
-            if (isInline || startsExpanded || isAtLargeDetent) && !isDraft && !isSelectingPhotosForRemoval && footprint.status != .ignored {
-                Button(role: .destructive) {
-                    showingDeleteAlert = true
-                } label: {
-                    Label("删除", systemImage: "trash")
-                        .font(.footnote)
-                        .foregroundStyle(.red)
-                        .frame(minHeight: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .frame(maxWidth: .infinity)
-            }
+        GeometryReader { viewport in
+            scrollableFootprintContent(minHeight: viewport.size.height)
         }
     }
 
-    private var scrollableFootprintContent: some View {
+    private func scrollableFootprintContent(minHeight: CGFloat) -> some View {
         ScrollViewReader { proxy in
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 0) {
@@ -504,12 +496,22 @@ extension FootprintModalView {
                         }
                     }
 
-                    Spacer().frame(
-                        height: isSelectingPhotosForRemoval
-                            ? 80
-                            : 30
-                    )
+                    Spacer(minLength: isSelectingPhotosForRemoval ? 80 : 30)
+                    if (isInline || startsExpanded || isAtLargeDetent) && !isDraft && !isSelectingPhotosForRemoval && footprint.status != .ignored {
+                        Button(role: .destructive) {
+                            showingDeleteAlert = true
+                        } label: {
+                            Label("删除", systemImage: "trash")
+                                .font(.footnote)
+                                .foregroundStyle(.red)
+                                .frame(minHeight: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .frame(maxWidth: .infinity)
+                    }
                 }
+                .frame(minHeight: minHeight, alignment: .top)
             }
             .task {
                 guard scrollsToPhotosOnAppear else { return }

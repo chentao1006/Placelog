@@ -430,7 +430,9 @@ private struct ReviewTabView: View {
 
 extension UISheetPresentationController {
     var isAtLargeDetent: Bool {
-        (selectedDetentIdentifier ?? detents.first?.identifier) == .large
+        // An unselected multi-detent sheet has no confirmed height yet.
+        if let selectedDetentIdentifier { return selectedDetentIdentifier == .large }
+        return detents.count == 1 && detents.first?.identifier == .large
     }
 }
 

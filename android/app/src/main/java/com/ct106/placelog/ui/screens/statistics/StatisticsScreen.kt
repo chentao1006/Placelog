@@ -247,7 +247,7 @@ fun StatisticsContent(
     var selectedPlaceList by remember { mutableStateOf<ReviewPlaceListSelection?>(null) }
     val placeSelectionScope = rememberCoroutineScope()
     var selectedBentoDetail by remember { mutableStateOf<ReviewBentoDetail?>(null) }
-    var favoritesSnapshot by remember { mutableStateOf<ReviewSnapshot?>(null) }
+    var favoritesSnapshot by remember { mutableStateOf<Pair<ReviewSnapshot, ReviewMemory>?>(null) }
     var selectedDay by remember { mutableStateOf<ReviewMemory?>(null) }
 
     LaunchedEffect(Unit) { viewModel.onAppear() }
@@ -306,7 +306,7 @@ fun StatisticsContent(
                             onDismissPastMemory = onDismissPastMemory,
                             onMemoryTap = { memory ->
                                 if (memory.isFavorite) {
-                                    favoritesSnapshot = snapshot
+                                    favoritesSnapshot = snapshot to memory
                                 } else if (memory.detail != null) {
                                     selectedDay = memory
                                 } else {
@@ -359,18 +359,18 @@ fun StatisticsContent(
         }
         selectedPlaceList?.let { ReviewPlaceListSheet(it, onDismiss = { selectedPlaceList = null }) }
         selectedBentoDetail?.let { detail ->
-            ReviewBentoDetailDialog(detail = detail, snapshot = snapshot, onDismiss = { selectedBentoDetail = null })
+            ReviewBentoDetailDialog(detail = detail, snapshot = snapshot, mapData = state.mapData, onDismiss = { selectedBentoDetail = null })
         }
     }
     selectedDay?.let { ReviewDaySheet(it) { selectedDay = null } }
-    favoritesSnapshot?.let { opening ->
+    favoritesSnapshot?.let { (opening, memory) ->
         ReviewFavoritesDialog(
-            snapshot = opening,
+            snapshot = opening, memory = memory,
             onDismiss = { favoritesSnapshot = null },
             onFootprintSelected = { footprint ->
                 placeSelectionScope.launch {
                     val place = withContext(Dispatchers.Default) { opening.placeSelection(footprint) }
-                    if (favoritesSnapshot === opening && selectedPlace == null) selectedPlace = place
+                    if (favoritesSnapshot?.first === opening && selectedPlace == null) selectedPlace = place
                 }
             }
         )
@@ -430,7 +430,7 @@ private fun Color.toArgbInt(): Int = android.graphics.Color.argb(
 // ── Hero ─────────────────────────────────────────────────────────────────
 
 @Composable
-private fun ReviewHeroSection(
+internal fun ReviewHeroSection(
     snapshot: ReviewSnapshot,
     mapData: ReviewSnapshot.MapData?,
     onOpenMap: () -> Unit

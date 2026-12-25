@@ -177,17 +177,26 @@ fun HistoryCalendarSheet(
     }
 }
 
+private data class HistoryFootprintDay(
+    val date: String,
+    val records: List<FootprintEntity>,
+    val duration: Long
+)
+
 @Composable
-fun HistoryFavoritesView(
-    favorites: List<FootprintEntity>,
+fun HistoryFootprintList(
+    footprints: List<FootprintEntity>,
     activityTypes: List<ActivityTypeEntity>,
     allPlaces: List<PlaceEntity>,
+    header: @Composable () -> Unit,
+    oldestFirst: Boolean = false,
+    daySummary: (@Composable (Int, Double) -> Unit)? = null,
     onNavigateToDetail: (String) -> Unit
 ) {
     // Day grouping runs off main; the list renders the last grouping meanwhile.
-    val favoritesLayout by produceState(emptyMap<Date, List<FootprintEntity>>() to emptyList<Date>(), favorites) {
+    val days by produceState(emptyList<HistoryFootprintDay>(), footprints, oldestFirst) {
         value = withContext(Dispatchers.Default) {
-            val grouped = favorites.groupBy { fp ->
+            val grouped = footprints.groupBy { fp ->
                 Calendar.getInstance().apply {
                     time = fp.startTime
                     set(Calendar.HOUR_OF_DAY, 0)
@@ -196,46 +205,49 @@ fun HistoryFavoritesView(
                     set(Calendar.MILLISECOND, 0)
                 }.time
             }
-            grouped to grouped.keys.sortedDescending()
+            val dates = if (oldestFirst) grouped.keys.sorted() else grouped.keys.sortedDescending()
+            val formatter = AppLanguage.dateFormat("yMMMd")
+            dates.map { date ->
+                val records = grouped.getValue(date)
+                HistoryFootprintDay(formatter.format(date),
+                    if (oldestFirst) records.sortedBy { it.startTime } else records,
+                    records.sumOf { it.duration })
+            }
         }
     }
-    val (groupedFavorites, sortedDates) = favoritesLayout
-    
-    if (favorites.isEmpty()) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(tr("暂无收藏的精彩瞬间"), color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha=0.5f))
-        }
-    } else {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(vertical = 16.dp)
-        ) {
-            sortedDates.forEach { date ->
-                item {
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(vertical = 16.dp)
+    ) {
+        item { header() }
+        days.forEach { day ->
+            item {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = AppLanguage.dateFormat("yMMMd").format(date),
+                        text = day.date,
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
+                        modifier = Modifier.weight(1f)
                     )
+                    if (day.records.size > 1) daySummary?.invoke(day.records.size, day.duration.toDouble())
                 }
-                
-                val dailyFavorites = groupedFavorites[date] ?: emptyList()
-                items(dailyFavorites) { fp ->
-                    FootprintCardView(
-                        footprint = fp,
-                        activityTypes = activityTypes,
-                        allPlaces = allPlaces,
-                        isFirst = true,
-                        isLast = true,
-                        showTimeline = false,
-                        onClick = { onNavigateToDetail(fp.footprintID) }
-                    )
-                }
-                
-                item { Spacer(Modifier.height(16.dp)) }
             }
+            items(day.records, key = { it.footprintID }) { fp ->
+                FootprintCardView(
+                    footprint = fp,
+                    activityTypes = activityTypes,
+                    allPlaces = allPlaces,
+                    isFirst = true,
+                    isLast = true,
+                    showTimeline = false,
+                    onClick = { onNavigateToDetail(fp.footprintID) }
+                )
+            }
+
+            item { Spacer(Modifier.height(16.dp)) }
         }
     }
 }

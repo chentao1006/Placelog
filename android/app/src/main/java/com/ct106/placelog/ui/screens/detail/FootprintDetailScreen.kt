@@ -237,7 +237,7 @@ fun FootprintDetailContent(
         val displayPlace = matchedPlace?.name?.let(AppLanguage::placeLabel) ?: fp.address ?: tr("未知地点")
 
         Column(
-            Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 30.dp)
+            Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())
         ) {
             // ── Address section ──
             Column(
@@ -371,16 +371,18 @@ fun FootprintDetailContent(
                     }
                 }
             }
-        }
-        if (sheetState == null || sheetState.currentValue == SheetValue.Expanded) {
-            TextButton(
-                onClick = { showDeleteAlert = true },
-                modifier = Modifier.align(Alignment.CenterHorizontally).navigationBarsPadding(),
-                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
-            ) {
-                Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(4.dp))
-                Text(tr("删除"), fontSize = 13.sp)
+            Spacer(Modifier.height(30.dp))
+            Spacer(Modifier.weight(1f))
+            if (sheetState == null || sheetState.currentValue == SheetValue.Expanded) {
+                TextButton(
+                    onClick = { showDeleteAlert = true },
+                    modifier = Modifier.align(Alignment.CenterHorizontally).navigationBarsPadding(),
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(tr("删除"), fontSize = 13.sp)
+                }
             }
         }
 

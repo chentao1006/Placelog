@@ -4265,6 +4265,9 @@ extension CLLocationCoordinate2D {
 }
 
 struct DFKFootprintMapMarker: View {
+    static func pinHeight(_ size: CGFloat) -> CGFloat { size * 1.2 }
+    static func edgeInset(_ scale: CGFloat) -> CGFloat { 2 * scale }
+
     let size: CGFloat
     let constantScale: CGFloat
     let activityColor: Color
@@ -4283,7 +4286,7 @@ struct DFKFootprintMapMarker: View {
             MapPinTeardropShape()
                 .fill(Color(uiColor: .systemBackground))
                 .shadow(color: .black.opacity(0.15), radius: 2, x: 0, y: 2)
-                .frame(width: size, height: size * 1.2)
+                .frame(width: size, height: Self.pinHeight(size))
 
             Circle()
                 .fill(
@@ -4357,8 +4360,9 @@ struct DFKFootprintMapMarker: View {
                 .offset(y: size - 6 * constantScale)
             }
         }
-        .padding(2 * constantScale)
-        .frame(width: size + 4 * constantScale, height: size * 1.2 + 4 * constantScale)
+        .padding(Self.edgeInset(constantScale))
+        .frame(width: size + 2 * Self.edgeInset(constantScale),
+               height: Self.pinHeight(size) + 2 * Self.edgeInset(constantScale))
         .contentShape(Rectangle())
     }
 }
@@ -4367,6 +4371,10 @@ struct DFKReviewPlaceMapMarker: View {
     static let baseSize: CGFloat = 36
     static let markerScale: CGFloat = 1.32
     static let collisionDiameter = baseSize * markerScale
+
+    private static let inset = DFKFootprintMapMarker.edgeInset(markerScale)
+    static let heightAboveTip = DFKFootprintMapMarker.pinHeight(baseSize) + inset
+    static let tipAnchor = UnitPoint(x: 0.5, y: heightAboveTip / (heightAboveTip + inset))
 
     let placeCount: Int
     let photoImage: UIImage?
