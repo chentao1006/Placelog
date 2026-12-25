@@ -1,6 +1,6 @@
 {
-  "versionCode": 47,
-  "versionName": "1.0.0",
+  "versionCode": 48,
+  "versionName": "1.0.1",
   "downloadUrl": "https://placelog.ct106.com/download/placelog.apk",
-  "releaseNotes": "1. 自动打包发布版本 1.0.0\n2. 修复已知问题并提升稳定性"
+  "releaseNotes": "1. 自动打包发布版本 1.0.1\n2. 修复已知问题并提升稳定性"
 }

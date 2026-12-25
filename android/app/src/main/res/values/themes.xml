@@ -7,8 +7,8 @@
     <style name="Theme.Placelog.Splash" parent="Theme.SplashScreen">
         <!-- 背景颜色（随系统深浅色切换） -->
         <item name="windowSplashScreenBackground">@color/splash_background</item>
-        <!-- Icon（如果有的话，目前使用启动图标） -->
-        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+        <!-- 与应用首帧共用深浅色玻璃图标 -->
+        <item name="windowSplashScreenAnimatedIcon">@drawable/launch_splash_icon</item>
         <!-- 启动后的原始主题 -->
         <item name="postSplashScreenTheme">@style/Theme.Placelog</item>
     </style>

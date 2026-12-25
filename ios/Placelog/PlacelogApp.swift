@@ -272,7 +272,10 @@ struct PlacelogApp: App {
     @Environment(\.colorScheme) private var colorScheme
     @State private var locationManager = LocationManager.shared
     @AppStorage("isFirstLaunch") private var isFirstLaunch = true
-    @State private var showSplash = true
+    @State private var launchMotionFinished = false
+    private var showSplash: Bool {
+        modelInitializationError == nil && (!launchMotionFinished || modelContainer == nil || tripContainer == nil)
+    }
     
     @State private var modelContainer: ModelContainer?
     @State private var tripContainer: ModelContainer?
@@ -291,12 +294,11 @@ struct PlacelogApp: App {
 
     var body: some Scene {
         WindowGroup {
-            Group {
+            ZStack {
                 if let container = modelContainer, let tripContainer {
                     ZStack {
                         if showSplash {
-                            SplashScreenView()
-                                .transition(.opacity)
+                            Color.clear
                         } else if isFirstLaunch {
                             OnboardingView(isFirstLaunch: $isFirstLaunch, locationManager: locationManager) {
                                 await initializeModelContainer()
@@ -369,12 +371,18 @@ struct PlacelogApp: App {
                             }
                             .buttonStyle(.borderedProminent)
                         }
-                    } else {
-                        SplashScreenView()
                     }
                 }
+
+                // Keep one animation alive across the container handoff.
+                if showSplash {
+                    SplashScreenView { launchMotionFinished = true }
+                        .compositingGroup()
+                        .transition(.opacity)
+                        .zIndex(1)
+                }
             }
-            .animation(.easeInOut(duration: 0.8), value: showSplash)
+            .animation(.easeInOut(duration: 0.9), value: showSplash)
             .onReceive(NotificationCenter.default.publisher(for: NSPersistentCloudKitContainer.eventChangedNotification).receive(on: RunLoop.main)) { notification in
                 logCloudSyncEvent(notification)
             }
@@ -456,13 +464,6 @@ struct PlacelogApp: App {
             .task {
                 if modelContainer == nil {
                     await initializeModelContainer()
-                }
-                
-                // 给初始化一点缓冲时间，让首页数据在后台能加载出一部分，避免首屏瞬间白屏或卡顿
-                try? await Task.sleep(nanoseconds: 500_000_000) // 0.5s 缓冲
-                print("[PlacelogApp] Dismissing splash screen...")
-                withAnimation {
-                    showSplash = false
                 }
             }
         }
@@ -946,32 +947,60 @@ struct OnboardingView: View {
 
 // 品牌开屏页
 struct SplashScreenView: View {
-    @State private var isVisible = false
-    
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let onSettled: () -> Void
+    @State private var lifted = false
+    @State private var city: UIImage?
+
     var body: some View {
-        ZStack {
-            Color.dfkBackground.ignoresSafeArea()
-            Group {
-                if UIImage(named: "AppLogo") != nil {
-                    Image("AppLogo")
+        GeometryReader { proxy in
+            let size = proxy.size
+            let diameter = min(168, min(size.width * 0.42, size.height * 0.23))
+            let destination = -size.height * 0.185
+            let dark = scheme == .dark
+            let paper = Color("BackgroundColor")
+            ZStack {
+                paper
+                if let city {
+                    Image(uiImage: city)
                         .resizable()
-                        .aspectRatio(contentMode: .fit)
-                        .frame(width: 120, height: 120)
-                        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-                } else {
-                    // 兜底方案，防止资源加载失败导致空白
-                    Image(systemName: "map.fill")
-                        .font(.system(size: 80))
-                        .foregroundColor(.dfkAccent)
+                        .scaledToFill()
+                        .frame(width: size.width, height: size.height)
+                        .clipped()
+                        .opacity(dark ? 0.68 : 0.84)
+                        .transition(.opacity)
                 }
+
+                Image("LaunchIcon")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: diameter, height: diameter)
+                    .shadow(color: .black.opacity(dark ? 0.28 : 0.09), radius: 20, y: 10)
+                    .scaleEffect(lifted && !reduceMotion ? 0.72 : 1)
+                    .offset(y: lifted || reduceMotion ? destination : 0)
             }
-            .scaleEffect(isVisible ? 1.0 : 0.8)
-            .opacity(isVisible ? 1 : 0)
+            .frame(width: size.width, height: size.height)
         }
-        .onAppear {
-            withAnimation(.spring(response: 0.6, dampingFraction: 0.7)) {
-                isVisible = true
+        .ignoresSafeArea()
+        .accessibilityHidden(true)
+        .task {
+            do { try await Task.sleep(for: .milliseconds(240)) } catch { return }
+            withAnimation(.timingCurve(0.38, 0, 0.25, 1, duration: 1.18), completionCriteria: .removed) {
+                lifted = true
+            } completion: {
+                onSettled()
             }
+        }
+        .task(id: scheme) {
+            let style: UIUserInterfaceStyle = scheme == .dark ? .dark : .light
+            city = nil
+            let image = await Task.detached(priority: .userInitiated) {
+                let traits = UITraitCollection(userInterfaceStyle: style)
+                return UIImage(named: "LaunchCity", in: .main, compatibleWith: traits)?.preparingForDisplay()
+            }.value
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeOut(duration: 0.2)) { city = image }
         }
     }
 }

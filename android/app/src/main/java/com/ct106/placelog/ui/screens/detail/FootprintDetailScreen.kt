@@ -100,6 +100,7 @@ internal fun FootprintDetailSheet(footprintID: String, onDismiss: () -> Unit) {
 }
 
 /** Full-screen route (NavGraph "footprint_detail/{id}") wrapping [FootprintDetailContent]. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FootprintDetailScreen(
     footprintId: String,
