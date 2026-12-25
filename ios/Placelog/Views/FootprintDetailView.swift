@@ -28,7 +28,10 @@ struct FootprintModalView: View {
     @State private var showAI = false
     @FocusState private var addressFocused: Bool
     var autoFocus: Bool = false
+    @State private var isAtLargeDetent = false
     @State private var showingDeleteAlert = false
+    @State private var deleteFailed = false
+    @State private var didDelete = false
     @State private var showAddPhotoDialog = false
     @State private var showPhotoPicker = false
     @State private var showCamera = false
@@ -161,76 +164,80 @@ struct FootprintModalView: View {
         }
     }
     
+    @ToolbarContentBuilder
+    private var detailToolbar: some ToolbarContent {
+        if isMinimized {
+            ToolbarItem(placement: .principal) {
+                Button {
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        presentationDetent = .medium
+                    }
+                } label: {
+                    VStack(spacing: 2) {
+                        Text(AppLanguage.placeLabel(displayPlaceText))
+                            .font(.headline)
+                            .lineLimit(1)
+                        Text(minimizedSubtitle)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                    .frame(minWidth: 132, minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("展开足迹详情")
+            }
+        }
+        ToolbarItem(placement: .topBarLeading) {
+            Button {
+                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                withAnimation(.spring(response: 0.3)) {
+                    ensureFootprintManaged()
+                    footprint.isHighlight = !(footprint.isHighlight ?? false)
+                    Aptabase.shared.trackEvent("footprint_highlighted")
+                    hasChanged = true
+                    if !isDraft { try? modelContext.save() }
+                }
+            } label: {
+                Image(systemName: (footprint.isHighlight ?? false) ? "star.fill" : "star").dfkToolbarIcon()
+                    .font(.system(size: 18, weight: .semibold))
+            }
+        }
+        ToolbarItem(placement: .topBarTrailing) {
+            Button {
+                prepareMomentShare()
+            } label: {
+                Image(systemName: "square.and.arrow.up").dfkToolbarIcon()
+                    .font(.system(size: 16, weight: .semibold))
+            }
+        }
+        ToolbarItem(placement: .topBarTrailing) {
+            Button {
+                if !isDraft { try? modelContext.save() }
+                onDismiss?(hasChanged)
+                close()
+            } label: {
+                Image(systemName: "xmark").dfkToolbarDismissIcon()
+            }
+        }
+    }
+
     var body: some View {
         NavigationStack {
             footprintDetailContent
             .navigationTitle(isMinimized ? "" : String(localized: "足迹详情"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(.hidden, for: .navigationBar)
-            .toolbar {
-                if isMinimized {
-                    ToolbarItem(placement: .principal) {
-                        Button {
-                            withAnimation(.easeInOut(duration: 0.2)) {
-                                presentationDetent = .medium
-                            }
-                        } label: {
-                            VStack(spacing: 2) {
-                                Text(AppLanguage.placeLabel(displayPlaceText))
-                                    .font(.headline)
-                                    .lineLimit(1)
-                                Text(minimizedSubtitle)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                            }
-                            .frame(minWidth: 132, minHeight: 44)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("展开足迹详情")
-                    }
-                }
-                ToolbarItem(placement: .topBarLeading) {
-                    Button { 
-                        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                        withAnimation(.spring(response: 0.3)) {
-                            ensureFootprintManaged()
-                            footprint.isHighlight = !(footprint.isHighlight ?? false)
-                            Aptabase.shared.trackEvent("footprint_highlighted")
-                            hasChanged = true
-                            if !isDraft { try? modelContext.save() }
-                        }
-                    } label: {
-                        Image(systemName: (footprint.isHighlight ?? false) ? "star.fill" : "star")
-                            .foregroundColor((footprint.isHighlight ?? false) ? Color.dfkHighlight : Color.dfkMainText)
-                            .font(.system(size: 18, weight: .semibold))
-                    }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        prepareMomentShare()
-                    } label: {
-                        Image(systemName: "square.and.arrow.up")
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(.primary)
-                    }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { 
-                        if !isDraft { try? modelContext.save() }
-                        onDismiss?(hasChanged)
-                        close()
-                    } label: {
-                        Image(systemName: "xmark").dfkToolbarDismissIcon()
-                    }
-                }
-            }
+            .toolbar { detailToolbar }
             .alert("确认删除足迹？", isPresented: $showingDeleteAlert) {
                 Button("删除", role: .destructive) { ignoreFootprint() }
                 Button("取消", role: .cancel) { }
             } message: {
                 Text("删除后，该足迹将不再出现在时间轴上。")
+            }
+            .alert("删除失败", isPresented: $deleteFailed) {
+                Button("确定", role: .cancel) { }
             }
             .sheet(isPresented: $showingActivityTypeEditor, onDismiss: loadReferenceDataIfNeeded) {
                 ActivityTypeEditorView()
@@ -239,7 +246,7 @@ struct FootprintModalView: View {
                 DFKShareCardSheet(payload: $sharePayload)
             }
             .sheet(isPresented: $showingTimeAdjustment) {
-                FootprintTimeAdjustmentView(footprint: footprint) {
+                FootprintTimeAdjustmentView(footprint: footprint, placeCoordinate: matchedPlaceByAddress?.coordinate) {
                     hasChanged = true
                 }
             }
@@ -359,7 +366,7 @@ struct FootprintModalView: View {
                 Text(aiErrorMessage)
             }
             .onDisappear {
-                if hasChanged {
+                if hasChanged && !didDelete && footprint.status != .ignored {
                     Aptabase.shared.trackEvent("footprint_edited")
                     footprint.markManualMetadataEdit()
                 }
@@ -385,9 +392,53 @@ struct FootprintModalView: View {
         // ends, so any view update mid-drag (map flight, timeline jump,
         // location) re-applied the stale `.medium` and snapped the sheet back.
         // UIKit alone owns the detent while the user drags.
+        .background {
+            if !isInline && !startsExpanded && !isDraft {
+                FootprintSheetHeightReader(isLarge: $isAtLargeDetent)
+                    .allowsHitTesting(false)
+            }
+        }
         .presentationDetents(startsExpanded ? [.large] : [.medium, .large])
         .presentationBackground(.clear)
         .presentationBackgroundInteraction(.enabled)
+    }
+}
+
+/// Read the owning sheet after UIKit updates its bounds without driving its selection.
+private struct FootprintSheetHeightReader: UIViewRepresentable {
+    @Binding var isLarge: Bool
+
+    final class Reader: UIView {
+        var report: ((Bool) -> Void)?
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            setNeedsLayout()
+        }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.window != nil else { return }
+                var responder: UIResponder? = self
+                while let current = responder {
+                    if let controller = current as? UIViewController,
+                       let sheet = controller.sheetPresentationController {
+                        self.report?(sheet.isAtLargeDetent)
+                        return
+                    }
+                    responder = current.next
+                }
+            }
+        }
+    }
+
+    func makeUIView(context: Context) -> Reader { Reader() }
+
+    func updateUIView(_ view: Reader, context: Context) {
+        view.report = { value in
+            if isLarge != value { isLarge = value }
+        }
     }
 }
 
@@ -420,6 +471,25 @@ private struct FootprintReasonEditor: View {
 
 extension FootprintModalView {
     private var footprintDetailContent: some View {
+        VStack(spacing: 0) {
+            scrollableFootprintContent
+            if (isInline || startsExpanded || isAtLargeDetent) && !isDraft && !isSelectingPhotosForRemoval && footprint.status != .ignored {
+                Button(role: .destructive) {
+                    showingDeleteAlert = true
+                } label: {
+                    Label("删除", systemImage: "trash")
+                        .font(.footnote)
+                        .foregroundStyle(.red)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .frame(maxWidth: .infinity)
+            }
+        }
+    }
+
+    private var scrollableFootprintContent: some View {
         ScrollViewReader { proxy in
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 0) {
@@ -529,6 +599,7 @@ extension FootprintModalView {
     }
 
     private func saveReason(_ text: String) {
+        guard !didDelete, footprint.status != .ignored else { return }
         if text != (footprint.reason ?? "") {
             ensureFootprintManaged()
             footprint.reason = text
@@ -1157,15 +1228,17 @@ extension FootprintModalView {
         }
     }
     
-    private func ignoreFootprint() { 
+    private func ignoreFootprint() {
+        guard !isDraft, !didDelete else { return }
+        do {
+            try footprint.ignoreFromTimeline(in: modelContext)
+        } catch {
+            deleteFailed = true
+            return
+        }
+        didDelete = true
+        hasChanged = true
         Aptabase.shared.trackEvent("footprint_deleted")
-        withAnimation { 
-            hasChanged = true
-        }
-        if let context = footprint.modelContext {
-            context.delete(footprint)
-        }
-        try? modelContext.save()
         onDismiss?(hasChanged)
         close()
     }
@@ -1251,11 +1324,44 @@ struct TimeSortedRawPoints: Sendable {
     }
 }
 
+private func touchedDates(start: Date, end: Date) -> Set<Date> {
+    let calendar = Calendar.current
+    let startDay = calendar.startOfDay(for: start)
+    let effectiveEnd = max(start, end.addingTimeInterval(-0.001))
+    let endDay = calendar.startOfDay(for: effectiveEnd)
+    var result: Set<Date> = []
+    var cursor = startDay
+
+    while cursor <= endDay {
+        result.insert(cursor)
+        guard let next = calendar.date(byAdding: .day, value: 1, to: cursor) else { break }
+        cursor = next
+    }
+    return result
+}
+
+private extension Footprint {
+    @MainActor
+    func timeEditorData(start: Date, end: Date) async -> (TimeSortedRawPoints, FootprintGeometry) {
+        let id = footprintID
+        let latitudes = latitudeData
+        let longitudes = longitudeData
+        return await Task.detached {
+            let dates = touchedDates(start: start, end: end)
+            let points = TimeSortedRawPoints(points: dates.flatMap { RawLocationStore.shared.loadAllDevicesLocations(for: $0) }
+                .sorted { $0.timestamp < $1.timestamp })
+            let geometry = FootprintGeometryCache.shared.geometry(for: id, latitudeData: latitudes, longitudeData: longitudes)
+            return (points, geometry)
+        }.value
+    }
+}
+
 private struct FootprintTimeAdjustmentView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
 
     @Bindable var footprint: Footprint
+    let placeCoordinate: CLLocationCoordinate2D?
     let onSave: () -> Void
 
     @State private var rangeStart: Date = Date()
@@ -1267,6 +1373,7 @@ private struct FootprintTimeAdjustmentView: View {
     @State private var hasInitializedRange = false
     @State private var isSaving = false
     // The slider window, sliced from the time-sorted points on each change.
+    @State private var fallbackCoordinates: [CLLocationCoordinate2D] = []
     @State private var selectedPointCount = 0
     @State private var selectedCoordinates: [CLLocationCoordinate2D] = []
 
@@ -1274,10 +1381,19 @@ private struct FootprintTimeAdjustmentView: View {
         max(60, ceil(AppConfig.shared.stayDurationThreshold / 60) * 60)
     }
 
-    private func updateSelection() {
-        let range = rawPoints.range(from: draftStart, to: draftEnd)
-        selectedPointCount = range.count
-        selectedCoordinates = rawPoints.renderableCoordinates(in: range)
+    private func updateSelection() async {
+        let fallback = fallbackCoordinates
+        let index = rawPoints
+        let start = draftStart
+        let end = draftEnd
+        let (count, coordinates) = await Task.detached {
+            let range = index.range(from: start, to: end)
+            let preview = index.renderableCoordinates(in: range)
+            return (range.count, preview.isEmpty ? fallback : preview)
+        }.value
+        guard !Task.isCancelled else { return }
+        selectedPointCount = count
+        selectedCoordinates = coordinates
     }
 
     private var canSave: Bool {
@@ -1370,8 +1486,9 @@ private struct FootprintTimeAdjustmentView: View {
             setupInitialRange()
             loadRawPoints()
         }
-        .onChange(of: draftStart) { _, _ in updateSelection() }
-        .onChange(of: draftEnd) { _, _ in updateSelection() }
+        .task(id: isLoadingRawPoints ? [] : [draftStart, draftEnd]) {
+            if !isLoadingRawPoints { await updateSelection() }
+        }
     }
 
     private func setupInitialRange() {
@@ -1398,17 +1515,21 @@ private struct FootprintTimeAdjustmentView: View {
 
     private func loadRawPoints() {
         isLoadingRawPoints = true
-        let dates = touchedDates(start: rangeStart, end: rangeEnd)
         Task {
-            let points = await Task.detached {
-                TimeSortedRawPoints(points: dates.flatMap { RawLocationStore.shared.loadAllDevicesLocations(for: $0) }
-                    .sorted { $0.timestamp < $1.timestamp })
+            let (points, geometry) = await footprint.timeEditorData(start: rangeStart, end: rangeEnd)
+            rawPoints = points
+            let place = placeCoordinate
+            fallbackCoordinates = await Task.detached { () -> [CLLocationCoordinate2D] in
+                let center = geometry.coordinates.isEmpty ? nil : CLLocationCoordinate2D(
+                    latitude: geometry.meanLatitude, longitude: geometry.meanLongitude
+                )
+                for case let coordinate? in [center, place] where coordinate.isRawPointsRenderable &&
+                    (coordinate.latitude != 0 || coordinate.longitude != 0) {
+                    return [coordinate]
+                }
+                return []
             }.value
-            await MainActor.run {
-                rawPoints = points
-                isLoadingRawPoints = false
-                updateSelection()
-            }
+            isLoadingRawPoints = false
         }
     }
 
@@ -1544,22 +1665,6 @@ private struct FootprintTimeAdjustmentView: View {
             object: nil,
             userInfo: ["date": Calendar.current.startOfDay(for: newStart)]
         )
-    }
-
-    private func touchedDates(start: Date, end: Date) -> Set<Date> {
-        let calendar = Calendar.current
-        let startDay = calendar.startOfDay(for: start)
-        let effectiveEnd = max(start, end.addingTimeInterval(-0.001))
-        let endDay = calendar.startOfDay(for: effectiveEnd)
-        var result: Set<Date> = []
-        var cursor = startDay
-
-        while cursor <= endDay {
-            result.insert(cursor)
-            guard let next = calendar.date(byAdding: .day, value: 1, to: cursor) else { break }
-            cursor = next
-        }
-        return result
     }
 
     private func roundedToMinute(_ date: Date) -> Date {
@@ -1756,20 +1861,13 @@ struct FootprintSplitView: View {
 
     private func loadRawPoints() {
         isLoadingRawPoints = true
-        let dates = touchedDates(start: footprint.startTime, end: footprint.endTime)
-        let storedLocations = footprint.footprintLocations
         Task {
-            let (points, fallback) = await Task.detached { () -> (TimeSortedRawPoints, [CLLocationCoordinate2D]) in
-                let points = TimeSortedRawPoints(points: dates.flatMap { RawLocationStore.shared.loadAllDevicesLocations(for: $0) }
-                    .sorted { $0.timestamp < $1.timestamp })
-                return (points, storedLocations.filter(\.isRawPointsRenderable))
-            }.value
-            await MainActor.run {
-                rawPoints = points
-                fallbackCoordinates = fallback
-                isLoadingRawPoints = false
-                updateSelection(reloadRange: true)
-            }
+            let (points, geometry) = await footprint.timeEditorData(start: footprint.startTime, end: footprint.endTime)
+            let fallback = await Task.detached { geometry.coordinates.filter(\.isRawPointsRenderable) }.value
+            rawPoints = points
+            fallbackCoordinates = fallback
+            isLoadingRawPoints = false
+            updateSelection(reloadRange: true)
         }
     }
 
@@ -1891,22 +1989,6 @@ struct FootprintSplitView: View {
         if Calendar.current.isDateInToday(oldStart) || Calendar.current.isDateInToday(oldEnd) {
             locationManager.triggerNotificationSummaryRefresh()
         }
-    }
-
-    private func touchedDates(start: Date, end: Date) -> Set<Date> {
-        let calendar = Calendar.current
-        let startDay = calendar.startOfDay(for: start)
-        let effectiveEnd = max(start, end.addingTimeInterval(-0.001))
-        let endDay = calendar.startOfDay(for: effectiveEnd)
-        var result: Set<Date> = []
-        var cursor = startDay
-
-        while cursor <= endDay {
-            result.insert(cursor)
-            guard let next = calendar.date(byAdding: .day, value: 1, to: cursor) else { break }
-            cursor = next
-        }
-        return result
     }
 
     private func roundedToMinute(_ date: Date) -> Date {

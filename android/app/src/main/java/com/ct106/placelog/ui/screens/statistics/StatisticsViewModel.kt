@@ -14,10 +14,12 @@ import com.ct106.placelog.data.db.entity.TransportRecordEntity
 import com.ct106.placelog.data.model.FootprintStatus
 import com.ct106.placelog.data.model.TransportType
 import com.ct106.placelog.service.GeocodeService
+import com.ct106.placelog.service.timeline.GeoMath
 import com.ct106.placelog.tr
 import com.ct106.placelog.ui.screens.detail.photoTakenDate
 import com.ct106.placelog.ui.screens.main.parseRouteSegments
 import com.ct106.placelog.ui.share.GeoPoint
+import com.ct106.placelog.ui.share.ReviewTravelStats
 import com.ct106.placelog.ui.share.photoUris
 import com.ct106.placelog.ui.share.shareCenter
 import com.ct106.placelog.ui.theme.DfkAccent
@@ -87,6 +89,7 @@ data class ReviewMemory(
     val detail: ReviewDayDetail? = null,
     val focus: ReviewPlaceFocus = ReviewPlaceFocus.VISIT,
     val comparison: String? = null,
+    val mapVisits: List<FootprintEntity> = listOfNotNull(footprint),
     val dayMap: ReviewSnapshot.MapData? = null
 ) {
     val isFavorite: Boolean get() = id.startsWith("favorite-")
@@ -103,7 +106,7 @@ data class ReviewPlaceSelection(
     val title: String,
     val rangeText: String,
     val visits: List<FootprintEntity>,
-    val photoUris: List<String>,
+    private val suppliedPhotos: List<String>? = null,
     val memory: ReviewMemory? = null
 ) {
     // Place selections are built off main, newest visit first.
@@ -123,9 +126,27 @@ data class ReviewPlaceSelection(
     val weekdayValues = weekdays.map { it.toDouble() }
     val weekdayLabels = weekdays.map { it.toString() }
     val hourlyValues = hours.map { it.toDouble() }
-    val geographyText = visits.maxWithOrNull(compareBy<FootprintEntity> { it.photoUris().size }.thenBy { it.duration })?.let {
-        listOf(reviewCountryName(it.countryCode, it.countryName).trim(), it.cityName?.trim().orEmpty())
-            .filter(String::isNotEmpty).takeIf { names -> names.isNotEmpty() }?.joinToString(" · ")
+    val photoUris: List<String>
+    val geographyText: String?
+    init {
+        // Decode each stay once for both the cover and the geographic label.
+        val photos = linkedSetOf<String>()
+        var bestCount = -1
+        var representative: FootprintEntity? = null
+        for (visit in visits) {
+            val ids = visit.photoUris()
+            if (suppliedPhotos == null) photos.addAll(ids)
+            val best = representative
+            if (best == null || ids.size > bestCount || (ids.size == bestCount && visit.duration > best.duration)) {
+                representative = visit
+                bestCount = ids.size
+            }
+        }
+        photoUris = suppliedPhotos ?: photos.toList()
+        geographyText = representative?.let {
+            listOf(reviewCountryName(it.countryCode, it.countryName).trim(), it.cityName?.trim().orEmpty())
+                .filter(String::isNotEmpty).takeIf { names -> names.isNotEmpty() }?.joinToString(" · ")
+        }
     }
 }
 
@@ -143,9 +164,10 @@ data class ReviewDayDetail(
     val summary: String?,
     val rows: List<Row>,
     val maximum: Double,
-    val pins: List<FootprintEntity> = emptyList(),
+    val visits: List<Visit> = emptyList(),
     val routeIDs: Set<String> = emptySet()
 ) {
+    data class Visit(val id: String, val row: Row)
     data class Row(val name: String, val icon: String, val color: Color, val value: String, val subtitle: String, val magnitude: Double)
 }
 
@@ -154,6 +176,7 @@ data class ReviewDailyDistance(val date: Date, val distance: Double)
 data class ReviewDailyCount(val date: Date, val count: Int)
 
 data class ReviewMileageMetrics(
+    val dailyHeatmapIntensities: List<Float>,
     val dailyValues: List<ReviewDailyDistance>,
     val total: Double,
     val dailyAverage: Double,
@@ -280,7 +303,7 @@ class ReviewSnapshot(
     // ── Hero ──────────────────────────────────────────────────────
 
     val totalDistance: Double = transports.sumOf { it.distance }
-    val distanceText: String = formatRankMileage(totalDistance)
+    val travelStats = ReviewTravelStats(totalDistance, transports.size, ::formatRankMileage)
 
     /** iOS getTopLocations(delta: 0.01).count: ~110 m cells, capped at 200. */
     private val placeCount: Int = min(200, footprints.map { footprint ->
@@ -457,7 +480,7 @@ class ReviewSnapshot(
             rangeText = period,
             memory = memory,
             visits = ordered,
-            photoUris = photoUris ?: ordered.flatMap { it.photoUris() }.distinct()
+            suppliedPhotos = photoUris
         )
     }
 
@@ -489,7 +512,7 @@ class ReviewSnapshot(
             representative.address?.trim(),
             representative.cityName?.trim()
         ).firstOrNull { it.isNotEmpty() } ?: tr("地点")
-        return ReviewPlaceSelection(id, title, rangeText, ordered, ordered.flatMap { it.photoUris() }.distinct())
+        return ReviewPlaceSelection(id, title, rangeText, ordered)
     }
 
     /** iOS FullReviewMapView.placeSelections(from:). */
@@ -549,7 +572,13 @@ class ReviewSnapshot(
             totals[index] += item.distance
             occurrences[index] += 1
         }
+        val maxDistance = dailyValues.maxOfOrNull { it.distance } ?: 0.0
+        val maxCount = maxOf(1, dailyCounts.maxOfOrNull { it.count } ?: 0)
         ReviewMileageMetrics(
+            dailyHeatmapIntensities = dailyValues.mapIndexed { index, day ->
+                if (day.distance > 0) (day.distance / maxDistance).toFloat()
+                else dailyCounts[index].count.toFloat() / maxCount
+            },
             dailyValues = dailyValues,
             total = total,
             dailyAverage = if (dailyValues.isEmpty()) 0.0 else total / dailyValues.size,
@@ -601,9 +630,36 @@ class ReviewSnapshot(
         return totals.indices.map { totals[it].toDouble() / maxOf(1, occurrences[it]) }
     }
 
-    val rhythmHourlyCounts: List<Int> get() = IntArray(24).also { values ->
-        footprints.forEach { values[hourOf(it.startTime)] += 1 }
-    }.toList()
+    // Build on the snapshot worker. Include the previous night even when
+    // the continuation is the first record in the selected range.
+    val rhythmHourlyCounts: List<Int> = run {
+        val trips = travelRecords.sortedBy { it.startTime }
+        val inRange = footprints.mapTo(hashSetOf()) { it.footprintID }
+        val counts = IntArray(24)
+        var tripIndex = 0
+        var lastTripEnd = Long.MIN_VALUE
+        var previous: FootprintEntity? = null
+        for (visit in allFootprints.asReversed()) {
+            val prior = previous
+            previous = visit
+            if (visit.footprintID !in inRange) continue
+            while (tripIndex < trips.size && trips[tripIndex].startTime < visit.startTime) {
+                lastTripEnd = maxOf(lastTripEnd, trips[tripIndex++].endTime.time)
+            }
+            val day = startOfDay(visit.startTime)
+            if (visit.startTime == day || startOfDay(visit.endTime) != day) continue
+            if (prior != null && prior.startTime < day && lastTripEnd <= prior.endTime.time) {
+                val gap = (visit.startTime.time - prior.endTime.time) / 1000.0
+                if (prior.placeID != null && visit.placeID != null) {
+                    if (prior.placeID == visit.placeID && gap < AppConfig.SAME_PLACE_MERGE_GAP_THRESHOLD) continue
+                } else if (gap < AppConfig.STAY_MERGE_GAP_THRESHOLD &&
+                    GeoMath.distance(latitude(prior), longitude(prior), latitude(visit), longitude(visit)) < AppConfig.MERGE_DISTANCE_THRESHOLD
+                ) continue
+            }
+            counts[hourOf(visit.startTime)]++
+        }
+        counts.toList()
+    }
 
     // ── Memories ──────────────────────────────────────────────────
 
@@ -626,6 +682,7 @@ class ReviewSnapshot(
             footprint = footprint,
             title = placeName(footprint),
             evidence = tr("%@年前", years),
+            dayMap = singleVisitMap(footprint),
             reason = tr("往年今日"),
             icon = "clock.arrow.circlepath",
             photoUris = footprint.photoUris(),
@@ -677,6 +734,8 @@ class ReviewSnapshot(
             .distinctBy { normalizedPlaceSearchKey(placeName(it)) }
             .filter { firstVisitIDByPlace[placeKey(it)] == it.footprintID && normalizedPlaceSearchKey(placeName(it)).isNotEmpty() }
             .mapTo(mutableSetOf()) { it.footprintID }
+        fun cityKey(visit: FootprintEntity) = visit.countryCode?.trim()?.uppercase().orEmpty() + "|" + visit.cityName?.trim().orEmpty()
+        val days = footprints.groupByTo(mutableMapOf<Date, MutableList<FootprintEntity>>()) { startOfDay(it.startTime) }
         val firstCountryDate = HashMap<String, Date>()
         val firstCityDate = HashMap<String, Date>()
         allFootprints.forEach { footprint ->
@@ -687,7 +746,7 @@ class ReviewSnapshot(
             }
             val city = footprint.cityName?.trim().orEmpty()
             if (city.isNotEmpty()) {
-                val key = "$country|$city"
+                val key = cityKey(footprint)
                 val current = firstCityDate[key]
                 if (current == null || footprint.startTime.before(current)) firstCityDate[key] = footprint.startTime
             }
@@ -710,9 +769,10 @@ class ReviewSnapshot(
             val countryCode = footprint.countryCode?.trim()?.uppercase().orEmpty()
             val cityName = footprint.cityName?.trim().orEmpty()
             val firstCountry = countryCode.isNotEmpty() && firstCountryDate[countryCode] == footprint.startTime
-            val firstCity = cityName.isNotEmpty() && firstCityDate["$countryCode|$cityName"] == footprint.startTime
+            val firstCity = cityName.isNotEmpty() && firstCityDate[cityKey(footprint)] == footprint.startTime
             val duration = footprint.duration.toDouble()
 
+            var cityDetail: ReviewDayDetail? = null
             var focus = ReviewPlaceFocus.VISIT
             var comparison: String? = null
             var score = 0.0
@@ -735,8 +795,13 @@ class ReviewSnapshot(
                 score += 5
                 if (reason.isEmpty()) {
                     reason = tr("第一次来到这座城市")
-                    evidence = cityName
                     icon = "building.2.fill"
+                    evidence = reviewMonthDay(footprint.startTime)
+                    val day = startOfDay(footprint.startTime)
+                    val visits = days[day].orEmpty().filter {
+                        cityKey(it) == cityKey(footprint)
+                    }
+                    cityDetail = visitDetail(day, visits.groupBy { placeName(it) }, cityName, "mappin.and.ellipse")
                 }
             }
             if (footprint.footprintID == longestFootprintID && duration >= longStayMin) {
@@ -757,7 +822,7 @@ class ReviewSnapshot(
                 score += 3
                 if (!firstCountry && !firstCity && footprint.footprintID != longestFootprintID) {
                     reason = tr("停留最多的地方")
-                    evidence = tr("%@次到访 · 累计%@", placeVisitCount, formatRankDuration(placeDuration))
+                    evidence = tr("%@次停留 · 累计%@", placeVisitCount, formatRankDuration(placeDuration))
                     focus = ReviewPlaceFocus.FREQUENCY
                     icon = "repeat.circle.fill"
                 }
@@ -772,7 +837,7 @@ class ReviewSnapshot(
                         placeVisitCount >= frequentVisitMinCount -> tr("常常回到这里")
                         else -> tr("在这里度过了不少时间")
                     }
-                    evidence = tr("累计%@ · %@次到访", formatRankDuration(placeDuration), placeVisitCount)
+                    evidence = tr("累计%@ · %@次停留", formatRankDuration(placeDuration), placeVisitCount)
                     icon = "clock.fill"
                 }
             }
@@ -826,12 +891,12 @@ class ReviewSnapshot(
                 id = "footprint-${footprint.footprintID}",
                 date = footprint.startTime,
                 footprint = footprint,
-                title = placeName(footprint),
+                title = cityDetail?.headline ?: placeName(footprint),
                 evidence = evidence,
                 reason = reason,
                 icon = icon,
                 photoUris = if (focus == ReviewPlaceFocus.VISIT) footprintPhotos else placePhotos,
-                focus = focus, comparison = comparison,
+                detail = cityDetail, focus = focus, comparison = comparison,
                 score = score
             )
         }
@@ -839,7 +904,7 @@ class ReviewSnapshot(
         val legsByDay = transports.groupBy { startOfDay(it.startTime) }
         farthestDayMemory(legsByDay)?.let { candidates += it }
         candidates += transportMemories(legsByDay)
-        candidates += visitDayMemories(legsByDay, firstVisitIDs)
+        candidates += visitDayMemories(days, legsByDay, firstVisitIDs)
 
         // A favorite is an explicit user choice, so keep one visible as a
         // compact memory card even when its automatic score is not high enough.
@@ -851,6 +916,7 @@ class ReviewSnapshot(
                 id = "favorite-${footprint.footprintID}",
                 date = footprint.startTime,
                 footprint = null,
+                mapVisits = orderedFavorites,
                 title = tr("%@个珍藏回忆", favoriteFootprints.size),
                 evidence = tr("点开查看全部收藏"),
                 reason = tr("收藏足迹"),
@@ -875,7 +941,29 @@ class ReviewSnapshot(
             if ((requiresNewReason && day in usedDays) || selected.any { it.id == candidate.id } || (placeKey != null && placeKey in usedPlaces) ||
                 (requiresNewReason && candidate.reason in usedReasons)
             ) return
-            selected += candidate
+            val detail = candidate.detail
+            selected += if (detail == null) candidate else {
+                val first = candidate.footprint
+                val visits = days[day].orEmpty().filter { first == null || cityKey(it) == cityKey(first) }
+                    .sortedBy { it.startTime }
+                val time = AppLanguage.dateFormat("jm")
+                val dayEnd = addDays(day, 1)
+                val rows = visits.map { visit ->
+                    val start = maxOf(day, visit.startTime)
+                    val duration = maxOf(0L, minOf(dayEnd, visit.endTime).time - start.time) / 1000.0
+                    val activity = activityOf(visit)
+                    ReviewDayDetail.Visit(visit.footprintID, ReviewDayDetail.Row(
+                        placeName(visit), activity?.icon ?: "mappin.and.ellipse",
+                        activity?.let { parseColor(it.colorHex) } ?: DfkAccent,
+                        formatRankDuration(duration), time.format(start), duration
+                    ))
+                }
+                val ids = if (first == null && detail.routeIDs.isEmpty())
+                    legsByDay[day].orEmpty().mapTo(mutableSetOf()) { it.recordID }
+                else detail.routeIDs
+                candidate.copy(detail = detail.copy(visits = rows, routeIDs = ids),
+                    mapVisits = visits.filter { centers[it.footprintID]?.isRenderable == true })
+            }
             usedDays += day
             usedReasons += candidate.reason
             placeKey?.let { usedPlaces += it }
@@ -932,12 +1020,27 @@ class ReviewSnapshot(
         }, rows).copy(routeIDs = routeIDs)
     }
 
+    private fun visitDetail(
+        day: Date, groups: Map<String, List<FootprintEntity>>, headline: String, icon: String,
+        activities: Boolean = false
+    ): ReviewDayDetail {
+        val time = AppLanguage.dateFormat("jm")
+        val rows = groups.map { (name, visits) ->
+            val activity = if (activities) activityOf(visits.first()) else null
+            val duration = visits.sumOf { it.duration }.toDouble()
+            ReviewDayDetail.Row(activity?.displayName ?: name, activity?.icon ?: icon,
+                activity?.let { parseColor(it.colorHex) } ?: DfkAccent, formatRankDuration(duration),
+                if (activities) tr("%@次", visits.size) else time.format(visits.minOf { it.startTime }), duration)
+        }
+        return dayDetail(day, headline, null, rows)
+    }
+
     private fun visitDayMemories(
+        days: MutableMap<Date, MutableList<FootprintEntity>>,
         legs: Map<Date, List<TransportRecordEntity>>,
         firstVisitIDs: Set<String>
     ): List<ReviewMemory> {
         val result = mutableListOf<ReviewMemory>()
-        val days = footprints.groupBy { startOfDay(it.startTime) }
         fun append(id: String, day: Date, reason: String, icon: String, detail: ReviewDayDetail,
                    title: String = reviewMonthDay(day), evidence: String = detail.headline) {
             result += ReviewMemory("$id-${day.time / 1000}", day, null, title, evidence, reason, icon,
@@ -952,20 +1055,10 @@ class ReviewSnapshot(
             }.maxWithOrNull(compareBy<Map.Entry<Date, Map<String, List<FootprintEntity>>>> { it.value.size }
                 .thenBy { it.key }) ?: return
             if (best.value.size < AppConfig.REVIEW_MEMORY_DAILY_VARIETY_MIN_COUNT) return
-            val time = AppLanguage.dateFormat("jm")
-            val rows = best.value.map { (name, visits) ->
-                val activity = if (activities) activityOf(visits.first()) else null
-                val duration = visits.sumOf { it.duration }.toDouble()
-                ReviewDayDetail.Row(activity?.displayName ?: name, activity?.icon ?: icon,
-                    activity?.let { parseColor(it.colorHex) } ?: DfkAccent, formatRankDuration(duration),
-                    if (activities) tr("%@次", visits.size) else time.format(visits.minOf { it.startTime }), duration)
-            }
-            val headline = AppLanguage.countText(rows.size, unit)
-            val pins = if (activities) emptyList() else best.value.values.mapNotNull { visits ->
-                visits.filter { centers[it.footprintID]?.isRenderable == true }.minByOrNull { it.startTime }
-            }
-            append(id, best.key, reason, icon, dayDetail(best.key, headline, null, rows).copy(pins = pins),
-                evidence = "$headline · " + rows.map { it.name }.sorted().joinToString(AppLanguage.listSeparator))
+            val headline = AppLanguage.countText(best.value.size, unit)
+            val detail = visitDetail(best.key, best.value, headline, icon, activities)
+            append(id, best.key, reason, icon, detail,
+                evidence = "$headline · " + detail.rows.map { it.name }.sorted().joinToString(AppLanguage.listSeparator))
         }
         variety("discoveries", tr("一天解锁新地点"), "flag.2.crossed", tr("个新地点")) {
             if (it.footprintID in firstVisitIDs) placeName(it) else null
@@ -991,6 +1084,7 @@ class ReviewSnapshot(
             while (start < stop) {
                 val day = startOfDay(start)
                 val next = minOf(addDays(day, 1), stop)
+                if (visit.startTime < day) days.getOrPut(day) { mutableListOf() }.add(visit)
                 seconds[day] = (seconds[day] ?: 0.0) + (next.time - start.time) / 1000.0
                 if (day !in excludedSingleDays) {
                     val other = single[day]
@@ -1008,7 +1102,7 @@ class ReviewSnapshot(
                 val name = placeName(visit)
                 val row = ReviewDayDetail.Row(tr("累计停留"), "clock", DfkAccent, formatRankDuration(seconds.getValue(day)),
                     activityOf(visit)?.displayName ?: visit.cityName.orEmpty(), 0.0)
-                append("one-place", day, tr("一天只待在一处"), "chair.lounge.fill", dayDetail(day, name, null, listOf(row)).copy(pins = listOf(visit)),
+                append("one-place", day, tr("一天只待在一处"), "chair.lounge.fill", dayDetail(day, name, null, listOf(row)),
                     name, tr("%@ · 没有出行记录", reviewMonthDay(day)))
             }
         seconds.keys.filter { legs[it].orEmpty().size >= AppConfig.REVIEW_MEMORY_BUSY_DAY_MIN_LEGS &&
@@ -1073,7 +1167,9 @@ class ReviewSnapshot(
         val routes: List<ReviewMapRoute>,
         val overviewPoints: List<ReviewTransportOverviewPoint>,
         val bounds: ReviewMapBounds?
-    )
+    ) {
+        val revision = java.util.UUID.randomUUID().toString()
+    }
 
     /** iOS startReviewDerivedDataRefresh's detached decode: routes, fused trajectory points and bounds. */
     suspend fun buildMapData(): MapData {
@@ -1084,17 +1180,22 @@ class ReviewSnapshot(
         return buildMapData(footprints, routes)
     }
 
-    suspend fun dayMap(memory: ReviewMemory, rangeMap: MapData?): MapData? {
-        val detail = memory.detail ?: return null
-        if (detail.pins.isEmpty() && detail.routeIDs.isEmpty()) return null
-        detail.pins.singleOrNull()?.let { visit ->
-            val center = centers[visit.footprintID]?.takeIf { it.isRenderable } ?: return null
-            return MapData(emptyList(), emptyList(), reviewPlaceBounds(center))
+    private fun singleVisitMap(visit: FootprintEntity): MapData? {
+        val center = centers[visit.footprintID]?.takeIf { it.isRenderable } ?: return null
+        return MapData(emptyList(), emptyList(), reviewPlaceBounds(center))
+    }
+
+    suspend fun dayMap(memory: ReviewMemory, rangeMap: MapData): MapData? {
+        val ids = memory.detail?.routeIDs.orEmpty()
+        val pins = memory.mapVisits
+        if (ids.isEmpty()) {
+            if (pins.isEmpty()) return null
+            pins.singleOrNull()?.let { return singleVisitMap(it) }
         }
-        val routes = rangeMap?.routes.orEmpty().filter { route ->
-            route.id in detail.routeIDs && route.segments.any { it.size >= 2 }
+        val routes = if (ids.isEmpty()) emptyList() else rangeMap.routes.filter { route ->
+            route.id in ids && route.segments.any { it.size >= 2 }
         }
-        return buildMapData(detail.pins, routes).takeIf { it.bounds != null }
+        return buildMapData(pins, routes).takeIf { it.bounds != null }
     }
 
     private suspend fun buildMapData(footprints: List<FootprintEntity>, routes: List<ReviewMapRoute>): MapData {
@@ -1288,7 +1389,13 @@ class StatisticsViewModel(application: Application) : AndroidViewModel(applicati
             it.copy(snapshot = snapshot, memories = emptyList(), mapData = null, isReady = false, availableYears = years)
         }
         val mapData = withContext(Dispatchers.Default) { snapshot.buildMapData() }
-        val memories = withContext(Dispatchers.Default) { snapshot.buildMemories() }
+        val memories = withContext(Dispatchers.Default) {
+            snapshot.buildMemories().map { memory ->
+                if (memory.photoUris.isEmpty() || memory.detail != null)
+                    memory.copy(dayMap = snapshot.dayMap(memory, mapData))
+                else memory
+            }
+        }
         val orderedMemories = withContext(Dispatchers.IO) {
             memories.map { memory -> memory.copy(photoUris = photosOldestFirst(memory.photoUris)) }
         }

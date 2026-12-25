@@ -99,7 +99,7 @@ class PlacelogApp : Application() {
                 tr("往年今日提醒"),
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
-                description = tr("重温多年前的今天曾到访的地方")
+                description = tr("重温多年前的今天曾停留过的地方")
             }
         )
 

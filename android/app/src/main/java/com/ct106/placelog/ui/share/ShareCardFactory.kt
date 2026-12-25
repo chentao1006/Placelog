@@ -373,11 +373,9 @@ internal object ShareCardFactory {
             cities.size > 1 -> ShareStatEntry(tr("座城市"), "${cities.size}")
             else -> ShareStatEntry(tr("个地点"), "${footprints.map { reviewIntegratedPlaceKey(it, placesById) }.toSet().size}")
         }
-        val stats = listOf(
-            geography,
-            ShareStatEntry(tr("路程"), rankMileage(transports.sumOf { max(0.0, it.distance) })),
-            ShareStatEntry(tr("段路程"), "${transports.size}")
-        )
+        val stats = ReviewTravelStats(
+            transports.sumOf { max(0.0, it.distance) }, transports.size, ::rankMileage
+        ).withGeography(geography)
 
         class Slice(val title: String, val icon: String, val color: Int, var duration: Double = 0.0, var count: Int = 0, var distance: Double = 0.0)
         val activitySlices = linkedMapOf<String, Slice>()

@@ -79,6 +79,26 @@ import org.json.JSONArray
 import java.text.SimpleDateFormat
 import java.util.*
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun FootprintDetailSheet(footprintID: String, onDismiss: () -> Unit) {
+    val footprintSheet = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = footprintSheet,
+        scrimColor = Color.Transparent,
+        dragHandle = { BottomSheetDefaults.DragHandle() }
+    ) {
+        FootprintDetailContent(
+            footprintId = footprintID,
+            sheetState = footprintSheet,
+            onDismiss = onDismiss,
+            modifier = Modifier.fillMaxWidth(),
+            showMap = false
+        )
+    }
+}
+
 /** Full-screen route (NavGraph "footprint_detail/{id}") wrapping [FootprintDetailContent]. */
 @Composable
 fun FootprintDetailScreen(
@@ -107,6 +127,7 @@ fun FootprintDetailContent(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     showMap: Boolean = false,
+    sheetState: SheetState? = null,
     viewModel: FootprintDetailViewModel = viewModel(key = "footprint_detail_$footprintId")
 ) {
     val context = LocalContext.current
@@ -126,7 +147,7 @@ fun FootprintDetailContent(
     var showSplit by remember { mutableStateOf(false) }
     var showMergeAlert by remember { mutableStateOf(false) }
     var showIgnoreAlert by remember { mutableStateOf(false) }
-    var showDeleteAlert by remember { mutableStateOf(false) }
+    var showDeleteAlert by remember(footprintId) { mutableStateOf(false) }
     var showAddPlace by remember { mutableStateOf(false) }
     var showAddPhotoDialog by remember { mutableStateOf(false) }
     var photoToDelete by remember { mutableStateOf<String?>(null) }
@@ -177,8 +198,7 @@ fun FootprintDetailContent(
             IconButton(onClick = { viewModel.toggleHighlight() }, enabled = fp != null) {
                 Icon(
                     if (highlighted) Icons.Default.Star else Icons.Default.StarBorder,
-                    contentDescription = if (highlighted) tr("取消收藏") else tr("收藏"),
-                    tint = if (highlighted) Color(0xFFFFCC00) else MaterialTheme.colorScheme.onSurface
+                    contentDescription = if (highlighted) tr("取消收藏") else tr("收藏")
                 )
             }
             Text(tr("足迹详情"), fontWeight = FontWeight.Bold, fontSize = 17.sp, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
@@ -216,7 +236,7 @@ fun FootprintDetailContent(
         val displayPlace = matchedPlace?.name?.let(AppLanguage::placeLabel) ?: fp.address ?: tr("未知地点")
 
         Column(
-            Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(bottom = 30.dp)
+            Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 30.dp)
         ) {
             // ── Address section ──
             Column(
@@ -351,6 +371,17 @@ fun FootprintDetailContent(
                 }
             }
         }
+        if (sheetState == null || sheetState.currentValue == SheetValue.Expanded) {
+            TextButton(
+                onClick = { showDeleteAlert = true },
+                modifier = Modifier.align(Alignment.CenterHorizontally).navigationBarsPadding(),
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+            ) {
+                Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text(tr("删除"), fontSize = 13.sp)
+            }
+        }
 
         // ── Sheets & dialogs ──
         if (showPlacePicker) {
@@ -390,7 +421,7 @@ fun FootprintDetailContent(
             )
         }
         if (showTimeAdjust) {
-            FootprintTimeAdjustSheet(fp, onDismiss = { showTimeAdjust = false }) { s, e ->
+            FootprintTimeAdjustSheet(fp, matchedPlace?.let { it.latitude to it.longitude }, onDismiss = { showTimeAdjust = false }) { s, e ->
                 viewModel.adjustTime(s, e) { showTimeAdjust = false }
             }
         }

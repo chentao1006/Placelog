@@ -57,7 +57,7 @@ struct PlacesManagerView: View {
                 Button {
                     showingAddPlace = true
                 } label: {
-                    Image(systemName: "plus")
+                    Image(systemName: "plus").dfkToolbarIcon()
                 }
             }
         }

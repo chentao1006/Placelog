@@ -54,19 +54,21 @@ private struct DFKCircleGlassButtonStyle: ButtonStyle {
     }
 }
 
-// Brand toolbar icon styles
-extension Image {
-    func dfkToolbarDismissIcon() -> some View {
+// Keep navigation symbols independent of the page's accent tint.
+extension View {
+    func dfkToolbarIcon() -> some View {
         symbolRenderingMode(.monochrome)
-            .foregroundStyle(.primary)
-            .frame(width: 28, height: 28)
+            .foregroundStyle(Color.primary)
+    }
+}
+
+extension Image {
+    private func dfkToolbarActionIcon() -> some View {
+        dfkToolbarIcon().frame(width: 28, height: 28)
     }
 
-    func dfkToolbarConfirmIcon() -> some View {
-        symbolRenderingMode(.monochrome)
-            .foregroundStyle(Color.dfkAccent)
-            .frame(width: 28, height: 28)
-    }
+    func dfkToolbarDismissIcon() -> some View { dfkToolbarActionIcon() }
+    func dfkToolbarConfirmIcon() -> some View { dfkToolbarActionIcon() }
 }
 
 // Brand Theme Extensions

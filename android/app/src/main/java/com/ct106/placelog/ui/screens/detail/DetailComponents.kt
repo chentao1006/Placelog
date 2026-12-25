@@ -161,15 +161,25 @@ fun TrackPreviewMap(
         if (all.isNotEmpty() && lastFit != key) {
             lastFit = key
             if (all.size == 1 || all.all { it.latitude == all[0].latitude && it.longitude == all[0].longitude }) {
-                map.moveCamera(CameraUpdateFactory.newLatLngZoom(all[0], 17f))
+                map.animateCamera(CameraUpdateFactory.newLatLngZoom(all[0], 17f))
             } else {
                 val b = LatLngBounds.Builder()
                 all.forEach { b.include(it) }
                 val bounds = b.build()
                 view.post {
                     runCatching {
-                        map.moveCamera(CameraUpdateFactory.newLatLngBounds(bounds, (40 * density).toInt()))
-                        if (map.cameraPosition.zoom > 18f) map.moveCamera(CameraUpdateFactory.zoomTo(18f))
+                        if (lastFit != key || !view.isAttachedToWindow) return@post
+                        map.animateCamera(
+                            CameraUpdateFactory.newLatLngBounds(bounds, (40 * density).toInt()),
+                            object : TencentMap.CancelableCallback {
+                                override fun onCancel() = Unit
+                                override fun onFinish() {
+                                    if (lastFit == key && view.isAttachedToWindow && map.cameraPosition.zoom > 18f) {
+                                        map.animateCamera(CameraUpdateFactory.zoomTo(18f))
+                                    }
+                                }
+                            }
+                        )
                     }
                 }
             }
@@ -217,7 +227,7 @@ fun EditorDialogScaffold(
                             Spacer(Modifier.width(12.dp))
                         } else {
                             IconButton(onClick = onConfirm, enabled = confirmEnabled) {
-                                Icon(Icons.Default.Check, contentDescription = tr("确定"), tint = if (confirmEnabled) DfkAccent else Color.Gray)
+                                Icon(Icons.Default.Check, contentDescription = tr("确定"))
                             }
                         }
                     }

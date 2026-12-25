@@ -126,7 +126,7 @@ struct TripAIPlannerView: View {
                         Button {
                             confirmingClear = true
                         } label: {
-                            Image(systemName: "eraser")
+                            Image(systemName: "eraser").dfkToolbarIcon()
                         }
                         .disabled(session.isStreaming || session.applyingMessageID != nil)
                         .accessibilityLabel("清空对话记录")

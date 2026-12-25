@@ -676,7 +676,7 @@ private fun ContinuousTimelineScreen(
             scrimColor = Color.Transparent,
             dragHandle = { BottomSheetDefaults.DragHandle() }
         ) {
-            SelectedTimelineDetail(current) { selection = null }
+            SelectedTimelineDetail(current, sheetState) { selection = null }
         }
     }
 
@@ -826,10 +826,12 @@ private fun PendingActionDialog(action: PendingAction, viewModel: MainViewModel,
 }
 
 @Composable
-private fun SelectedTimelineDetail(current: TimelineSelection, onDismiss: () -> Unit) {
+@OptIn(ExperimentalMaterial3Api::class)
+private fun SelectedTimelineDetail(current: TimelineSelection, sheetState: SheetState? = null, onDismiss: () -> Unit) {
     when (current) {
         is TimelineSelection.Footprint -> FootprintDetailContent(
             footprintId = current.id,
+            sheetState = sheetState,
             onDismiss = onDismiss,
             modifier = Modifier.fillMaxWidth(),
             showMap = false
@@ -914,7 +916,7 @@ private fun TimelineSheetHeader(
         // mixing it into the map's persistent controls.
         if (onPlayDay != null) {
             IconButton(onClick = onPlayDay, modifier = Modifier.size(44.dp)) {
-                Icon(Icons.Default.PlayCircle, contentDescription = tr("播放这一天的完整轨迹"), tint = MaterialTheme.colorScheme.primary)
+                Icon(Icons.Default.PlayCircle, contentDescription = tr("播放这一天的完整轨迹"))
             }
         }
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {

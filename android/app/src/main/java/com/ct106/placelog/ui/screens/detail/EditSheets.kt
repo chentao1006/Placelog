@@ -49,12 +49,12 @@ private fun minuteFloor(ms: Long) = ms / 60_000L * 60_000L
 /** Precomputed map content for [TimeAdjustEditor]. */
 private class TimeAdjustPreview(
     val count: Int,
-    val pointCount: Int,
+    val fitKey: Triple<Int, LatLng?, LatLng?>,
     val segments: List<MapSegment>,
     val dots: List<MapDot>
 ) {
     companion object {
-        val Empty = TimeAdjustPreview(0, 0, emptyList(), emptyList())
+        val Empty = TimeAdjustPreview(0, Triple(0, null, null), emptyList(), emptyList())
     }
 }
 
@@ -94,11 +94,13 @@ private fun TimeAdjustEditor(
     minDurationMs: Long,
     dotDiameterDp: Int,
     unfilteredRaw: Boolean,
+    loadFallback: (() -> Pair<Double, Double>?)? = null,
     onDismiss: () -> Unit,
     onSave: (Date, Date) -> Unit
 ) {
     val context = LocalContext.current
     var range by remember { mutableStateOf<Pair<Date, Date>?>(null) }
+    var fallback by remember { mutableStateOf<LatLng?>(null) }
     var raw by remember { mutableStateOf<List<RawLocationStore.RawPoint>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var draft by remember { mutableStateOf(initialStart.time.toFloat()..initialEnd.time.toFloat()) }
@@ -111,6 +113,9 @@ private fun TimeAdjustEditor(
         val de = max(min(initialEnd.time, r.second.time), ds + minDurationMs)
         draft = ds.toFloat()..de.toFloat()
         raw = TimelineEditActions.loadRawPoints(context, r.first, r.second, filtered = !unfilteredRaw)
+        fallback = withContext(Dispatchers.Default) {
+            loadFallback?.invoke()?.let { (lat, lon) -> LatLng(lat, lon) }
+        }
         loading = false
     }
 
@@ -118,13 +123,13 @@ private fun TimeAdjustEditor(
     val start = Date(draft.start.toLong())
     val end = Date(draft.endInclusive.toLong())
     // Raw-point filtering and map geometry for the draft range run off main; slider moves restart it.
-    val selection by produceState(TimeAdjustPreview.Empty, raw, draft) {
+    val selection by produceState(TimeAdjustPreview.Empty, raw, draft, fallback) {
         value = withContext(Dispatchers.Default) {
             val selected = raw.filter { !it.timestamp.before(start) && !it.timestamp.after(end) }
-            val pts = selected.map { LatLng(it.latitude, it.longitude) }
+            val pts = selected.map { LatLng(it.latitude, it.longitude) }.ifEmpty { listOfNotNull(fallback) }
             TimeAdjustPreview(
                 count = selected.size,
-                pointCount = pts.size,
+                fitKey = Triple(pts.size, pts.firstOrNull(), pts.lastOrNull()),
                 segments = listOf(MapSegment(pts, DfkAccent.copy(alpha = 0.6f), width = 6f)),
                 dots = pts.map { MapDot(it, DfkAccent, dotDiameterDp) }
             )
@@ -141,12 +146,12 @@ private fun TimeAdjustEditor(
     ) {
         Box(Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))) {
             val preview = selection
-            if (preview.pointCount > 0) {
+            if (preview.dots.isNotEmpty()) {
                 TrackPreviewMap(
                     segments = preview.segments,
                     dots = preview.dots,
                     modifier = Modifier.fillMaxSize(),
-                    fitKey = preview.pointCount
+                    fitKey = preview.fitKey
                 )
             }
             RawPointBadge(loading, preview.count, Modifier.align(Alignment.BottomStart))
@@ -176,7 +181,7 @@ private fun TimeAdjustEditor(
 }
 
 @Composable
-fun FootprintTimeAdjustSheet(footprint: FootprintEntity, onDismiss: () -> Unit, onSave: (Date, Date) -> Unit) {
+fun FootprintTimeAdjustSheet(footprint: FootprintEntity, placeCoordinate: Pair<Double, Double>?, onDismiss: () -> Unit, onSave: (Date, Date) -> Unit) {
     TimeAdjustEditor(
         initialStart = footprint.startTime,
         initialEnd = footprint.endTime,
@@ -184,6 +189,10 @@ fun FootprintTimeAdjustSheet(footprint: FootprintEntity, onDismiss: () -> Unit, 
         minDurationMs = TimelineEditActions.MIN_FOOTPRINT_DURATION_MS,
         dotDiameterDp = 10,
         unfilteredRaw = false,
+        loadFallback = {
+            listOfNotNull(TimelineEditActions.representativeCoordinate(footprint), placeCoordinate)
+                .firstOrNull { (lat, lon) -> lat in -90.0..90.0 && lon in -180.0..180.0 && (lat != 0.0 || lon != 0.0) }
+        },
         onDismiss = onDismiss,
         onSave = onSave
     )

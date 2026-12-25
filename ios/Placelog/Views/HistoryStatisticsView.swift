@@ -197,6 +197,7 @@ private struct ReviewMemoryPhotoCarousel: View {
 }
 
 private struct ReviewPlaceSelection: Identifiable {
+    let pendingVisits: [ReviewFootprintSnapshot]?
     let mapPin: ReviewMapPin?
     let id: String
     let title: String
@@ -211,6 +212,7 @@ private struct ReviewPlaceSelection: Identifiable {
     init?(group: ReviewPlaceGroup, rangeText: String, footprintsByID: [UUID: Footprint]) {
         let visits = group.visitIDs.compactMap { footprintsByID[$0] }
         guard !visits.isEmpty else { return nil }
+        self.pendingVisits = group.pendingVisits
         self.mapPin = group.mapPin
         self.id = group.id
         self.title = group.title
@@ -245,16 +247,22 @@ private struct ReviewPlaceQuery: Hashable {
     let presentsList: Bool
 }
 
-private struct ReviewMapPin: Identifiable, Codable {
+struct ReviewMapPin: Identifiable, Codable, Sendable {
+    let placeKey: String
+    let duration: TimeInterval
+    let startTime: Date
     let id: UUID
     let title: String
     let latitude: Double
     let longitude: Double
 
-    init?(_ visit: ReviewFootprintSnapshot, title: String) {
+    fileprivate init?(_ visit: ReviewFootprintSnapshot, title: String) {
         guard CLLocationCoordinate2D(latitude: visit.latitude, longitude: visit.longitude).isRenderableMapCoordinate,
               visit.latitude != 0 || visit.longitude != 0 else { return nil }
         id = visit.footprintID
+        placeKey = visit.placeKey
+        duration = visit.duration
+        startTime = visit.startTime
         self.title = title
         latitude = visit.latitude
         longitude = visit.longitude
@@ -279,12 +287,17 @@ private struct ReviewDayDetail: Codable {
     let maximum: Double
     let summary: String?
 
-    let pins: [ReviewMapPin]
-    let routeIDs: Set<UUID>
+    struct Visit: Identifiable, Codable {
+        let id: UUID
+        let row: Row
+    }
+
+    var visits: [Visit] = []
+    var pins: [ReviewMapPin] = []
+    var routeIDs: Set<UUID>
 
     init(headline: String, rows: [Row], summary: String? = nil,
-         pins: [ReviewMapPin] = [], legs: [ReviewTransportSnapshot] = []) {
-        self.pins = pins
+         legs: [ReviewTransportSnapshot] = []) {
         routeIDs = Set(legs.map(\.id))
         self.summary = summary
         self.headline = headline
@@ -795,6 +808,19 @@ private struct ReviewMapBounds: Sendable, Codable {
     let maximumLatitude: Double
     let minimumLongitude: Double
     let maximumLongitude: Double
+
+    func mapRegion() -> MKCoordinateRegion {
+        let center = CLLocationCoordinate2D(
+            latitude: (minimumLatitude + maximumLatitude) / 2,
+            longitude: (minimumLongitude + maximumLongitude) / 2
+        )
+        let latitudeDelta = max(0.015, (maximumLatitude - minimumLatitude) * 1.6)
+        let longitudeDelta = max(0.015, (maximumLongitude - minimumLongitude) * 1.6)
+        return MKCoordinateRegion(
+            center: center,
+            span: MKCoordinateSpan(latitudeDelta: latitudeDelta, longitudeDelta: longitudeDelta)
+        )
+    }
 }
 
 private struct ReviewMemoryCachePayload: Codable {
@@ -809,8 +835,14 @@ private struct ReviewMemoryCachePayload: Codable {
 /// background context so grouping, ranking and scoring never walk models on
 /// the main actor.
 private struct ReviewFootprintSnapshot: Codable, @unchecked Sendable {
+    var cityKey: String {
+        let country = countryCode?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() ?? ""
+        return "\(country)|\(cityName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "")"
+    }
+
     let footprintID: UUID
     let startTime: Date
+    let isOvernightStay: Bool
     let endTime: Date
     let latitude: Double
     let longitude: Double
@@ -1043,6 +1075,7 @@ private struct ReviewPlaceStats {
 /// A place's visits grouped and summarised in the background; the main actor
 /// only maps `visitIDs` back to its own models.
 private struct ReviewPlaceGroup: @unchecked Sendable {
+    let pendingVisits: [ReviewFootprintSnapshot]?
     let mapPin: ReviewMapPin?
     let id: String
     let title: String
@@ -1066,6 +1099,8 @@ private struct ReviewDerivedData: Codable, @unchecked Sendable {
     var footprintIDsByPlaceKey: [String: [UUID]] = [:]
     var favoriteFootprintIDs: Set<UUID> = []
     var availableYears: [Int] = []
+    var hasTransport: Bool { transportCount > 0 }
+    var hasMileage: Bool { totalDistance > 0 }
     var transportCount = 0
     var totalDistance = 0.0
     var mapRevision = 0
@@ -1239,7 +1274,7 @@ private struct ReviewSourceCachePayload: Codable, @unchecked Sendable {
 /// Disk coding runs outside this actor so a write cannot hold up cache hits.
 private actor ReviewRangeResultCache {
     static let shared = ReviewRangeResultCache()
-    static let formatVersion = 3
+    static let formatVersion = 5
 
     private final class Entry: @unchecked Sendable {
         let range: StatisticsRange
@@ -1676,7 +1711,36 @@ private enum ReviewDataBuilder {
         let activities = fetchedActivities.map {
             ReviewActivitySnapshot(id: $0.id, name: $0.name, displayName: $0.displayName, icon: $0.icon, color: $0.color)
         }
-        let footprints = fetchedFootprints.map { footprint -> ReviewFootprintSnapshot in
+        // Walk the full history oldest first so a range's first visit can
+        // still be matched to the previous night, even across a GPS gap.
+        let trips = allTransports.sorted { $0.startTime < $1.startTime }
+        var tripIndex = 0
+        var lastTripEnd = Date.distantPast
+        var previous: Footprint?
+        let footprints = fetchedFootprints.reversed().map { footprint -> ReviewFootprintSnapshot in
+            defer { previous = footprint }
+            while tripIndex < trips.count && trips[tripIndex].startTime < footprint.startTime {
+                lastTripEnd = max(lastTripEnd, trips[tripIndex].endTime)
+                tripIndex += 1
+            }
+            let day = calendar.startOfDay(for: footprint.startTime)
+            let overnight: Bool
+            if footprint.startTime == day || !calendar.isDate(footprint.endTime, inSameDayAs: day) {
+                overnight = true
+            } else if let previous, previous.startTime < day, lastTripEnd <= previous.endTime {
+                let gap = footprint.startTime.timeIntervalSince(previous.endTime)
+                if let id = previous.placeID, let currentID = footprint.placeID {
+                    overnight = id == currentID && gap < AppConfig.shared.samePlaceMergeGapThreshold
+                } else if gap < AppConfig.shared.stayMergeGapThreshold {
+                    let before = CLLocation(latitude: previous.latitude, longitude: previous.longitude)
+                    let after = CLLocation(latitude: footprint.latitude, longitude: footprint.longitude)
+                    overnight = before.distance(from: after) < AppConfig.shared.mergeDistanceThreshold
+                } else {
+                    overnight = false
+                }
+            } else {
+                overnight = false
+            }
             let place = footprint.placeID.flatMap { placesByID[$0] }
             let address = footprint.address?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             let placeName: String
@@ -1696,6 +1760,7 @@ private enum ReviewDataBuilder {
             return ReviewFootprintSnapshot(
                 footprintID: footprint.footprintID,
                 startTime: footprint.startTime,
+                isOvernightStay: overnight,
                 endTime: min(footprint.endTime, today),
                 latitude: footprint.latitude,
                 longitude: footprint.longitude,
@@ -1730,7 +1795,7 @@ private enum ReviewDataBuilder {
         }
         return ReviewSourceSnapshot(
             fingerprint: hasher.finalize(),
-            footprints: footprints,
+            footprints: Array(footprints.reversed()),
             recordedTravelDays: recordedTravelDays,
             transports: transports,
             routeCacheStamps: routeCacheStamps,
@@ -1972,7 +2037,9 @@ private enum ReviewDataBuilder {
             let progress = footprint.startTime.timeIntervalSince(window.rangeStart) / rangeDuration
             let index = min(23, max(0, Int(progress * 24)))
             buckets[index] += 1
-            hourlyCounts[calendar.component(.hour, from: footprint.startTime)] += 1
+            if !footprint.isOvernightStay {
+                hourlyCounts[calendar.component(.hour, from: footprint.startTime)] += 1
+            }
         }
         derived.activityBuckets = buckets
 
@@ -2293,15 +2360,20 @@ private enum ReviewDataBuilder {
     /// first, sorted by total stay. Resolves photos through Photos off main.
     static func placeGroups(
         from footprints: [ReviewFootprintSnapshot],
-        titleKeyPath: KeyPath<ReviewFootprintSnapshot, String>
+        titleKeyPath: KeyPath<ReviewFootprintSnapshot, String>,
+        presentsList: Bool? = nil
     ) async -> [ReviewPlaceGroup] {
         var groups: [ReviewPlaceGroup] = []
-        for (key, visits) in Dictionary(grouping: footprints, by: \.placeKey) {
+        let byPlace = Dictionary(grouping: footprints, by: \.placeKey)
+        // Map clusters can collapse to one place. Only lists defer photo library work.
+        let deferPhotos = presentsList ?? (byPlace.count > 1)
+        for (key, visits) in byPlace {
             if let group = await placeGroup(
                 id: key,
                 visits: visits,
                 titleKeyPath: titleKeyPath,
-                resolvedPhotoAssetIDs: nil
+                resolvedPhotoAssetIDs: nil,
+                deferPhotos: deferPhotos
             ) {
                 groups.append(group)
             }
@@ -2314,7 +2386,8 @@ private enum ReviewDataBuilder {
         id: String,
         visits: [ReviewFootprintSnapshot],
         titleKeyPath: KeyPath<ReviewFootprintSnapshot, String>,
-        resolvedPhotoAssetIDs: [String]?
+        resolvedPhotoAssetIDs: [String]?,
+        deferPhotos: Bool = false
     ) async -> ReviewPlaceGroup? {
         let orderedVisits = visits.sorted { $0.startTime > $1.startTime }
         guard let representative = orderedVisits.first else { return nil }
@@ -2322,23 +2395,29 @@ private enum ReviewDataBuilder {
         var seenPhotoIDs: Set<String> = []
         var recoveredPhotoAssetIDs: [String] = []
         var displayablePhotoAssetIDsByFootprintID: [UUID: [String]] = [:]
-        for visit in orderedVisits {
-            let visitPhotoAssetIDs = await displayablePhotoAssetIDs(for: visit)
-            displayablePhotoAssetIDsByFootprintID[visit.footprintID] = visitPhotoAssetIDs
-            recoveredPhotoAssetIDs.append(contentsOf: visitPhotoAssetIDs.filter { seenPhotoIDs.insert($0).inserted })
+        var photoAssetIDs: [String] = []
+        if !deferPhotos {
+            for visit in orderedVisits {
+                if Task.isCancelled { return nil }
+                let ids = await displayablePhotoAssetIDs(for: visit)
+                displayablePhotoAssetIDsByFootprintID[visit.footprintID] = ids
+                recoveredPhotoAssetIDs.append(contentsOf: ids.filter { seenPhotoIDs.insert($0).inserted })
+            }
             if Task.isCancelled { return nil }
+            photoAssetIDs = await PhotoService.shared.assetIDsOldestFirstAsync(resolvedPhotoAssetIDs ?? recoveredPhotoAssetIDs)
         }
-        let photoAssetIDs = resolvedPhotoAssetIDs ?? recoveredPhotoAssetIDs
         let title = representative[keyPath: titleKeyPath]
         return ReviewPlaceGroup(
+            pendingVisits: deferPhotos ? orderedVisits : nil,
             mapPin: orderedVisits.lazy.compactMap { ReviewMapPin($0, title: title) }.first,
             id: id,
             title: title,
             visitIDs: orderedVisits.map(\.footprintID),
-            photoAssetIDs: await PhotoService.shared.assetIDsOldestFirstAsync(photoAssetIDs),
+            photoAssetIDs: photoAssetIDs,
             stats: placeStats(
                 for: orderedVisits,
-                displayablePhotoAssetIDsByFootprintID: displayablePhotoAssetIDsByFootprintID
+                displayablePhotoAssetIDsByFootprintID: displayablePhotoAssetIDsByFootprintID,
+                summaryOnly: deferPhotos
             )
         )
     }
@@ -2347,8 +2426,17 @@ private enum ReviewDataBuilder {
     /// newest first.
     private static func placeStats(
         for visits: [ReviewFootprintSnapshot],
-        displayablePhotoAssetIDsByFootprintID: [UUID: [String]]
+        displayablePhotoAssetIDsByFootprintID: [UUID: [String]],
+        summaryOnly: Bool
     ) -> ReviewPlaceStats {
+        let totalDuration = visits.reduce(0) { $0 + $1.duration }
+        if summaryOnly {
+            return ReviewPlaceStats(
+                totalDuration: totalDuration, geographyText: nil, weekdayCounts: [], hourlyCounts: [],
+                durationTrend: [], averageDuration: 0, firstVisitDate: nil, lastVisitDate: nil,
+                activitySlices: [], activityVisitCounts: [:], visitDays: []
+            )
+        }
         let calendar = Calendar.current
         let representative = visits.max {
             if $0.photoAssetIDs.count != $1.photoAssetIDs.count {
@@ -2406,7 +2494,7 @@ private enum ReviewDataBuilder {
             )
         }.sorted { $0.date < $1.date }
         return ReviewPlaceStats(
-            totalDuration: visits.reduce(0) { $0 + $1.duration },
+            totalDuration: totalDuration,
             geographyText: geographyText,
             weekdayCounts: weekdayCounts,
             hourlyCounts: hourlyCounts,
@@ -2423,7 +2511,7 @@ private enum ReviewDataBuilder {
     // MARK: Memories
 
     static func memoryCacheKey(for range: StatisticsRange) -> String {
-        "review.memory.v17.\(AppLanguage.identifier).\(range.rawValue)"
+        "review.memory.v21.\(AppLanguage.identifier).\(range.rawValue)"
     }
 
     static func loadCachedMemories(for range: StatisticsRange, signature: String) -> [ReviewMemoryCandidate]? {
@@ -2602,6 +2690,25 @@ private enum ReviewDataBuilder {
         }
         if Task.isCancelled { return [] }
 
+        func visitDetail(_ groups: [String: [ReviewFootprintSnapshot]], headline: String,
+                         icon: String, usesActivityIcons: Bool = false) -> ReviewDayDetail {
+            let rows = groups.map { name, visits in
+                let activity = usesActivityIcons ? visits.first?.activity : nil
+                let duration = visits.reduce(0) { $0 + $1.duration }
+                let subtitle: String
+                if usesActivityIcons {
+                    subtitle = String(localized: "\(String(describing: visits.count))次")
+                } else {
+                    subtitle = visits.map(\.startTime).min()?.formatted(date: .omitted, time: .shortened) ?? ""
+                }
+                return ReviewDayDetail.Row(id: name, title: activity?.displayName ?? name, icon: activity?.icon ?? icon,
+                                           color: activity?.color ?? .dfkAccent, value: formatRankDuration(duration),
+                                           subtitle: subtitle, magnitude: duration)
+            }
+            return ReviewDayDetail(headline: headline, rows: rows)
+        }
+
+        let visitsByDay = Dictionary(grouping: footprintsInRange) { calendar.startOfDay(for: $0.startTime) }
         var firstCountryDate: [String: Date] = [:]
         var firstCityDate: [String: Date] = [:]
         for footprint in history {
@@ -2611,7 +2718,7 @@ private enum ReviewDataBuilder {
             }
             let city = footprint.cityName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             if !city.isEmpty {
-                let key = "\(country)|\(city)"
+                let key = footprint.cityKey
                 firstCityDate[key] = min(firstCityDate[key] ?? footprint.startTime, footprint.startTime)
             }
         }
@@ -2640,8 +2747,9 @@ private enum ReviewDataBuilder {
             let countryCode = footprint.countryCode?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() ?? ""
             let cityName = footprint.cityName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             let firstCountry = !countryCode.isEmpty && firstCountryDate[countryCode] == footprint.startTime
-            let firstCity = !cityName.isEmpty && firstCityDate["\(countryCode)|\(cityName)"] == footprint.startTime
+            let firstCity = !cityName.isEmpty && firstCityDate[footprint.cityKey] == footprint.startTime
 
+            var cityDetail: ReviewDayDetail?
             var focus = ReviewPlaceFocus.visit
             var comparison: String?
             var score = 0.0
@@ -2664,8 +2772,11 @@ private enum ReviewDataBuilder {
                 score += 5
                 if reason.isEmpty {
                     reason = String(localized: "第一次来到这座城市")
-                    evidence = cityName
                     icon = "building.2.fill"
+                    evidence = footprint.startTime.formatted(.dateTime.month().day())
+                    let day = calendar.startOfDay(for: footprint.startTime)
+                    let visits = (visitsByDay[day] ?? []).filter { $0.cityKey == footprint.cityKey }
+                    cityDetail = visitDetail(Dictionary(grouping: visits, by: \.placeName), headline: cityName, icon: "mappin.and.ellipse")
                 }
             }
             if footprint.footprintID == longestFootprintID,
@@ -2689,7 +2800,7 @@ private enum ReviewDataBuilder {
                 score += 3
                 if !firstCountry && !firstCity && footprint.footprintID != longestFootprintID {
                     reason = String(localized: "停留最多的地方")
-                    evidence = String(localized: "\(String(describing: placeVisitCount))次到访 · 累计\(String(describing: formatRankDuration(placeDuration)))")
+                    evidence = String(localized: "\(String(describing: placeVisitCount))次停留 · 累计\(String(describing: formatRankDuration(placeDuration)))")
                     focus = .frequency
                     icon = "repeat.circle.fill"
                 }
@@ -2702,7 +2813,7 @@ private enum ReviewDataBuilder {
                     reason = placeKey == longestPlaceKey
                         ? String(localized: "这段时间最常停留")
                         : (placeVisitCount >= frequentVisitMinCount ? String(localized: "常常回到这里") : String(localized: "在这里度过了不少时间"))
-                    evidence = String(localized: "累计\(String(describing: formatRankDuration(placeDuration))) · \(String(describing: placeVisitCount))次到访")
+                    evidence = String(localized: "累计\(String(describing: formatRankDuration(placeDuration))) · \(String(describing: placeVisitCount))次停留")
                     icon = "clock.fill"
                 }
             }
@@ -2758,18 +2869,17 @@ private enum ReviewDataBuilder {
                 date: footprint.startTime,
                 footprintID: footprint.footprintID,
                 placeKey: placeKey,
-                title: footprint.placeName,
+                title: cityDetail?.headline ?? footprint.placeName,
                 evidence: evidence,
                 reason: reason,
                 systemImage: icon,
-                focus: focus, comparison: comparison,
+                detail: cityDetail, focus: focus, comparison: comparison,
                 photoAssetIDs: focus == .visit ? footprintPhotoAssetIDs : placePhotoAssetIDs,
                 score: score
             ))
         }
 
         let transportsByDay = Dictionary(grouping: derived.rangeTransports) { calendar.startOfDay(for: $0.startTime) }
-        let visitsByDay = Dictionary(grouping: footprintsInRange) { calendar.startOfDay(for: $0.startTime) }
         func photoIDs(on date: Date) -> [String] {
             visitsByDay[date]?.flatMap(\.photoAssetIDs) ?? []
         }
@@ -2817,29 +2927,13 @@ private enum ReviewDataBuilder {
                 if $0.value.count != $1.value.count { return $0.value.count < $1.value.count }
                 return $0.key < $1.key
             }), best.value.count >= config.dailyVarietyMinCount else { return }
-            let rows = best.value.map { name, visits in
-                let activity = usesActivityIcons ? visits.first?.activity : nil
-                let duration = visits.reduce(0) { $0 + $1.duration }
-                let subtitle: String
-                if usesActivityIcons {
-                    subtitle = String(localized: "\(String(describing: visits.count))次")
-                } else {
-                    subtitle = visits.map(\.startTime).min()?.formatted(date: .omitted, time: .shortened) ?? ""
-                }
-                return ReviewDayDetail.Row(id: name, title: activity?.displayName ?? name, icon: activity?.icon ?? icon,
-                                           color: activity?.color ?? .dfkAccent, value: formatRankDuration(duration),
-                                           subtitle: subtitle, magnitude: duration)
-            }
             let headline = AppLanguage.countText(best.value.count, unit: unit)
-            let pins: [ReviewMapPin] = usesActivityIcons ? [] : best.value.compactMap { name, visits in
-                visits.sorted { $0.startTime < $1.startTime }.lazy.compactMap { ReviewMapPin($0, title: name) }.first
-            }
-            let detail = ReviewDayDetail(headline: headline, rows: rows, pins: pins)
+            let detail = visitDetail(best.value, headline: headline, icon: icon, usesActivityIcons: usesActivityIcons)
             let patternIcons = usesActivityIcons ? detail.rows.map { ReviewPatternIcon(name: $0.icon, color: $0.color) } : nil
             candidates.append(ReviewMemoryCandidate(
                 id: "\(id)-\(best.key.timeIntervalSince1970)", date: best.key,
                 footprintID: nil, placeKey: nil, title: best.key.formatted(.dateTime.month().day()),
-                evidence: "\(headline) · \(rows.map(\.title).sorted().joined(separator: AppLanguage.listSeparator))",
+                evidence: "\(headline) · \(detail.rows.map(\.title).sorted().joined(separator: AppLanguage.listSeparator))",
                 reason: reason, systemImage: icon,
                 patternIcons: patternIcons, detail: detail,
                 photoAssetIDs: photoIDs(on: best.key),
@@ -2859,6 +2953,7 @@ private enum ReviewDataBuilder {
         var staySeconds: [Date: TimeInterval] = [:]
         var singlePlace: [Date: ReviewFootprintSnapshot] = [:]
         var multiplePlaces: Set<Date> = []
+        var detailVisits = visitsByDay
         for visit in history where visit.startTime < window.upperBound && visit.endTime > window.lowerBound {
             var start = max(visit.startTime, window.lowerBound)
             let end = min(visit.endTime, window.upperBound)
@@ -2866,6 +2961,7 @@ private enum ReviewDataBuilder {
                 guard let interval = calendar.dateInterval(of: .day, for: start) else { break }
                 let next = min(interval.end, end)
                 let day = interval.start
+                if visit.startTime < day { detailVisits[day, default: []].append(visit) }
                 staySeconds[day, default: 0] += next.timeIntervalSince(start)
                 if !travelDays.contains(day), !multiplePlaces.contains(day) {
                     if let other = singlePlace[day], other.placeKey != visit.placeKey {
@@ -2887,7 +2983,7 @@ private enum ReviewDataBuilder {
                 detail: ReviewDayDetail(headline: visit.placeName, rows: [
                     .init(id: visit.placeKey, title: String(localized: "累计停留"), icon: "clock", color: .dfkAccent,
                           value: formatRankDuration(staySeconds[day] ?? 0), subtitle: visit.activity?.displayName ?? visit.cityName ?? "", magnitude: 0)
-                ], pins: [ReviewMapPin(visit, title: visit.placeName)].compactMap { $0 }), photoAssetIDs: photoIDs(on: day),
+                ]), photoAssetIDs: photoIDs(on: day),
                 score: config.minimumScore
             ))
         }
@@ -3022,7 +3118,32 @@ private enum ReviewDataBuilder {
                   !selected.contains(where: { $0.id == candidate.id }),
                   (placeKey.map({ !usedPlaces.contains($0) }) ?? true),
                   !requiresNewReason || !usedReasons.contains(candidate.reason) else { return }
-            selected.append(candidate)
+            var memory = candidate
+            if var detail = candidate.detail {
+                var visits = detailVisits[day] ?? []
+                if let id = candidate.footprintID, let first = derived.rangeSnapshotsByID[id] {
+                    visits = visits.filter { $0.cityKey == first.cityKey }
+                } else if detail.routeIDs.isEmpty {
+                    detail.routeIDs = Set((transportsByDay[day] ?? []).map(\.id))
+                }
+                visits.sort { $0.startTime < $1.startTime }
+                detail.pins = visits.compactMap { ReviewMapPin($0, title: $0.placeName) }
+                let dayEnd = calendar.dateInterval(of: .day, for: day)?.end
+                detail.visits = visits.map { visit in
+                    let start = max(day, visit.startTime)
+                    let end = min(dayEnd ?? visit.endTime, visit.endTime)
+                    let duration = max(0, end.timeIntervalSince(start))
+                    let row = ReviewDayDetail.Row(
+                        id: visit.footprintID.uuidString, title: visit.placeName,
+                        icon: visit.activity?.icon ?? "mappin.and.ellipse", color: visit.activity?.color ?? .dfkAccent,
+                        value: formatRankDuration(duration), subtitle: start.formatted(date: .omitted, time: .shortened),
+                        magnitude: duration
+                    )
+                    return ReviewDayDetail.Visit(id: visit.footprintID, row: row)
+                }
+                memory.detail = detail
+            }
+            selected.append(memory)
             usedDays.insert(day)
             usedReasons.insert(candidate.reason)
             if let placeKey { usedPlaces.insert(placeKey) }
@@ -3064,13 +3185,14 @@ struct HistoryStatisticsView: View {
     @State private var reviewMapRegion: MKCoordinateRegion?
     @State private var reviewTimelineItemsCache: [TimelineItem] = []
     // The decoded routes paired with the displayed memories, including during a range refresh.
-    @State private var memoryTransports: [Transport] = []
+    @State private var memoryMaps: [String: ReviewMemoryMap] = [:]
     @State private var reviewMemoryCandidatesCache: [ReviewMemoryCandidate] = []
     /// An empty candidate list is conclusive only after this range completes.
     @State private var reviewMemoryCandidatesRange: StatisticsRange?
     /// Device-local Photos identifiers for “On This Day”. Never persisted.
     /// The sheet this view presents; each hosts its own range.
     @State private var presentedSheet: ReviewSheetContent?
+    @State private var selectedDayFootprint: Footprint?
     /// Sheet mode: the content this instance hosts instead of the page, and
     /// its places as resolved for `sheetPlacesRange`.
     private let sheet: ReviewSheetContent?
@@ -3292,11 +3414,13 @@ struct HistoryStatisticsView: View {
             )
         }
         let metric = reviewGeographyMetric
-        let stats = [
-            DFKShareStatEntry(label: metric.label, value: metric.value, detail: nil),
-            DFKShareStatEntry(label: String(localized: "路程"), value: reviewDistanceText, detail: nil),
-            DFKShareStatEntry(label: String(localized: "段路程"), value: "\(reviewDerived.transportCount)", detail: nil)
-        ]
+        var stats = [DFKShareStatEntry(kind: .geography, label: metric.label, value: metric.value, detail: nil)]
+        if reviewDerived.hasMileage {
+            stats.append(DFKShareStatEntry(kind: .distance, label: String(localized: "路程"), value: reviewDistanceText, detail: nil))
+        }
+        if reviewDerived.hasTransport {
+            stats.append(DFKShareStatEntry(kind: .journeys, label: String(localized: "段路程"), value: "\(reviewDerived.transportCount)", detail: nil))
+        }
 
         let group = DispatchGroup()
         var loadedMapImages: (light: UIImage?, dark: UIImage?) = (nil, nil)
@@ -3433,10 +3557,14 @@ struct HistoryStatisticsView: View {
 
             HStack(spacing: 0) {
                 reviewMetric(icon: reviewGeographyMetric.icon, value: reviewGeographyMetric.value, label: reviewGeographyMetric.label)
-                Divider().frame(height: 36)
-                reviewMetric(icon: "road.lanes", value: reviewDistanceText, label: "")
-                Divider().frame(height: 36)
-                reviewMetric(icon: "point.topleft.down.to.point.bottomright.curvepath", value: "\(reviewDerived.transportCount)", label: String(localized: "段路程"))
+                if reviewDerived.hasMileage {
+                    Divider().frame(height: 36)
+                    reviewMetric(icon: "road.lanes", value: reviewDistanceText, label: "")
+                }
+                if reviewDerived.hasTransport {
+                    Divider().frame(height: 36)
+                    reviewMetric(icon: "point.topleft.down.to.point.bottomright.curvepath", value: "\(reviewDerived.transportCount)", label: String(localized: "段路程"))
+                }
             }
             .padding(.horizontal, 8)
             .padding(.vertical, 15)
@@ -3536,16 +3664,7 @@ struct HistoryStatisticsView: View {
                 return
             }
             if let detail = candidate.detail {
-                let transports = memoryTransports
-                let ids = detail.routeIDs
-                Task { @MainActor in
-                    let routes: BrowseRouteBatch = ids.isEmpty ? .empty : await reviewDetached(priority: .userInitiated) {
-                        let segments = transports.filter { ids.contains($0.id) }.flatMap(\.lineSegments)
-                        return BrowseRouteBatch(segments, coordinates: \.coordinates, dashed: \.isDashed)
-                    }
-                    guard presentedSheet == nil else { return }
-                    presentedSheet = .day(candidate, detail, routes)
-                }
+                presentedSheet = .day(candidate, detail, memoryMaps[candidate.id]?.routes ?? .empty)
             } else if let id = candidate.footprintID {
                 openReviewPlace(footprintID: id, memory: candidate)
             }
@@ -3641,10 +3760,13 @@ struct HistoryStatisticsView: View {
         let rangeText = statisticsRangeText
         let footprintIDs = item.footprintIDs
         Task { @MainActor in
-            let groups = await ReviewDataBuilder.placeGroups(
-                from: footprintIDs.compactMap { derived.rangeSnapshotsByID[$0] },
-                titleKeyPath: \.placeName
-            )
+            let groups = await reviewDetached(priority: .userInitiated) {
+                await ReviewDataBuilder.placeGroups(
+                    from: footprintIDs.compactMap { derived.rangeSnapshotsByID[$0] },
+                    titleKeyPath: \.placeName,
+                    presentsList: scope != .place
+                )
+            }
             let places = groups.compactMap {
                 ReviewPlaceSelection(group: $0, rangeText: rangeText, footprintsByID: rangeFootprintsByID)
             }
@@ -3665,7 +3787,19 @@ struct HistoryStatisticsView: View {
 
     @ViewBuilder
     private func reviewMemoryArtwork(_ candidate: ReviewMemoryCandidate, isLarge: Bool) -> some View {
-        if let icons = candidate.patternIcons, !icons.isEmpty {
+        if !isLarge, candidate.photoAssetIDs.isEmpty, let map = memoryMaps[candidate.id] {
+            ReviewMiniMap(pins: map.pins, routes: map.routes, compact: true)
+                .id(map.id)
+                .overlay(alignment: .topLeading) {
+                    Image(systemName: candidate.systemImage)
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(candidate.id.hasPrefix("favorite-") ? Color.orange : Color.dfkAccent)
+                        .frame(width: 28, height: 28)
+                        .background(Color(uiColor: .systemBackground).opacity(0.92), in: Circle())
+                        .padding(8)
+                        .accessibilityHidden(true)
+                }
+        } else if let icons = candidate.patternIcons, !icons.isEmpty {
             ReviewMemoryIconPattern(icons: icons)
         } else if !candidate.photoAssetIDs.isEmpty {
             if isLarge && candidate.photoAssetIDs.count > 1 {
@@ -3742,9 +3876,11 @@ struct HistoryStatisticsView: View {
                 Button { presentedSheet = .bento(.rhythm) } label: { reviewRhythmCard }
                     .buttonStyle(.plain)
                     .contentShape(Rectangle())
-                Button { presentedSheet = .bento(.transport) } label: { reviewTransportCard }
-                    .buttonStyle(.plain)
-                    .contentShape(Rectangle())
+                if reviewDerived.hasTransport {
+                    Button { presentedSheet = .bento(.transport) } label: { reviewTransportCard }
+                        .buttonStyle(.plain)
+                        .contentShape(Rectangle())
+                }
                 Button { presentedSheet = .bento(.regions) } label: { reviewRegionCard }
                     .buttonStyle(.plain)
                     .contentShape(Rectangle())
@@ -3977,6 +4113,7 @@ struct HistoryStatisticsView: View {
                     revision: reviewDerivedDataRequestID,
                     timelineItems: reviewTimelineItemsCache,
                     footprintSnapshots: reviewDerived.rangeSnapshotsByID,
+                    footprintsByID: rangeFootprintsByID,
                     initialRegion: reviewMapRegion,
                     initialPosition: mapPosition,
                     rangeControl: rangeControl,
@@ -4002,9 +4139,6 @@ struct HistoryStatisticsView: View {
                                 Text(summary).font(.headline).foregroundStyle(Color.dfkAccent)
                             }
                         }
-                        if !routes.lines.isEmpty || !detail.pins.isEmpty {
-                            ReviewMiniMap(pins: detail.pins, routes: routes)
-                        }
                         VStack(spacing: 0) {
                             ForEach(detail.rows) { row in
                                 reviewDetailRow(icon: row.icon, color: row.color, title: row.title,
@@ -4016,8 +4150,32 @@ struct HistoryStatisticsView: View {
                             }
                         }
                         .reviewDetailListStyle()
+                        if !routes.lines.isEmpty || !detail.pins.isEmpty {
+                            ReviewMiniMap(pins: detail.pins, routes: routes)
+                        }
+                        if !detail.visits.isEmpty {
+                            Text("足迹").font(.title2.bold())
+                            VStack(spacing: 0) {
+                                ForEach(detail.visits) { visit in
+                                    Button {
+                                        selectedDayFootprint = rangeFootprintsByID[visit.id]
+                                            ?? fetchRangeFootprintModels(ids: [visit.id]).first
+                                    } label: {
+                                        let row = visit.row
+                                        reviewDetailRow(icon: row.icon, color: row.color, title: row.title,
+                                                        value: row.value, subtitle: row.subtitle)
+                                            .contentShape(Rectangle())
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                            .reviewDetailListStyle()
+                        }
                     }
                     .padding(20)
+                }
+                .sheet(item: $selectedDayFootprint) { footprint in
+                    FootprintModalView(footprint: footprint)
                 }
             }
         case .favorites:
@@ -4049,12 +4207,15 @@ struct HistoryStatisticsView: View {
             .presentationDetents([.large])
         case .places(let query, _):
             Group {
-                if !reviewRoutesReady || reviewDerived.range != appliedRange || sheetPlacesRange != appliedRange {
+                if !reviewRoutesReady || reviewDerived.range != appliedRange || sheetPlacesRange != appliedRange
+                    || (!query.presentsList && sheetPlaces.first?.pendingVisits != nil) {
                     reviewSheetLoading(title: "\(statisticsRangeText) · \(query.title)")
                 } else if query.presentsList {
                     ReviewPlaceListSheet(
                         selection: ReviewPlaceListSelection(id: query.id, title: query.title, rangeText: statisticsRangeText, places: sheetPlaces),
                         rangeControl: rangeControl,
+                        footprintsByID: rangeFootprintsByID,
+                        usesMapTitle: query.usesMapTitle,
                         onSelectPlace: { place in
                             presentedSheet = .places(
                                 ReviewPlaceQuery(id: place.id, source: .placeKeys([place.id]), title: place.title, usesMapTitle: query.usesMapTitle, presentsList: false),
@@ -4066,7 +4227,7 @@ struct HistoryStatisticsView: View {
                     ReviewPlaceView(selection: place, rangeControl: rangeControl)
                 } else {
                     reviewSheetChrome(title: "\(statisticsRangeText) · \(query.title)") {
-                        ContentUnavailableView("这段时间没有到访", systemImage: "mappin.slash", description: Text("换一个时间范围看看"))
+                        ContentUnavailableView("这段时间没有停留", systemImage: "mappin.slash", description: Text("换一个时间范围看看"))
                     }
                 }
             }
@@ -4136,38 +4297,45 @@ struct HistoryStatisticsView: View {
         let range = appliedRange
         // The picker commits before its deferred refresh starts, so ready
         // data can still belong to the previous range. Never relabel it.
-        guard reviewRoutesReady, reviewDerived.range == range, sheetPlacesRange != range else { return }
+        let pending = !query.presentsList && sheetPlacesRange == range ? sheetPlaces.first?.pendingVisits : nil
+        guard reviewRoutesReady, reviewDerived.range == range, sheetPlacesRange != range || pending != nil else { return }
         let requestID = reviewDerivedDataRequestID
         let derived = reviewDerived
         let rangeText = statisticsRangeText
-        let footprintIDs: [UUID]
-        switch query.source {
-        case .placeKeys(let keys):
-            let matchingIDs = keys.flatMap { derived.footprintIDsByPlaceKey[$0] ?? [] }
-            if matchingIDs.isEmpty {
-                // Older visits can represent the same visible place without
-                // the saved-place association used by newer visits, so their
-                // integrated keys differ. Keep the exact key as the primary
-                // identity, then reuse the displayed place title to resolve
-                // that same place after the sheet changes to another range.
-                let titleKeyPath: KeyPath<ReviewFootprintSnapshot, String> = query.usesMapTitle ? \.mapTitle : \.placeName
-                let normalizedTitle = normalizedPlaceSearchKey(query.title)
-                footprintIDs = derived.rangeSnapshotsByID.values.compactMap { snapshot in
-                    normalizedPlaceSearchKey(snapshot[keyPath: titleKeyPath]) == normalizedTitle
-                        ? snapshot.footprintID
-                        : nil
-                }
-            } else {
-                footprintIDs = matchingIDs
+        let groups = await reviewDetached(priority: .userInitiated) {
+            // An early tap keeps the exact cluster subset, even before its photos load.
+            let titleKeyPath: KeyPath<ReviewFootprintSnapshot, String> = query.usesMapTitle ? \.mapTitle : \.placeName
+            if let pending {
+                return await ReviewDataBuilder.placeGroups(from: pending, titleKeyPath: titleKeyPath, presentsList: false)
             }
-        case .rankItem(let scope, let itemID):
-            footprintIDs = derived.frequentPlaces[scope]?.first(where: { $0.id == itemID })?.footprintIDs ?? []
+            let footprintIDs: [UUID]
+            switch query.source {
+            case .placeKeys(let keys):
+                let matchingIDs = keys.flatMap { derived.footprintIDsByPlaceKey[$0] ?? [] }
+                if matchingIDs.isEmpty {
+                    // Older visits can represent the same visible place without
+                    // the saved-place association used by newer visits, so their
+                    // integrated keys differ. Keep the exact key as the primary
+                    // identity, then reuse the displayed place title to resolve
+                    // that same place after the sheet changes to another range.
+                    let normalizedTitle = normalizedPlaceSearchKey(query.title)
+                    footprintIDs = derived.rangeSnapshotsByID.values.compactMap { snapshot in
+                        normalizedPlaceSearchKey(snapshot[keyPath: titleKeyPath]) == normalizedTitle
+                            ? snapshot.footprintID
+                            : nil
+                    }
+                } else {
+                    footprintIDs = matchingIDs
+                }
+            case .rankItem(let scope, let itemID):
+                footprintIDs = derived.frequentPlaces[scope]?.first(where: { $0.id == itemID })?.footprintIDs ?? []
+            }
+            return await ReviewDataBuilder.placeGroups(
+                from: footprintIDs.compactMap { derived.rangeSnapshotsByID[$0] },
+                titleKeyPath: titleKeyPath,
+                presentsList: query.presentsList
+            )
         }
-        let titleKeyPath: KeyPath<ReviewFootprintSnapshot, String> = query.usesMapTitle ? \.mapTitle : \.placeName
-        let groups = await ReviewDataBuilder.placeGroups(
-            from: footprintIDs.compactMap { derived.rangeSnapshotsByID[$0] },
-            titleKeyPath: titleKeyPath
-        )
         guard !Task.isCancelled,
               requestID == reviewDerivedDataRequestID,
               range == appliedRange,
@@ -5124,7 +5292,7 @@ struct HistoryStatisticsView: View {
         rangeFootprints.removeAll(keepingCapacity: false)
         rangeFootprintsByID.removeAll(keepingCapacity: false)
         reviewTimelineItemsCache.removeAll(keepingCapacity: false)
-        memoryTransports = []
+        memoryMaps = [:]
         reviewMemoryCandidatesCache.removeAll(keepingCapacity: false)
         reviewMemoryCandidatesRange = nil
         reviewSourceFingerprint = nil
@@ -5212,7 +5380,7 @@ struct HistoryStatisticsView: View {
         reviewTimelineItemsCache = []
         reviewRoutesReady = false
         if sheet == nil {
-            memoryTransports = []
+            memoryMaps = [:]
             reviewMemoryCandidatesCache = []
             reviewMemoryCandidatesRange = nil
         }
@@ -5254,7 +5422,7 @@ struct HistoryStatisticsView: View {
             rangeFootprintsByID = modelsByID
             updateDefaultFrequentPlaceRankScope()
             if let bounds = result.bounds {
-                let region = mapRegion(for: bounds)
+                let region = bounds.mapRegion()
                 reviewMapRegion = region
                 mapPosition = .region(region)
             }
@@ -5276,14 +5444,20 @@ struct HistoryStatisticsView: View {
             if sheet == nil {
                 let history = source.footprints
                 let derived = result.derived
-                let candidates = await reviewDetached(priority: .utility) {
-                    await ReviewDataBuilder.cachedOrBuildMemoryCandidates(window: window, travelDays: source.recordedTravelDays, history: history, sourceFingerprint: source.fingerprint, derived: derived,
+                let transports = result.transports
+                let (candidates, maps) = await reviewDetached(priority: .utility) {
+                    let candidates = await ReviewDataBuilder.cachedOrBuildMemoryCandidates(window: window, travelDays: source.recordedTravelDays, history: history, sourceFingerprint: source.fingerprint, derived: derived,
                                                                           config: config, range: rangeAtStart)
+                    var maps: [String: ReviewMemoryMap] = [:]
+                    for candidate in candidates where candidate.photoAssetIDs.isEmpty || candidate.detail != nil {
+                        maps[candidate.id] = ReviewMemoryMap(candidate, derived: derived, transports: transports)
+                    }
+                    return (candidates, maps)
                 }
                 guard !Task.isCancelled,
                       requestID == reviewDerivedDataRequestID,
                       rangeAtStart == appliedRange else { return }
-                memoryTransports = result.transports
+                memoryMaps = maps
                 reviewMemoryCandidatesCache = candidates
                 reviewMemoryCandidatesRange = rangeAtStart
             }
@@ -5321,19 +5495,6 @@ struct HistoryStatisticsView: View {
 
     private func fetchMainPlaces() -> [Place] {
         (try? modelContext.fetch(FetchDescriptor<Place>())) ?? []
-    }
-
-    private func mapRegion(for bounds: ReviewMapBounds) -> MKCoordinateRegion {
-        let center = CLLocationCoordinate2D(
-            latitude: (bounds.minimumLatitude + bounds.maximumLatitude) / 2,
-            longitude: (bounds.minimumLongitude + bounds.maximumLongitude) / 2
-        )
-        let latitudeDelta = max(0.015, (bounds.maximumLatitude - bounds.minimumLatitude) * 1.6)
-        let longitudeDelta = max(0.015, (bounds.maximumLongitude - bounds.minimumLongitude) * 1.6)
-        return MKCoordinateRegion(
-            center: center,
-            span: MKCoordinateSpan(latitudeDelta: latitudeDelta, longitudeDelta: longitudeDelta)
-        )
     }
 
     private var rangePicker: some View {
@@ -5440,26 +5601,113 @@ private extension View {
     }
 }
 
+private struct ReviewMemoryMap: Sendable {
+    let id = UUID()
+    let pins: [ReviewMapPin]
+    let routes: BrowseRouteBatch
+
+    init?(_ candidate: ReviewMemoryCandidate, derived: ReviewDerivedData, transports: [Transport]) {
+        if let detail = candidate.detail {
+            pins = detail.pins
+        } else {
+            let ids = candidate.id.hasPrefix("favorite-") ? derived.favoriteFootprintIDs : Set([candidate.footprintID].compactMap { $0 })
+            pins = ids.compactMap { id in
+                guard let visit = derived.rangeSnapshotsByID[id] else { return nil }
+                return ReviewMapPin(visit, title: visit.placeName)
+            }
+        }
+        if let ids = candidate.detail?.routeIDs, !ids.isEmpty {
+            let segments = transports.filter { ids.contains($0.id) }.flatMap(\.lineSegments)
+            routes = BrowseRouteBatch(segments, coordinates: \.coordinates, dashed: \.isDashed)
+        } else {
+            routes = .empty
+        }
+        guard !pins.isEmpty || !routes.lines.isEmpty else { return nil }
+    }
+}
+
 private struct ReviewMiniMap: View {
     let pins: [ReviewMapPin]
     let routes: BrowseRouteBatch
 
+    var compact = false
+
+    private struct Layout: Sendable {
+        let region: MKCoordinateRegion
+        let groups: [DFKReviewPinGroup]
+
+        init?(pins: [ReviewMapPin], routes: BrowseRouteBatch, size: CGSize) {
+            guard let first = pins.first else { return nil }
+            var south = first.latitude, north = first.latitude
+            var west = first.longitude, east = first.longitude
+            for pin in pins.dropFirst() {
+                south = min(south, pin.latitude)
+                north = max(north, pin.latitude)
+                west = min(west, pin.longitude)
+                east = max(east, pin.longitude)
+            }
+            for line in routes.lines {
+                let region = MKCoordinateRegion(line.polyline.boundingMapRect)
+                south = min(south, region.center.latitude - region.span.latitudeDelta / 2)
+                north = max(north, region.center.latitude + region.span.latitudeDelta / 2)
+                west = min(west, region.center.longitude - region.span.longitudeDelta / 2)
+                east = max(east, region.center.longitude + region.span.longitudeDelta / 2)
+            }
+            let bounds = ReviewMapBounds(minimumLatitude: south, maximumLatitude: north,
+                                         minimumLongitude: west, maximumLongitude: east)
+            var visible = bounds.mapRegion()
+            let aspect = size.width / size.height
+            let scale = cos(visible.center.latitude * .pi / 180)
+            visible.span.longitudeDelta = min(360, max(visible.span.longitudeDelta, visible.span.latitudeDelta * aspect / scale))
+            visible.span.latitudeDelta = min(180, max(visible.span.latitudeDelta, visible.span.longitudeDelta * scale / aspect))
+            region = visible
+            groups = DFKReviewPinGroup.clustered(pins, region: visible, width: size.width)
+        }
+    }
+
     private var initialPosition: MapCameraPosition {
+        if let layout { return .region(layout.region) }
         guard routes.lines.isEmpty, pins.count == 1, let pin = pins.first else { return .automatic }
         return .region(MKCoordinateRegion(center: pin.coordinate,
                                           span: MKCoordinateSpan(latitudeDelta: 0.012, longitudeDelta: 0.012)))
     }
 
+    @State private var layout: Layout?
+
     var body: some View {
-        Map(initialPosition: initialPosition, interactionModes: []) {
-            BrowseMapRoutes(routes: routes)
-            ForEach(pins) { pin in
-                Marker(pin.title, coordinate: pin.coordinate).tint(Color.dfkAccent)
+        GeometryReader { proxy in
+            let size = proxy.size
+            Group {
+                if pins.count > 1 && layout == nil {
+                    Color.clear
+                } else {
+                    Map(initialPosition: initialPosition, interactionModes: []) {
+                        BrowseMapRoutes(routes: routes)
+                        if let layout {
+                            ForEach(layout.groups) { group in
+                                Annotation("", coordinate: group.coordinate, anchor: .center) {
+                                    DFKReviewPlaceMapMarker(placeCount: group.count, photoImage: nil)
+                                        .accessibilityLabel(Text(group.count == 1 ? group.title : String(group.count)))
+                                }
+                            }
+                        } else {
+                            ForEach(pins) { pin in
+                                Marker(pin.title, coordinate: pin.coordinate).tint(Color.dfkAccent)
+                            }
+                        }
+                    }
+                }
+            }
+            .browseMapStyle()
+            .task(id: size) { [pins, routes] in
+                guard pins.count > 1, size.width > 0, size.height > 0 else { return }
+                let result = await reviewDetached { Layout(pins: pins, routes: routes, size: size) }
+                guard !Task.isCancelled else { return }
+                layout = result
             }
         }
-        .browseMapStyle()
-        .frame(height: 170)
-        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .frame(height: compact ? 116 : 170)
+        .clipShape(RoundedRectangle(cornerRadius: compact ? 0 : 22, style: .continuous))
         .allowsHitTesting(false)
     }
 }
@@ -5522,7 +5770,7 @@ private struct ReviewPlaceView: View {
 
                 if memory == nil {
                     HStack(spacing: 10) {
-                        placeMetric(value: "\(selection.visits.count)", label: String(localized: "次到访"))
+                        placeMetric(value: "\(selection.visits.count)", label: String(localized: "次停留"))
                         placeMetric(value: placeDurationText(totalDuration), label: String(localized: "累计停留"))
                         placeMetric(value: "\(selection.photoAssetIDs.count)", label: String(localized: "张照片"))
                     }
@@ -5579,7 +5827,7 @@ private struct ReviewPlaceView: View {
                 }
                 if memory?.focus != .photos {
                     VStack(alignment: .leading, spacing: 12) {
-                        Text("到访记录")
+                        Text("停留记录")
                             .font(.title2.bold())
                         ForEach(selection.visitDays) { day in
                             visitRow(day)
@@ -5639,7 +5887,7 @@ private struct ReviewPlaceView: View {
 
     private var placeVisualStatistics: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("到访规律")
+            Text("停留规律")
                 .font(.title2.bold())
 
             if memory == nil && !selection.stats.activitySlices.isEmpty {
@@ -5696,7 +5944,7 @@ private struct ReviewPlaceView: View {
     private var placeHourlyChart: some View {
         let values = placeHourlyVisitCounts
         return VStack(alignment: .leading, spacing: 14) {
-            Label("到访时刻", systemImage: "clock")
+            Label("停留时刻", systemImage: "clock")
                 .font(.headline)
 
             placeBarCanvas(values: values.map { Double($0) })
@@ -5953,6 +6201,7 @@ struct FullReviewMapView: View {
     /// Background snapshots of the range footprints, keyed by ID, so place
     /// grouping on taps runs off main.
     private let footprintSnapshots: [UUID: ReviewFootprintSnapshot]
+    private let footprintsByID: [UUID: Footprint]
     let initialRegion: MKCoordinateRegion?
     let initialPosition: MapCameraPosition
     private let rangeControl: ReviewRangeControl?
@@ -5971,6 +6220,7 @@ struct FullReviewMapView: View {
         revision: UUID,
         timelineItems: [TimelineItem],
         footprintSnapshots: [UUID: ReviewFootprintSnapshot],
+        footprintsByID: [UUID: Footprint],
         initialRegion: MKCoordinateRegion?,
         initialPosition: MapCameraPosition,
         rangeControl: ReviewRangeControl?,
@@ -5981,6 +6231,7 @@ struct FullReviewMapView: View {
         self.revision = revision
         self.timelineItems = timelineItems
         self.footprintSnapshots = footprintSnapshots
+        self.footprintsByID = footprintsByID
         self.initialRegion = initialRegion
         self.initialPosition = initialPosition
         self.rangeControl = rangeControl
@@ -6026,7 +6277,7 @@ struct FullReviewMapView: View {
                             captureFailed = true
                         }
                     } label: {
-                        Label("分享当前地图", systemImage: "square.and.arrow.up")
+                        Label("分享当前地图", systemImage: "square.and.arrow.up").dfkToolbarIcon()
                     }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
@@ -6048,11 +6299,14 @@ struct FullReviewMapView: View {
 
     /// Groups the tapped footprints by place off main, then presents them.
     private func presentPlaces(from footprints: [Footprint], clusterID: String) {
-        let snapshots = footprints.compactMap { footprintSnapshots[$0.footprintID] }
-        let footprintsByID = Dictionary(footprints.map { ($0.footprintID, $0) }, uniquingKeysWith: { first, _ in first })
+        let ids = footprints.map(\.footprintID)
+        let snapshots = footprintSnapshots
+        let footprintsByID = self.footprintsByID
         let rangeText = self.rangeText
         Task { @MainActor in
-            let groups = await ReviewDataBuilder.placeGroups(from: snapshots, titleKeyPath: \.mapTitle)
+            let groups = await reviewDetached(priority: .userInitiated) {
+                await ReviewDataBuilder.placeGroups(from: ids.compactMap { snapshots[$0] }, titleKeyPath: \.mapTitle)
+            }
             let places = groups.compactMap {
                 ReviewPlaceSelection(group: $0, rangeText: rangeText, footprintsByID: footprintsByID)
             }
@@ -6097,19 +6351,16 @@ private struct ReviewPlaceListSheet: View {
     @Environment(\.dismiss) private var dismiss
     let selection: ReviewPlaceListSelection
     let rangeControl: ReviewRangeControl?
+    let footprintsByID: [UUID: Footprint]
+    let usesMapTitle: Bool
     /// The host presents the place, with its own range.
     let onSelectPlace: (ReviewPlaceSelection) -> Void
 
     var body: some View {
         NavigationStack {
             List(selection.places) { place in
-                Button {
-                    onSelectPlace(place)
-                } label: {
-                    ReviewPlaceListRow(place: place)
-                }
-                .buttonStyle(.plain)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                ReviewPlaceListRow(place: place, footprintsByID: footprintsByID,
+                                   usesMapTitle: usesMapTitle, onSelectPlace: onSelectPlace)
             }
             .navigationTitle("\(selection.rangeText) · \(selection.title)")
             .navigationBarTitleDisplayMode(.inline)
@@ -6129,7 +6380,31 @@ private struct ReviewPlaceListSheet: View {
 private struct ReviewPlaceListRow: View {
     let place: ReviewPlaceSelection
 
+    let footprintsByID: [UUID: Footprint]
+    let usesMapTitle: Bool
+    let onSelectPlace: (ReviewPlaceSelection) -> Void
+    @State private var resolved: ReviewPlaceSelection?
+
     var body: some View {
+        let current = resolved ?? place
+        Button { onSelectPlace(current) } label: {
+            content(current)
+        }
+        .buttonStyle(.plain)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .task {
+            guard resolved == nil, let visits = place.pendingVisits else { return }
+            let group = await ReviewDataBuilder.placeGroup(
+                id: place.id, visits: visits,
+                titleKeyPath: usesMapTitle ? \.mapTitle : \.placeName,
+                resolvedPhotoAssetIDs: nil
+            )
+            guard !Task.isCancelled, let group else { return }
+            resolved = ReviewPlaceSelection(group: group, rangeText: place.rangeText, footprintsByID: footprintsByID)
+        }
+    }
+
+    private func content(_ place: ReviewPlaceSelection) -> some View {
         HStack(spacing: 12) {
             if let photoAssetID = place.photoAssetIDs.first {
                 ContinuousTimelinePhotoThumbnail(
@@ -6154,7 +6429,7 @@ private struct ReviewPlaceListRow: View {
                     .font(.headline)
                     .foregroundStyle(.primary)
                 HStack(spacing: 10) {
-                    Text(String(localized: "\(String(describing: place.visits.count))次到访"))
+                    Text(String(localized: "\(String(describing: place.visits.count))次停留"))
                     if !place.photoAssetIDs.isEmpty {
                         Text(String(localized: "\(String(describing: place.photoAssetIDs.count))张照片"))
                     }

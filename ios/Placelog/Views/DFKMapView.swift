@@ -576,6 +576,26 @@ private enum DFKTransportRouteHitTesting {
     }
 }
 
+struct DFKReviewPinGroup: Identifiable, Sendable {
+    let id: String
+    let coordinate: CLLocationCoordinate2D
+    let count: Int
+    let title: String
+
+    static func clustered(_ pins: [ReviewMapPin], region: MKCoordinateRegion, width: CGFloat) -> [Self] {
+        let inputs = pins.map { pin in
+            DFKMapFootprintInput(footprintID: pin.id, latitude: pin.latitude, longitude: pin.longitude,
+                                 duration: pin.duration, startTime: pin.startTime, placeID: nil,
+                                 locationHash: pin.placeKey, address: nil, countryCode: nil,
+                                 countryName: nil, cityName: nil, firstPhotoAssetID: nil)
+        }
+        let places = DFKMapContentBuilder.placeGroups(footprints: inputs)
+        return DFKMapContentBuilder.reviewGroups(places: places, footprints: inputs, region: region, fixedWidth: width).map {
+            Self(id: $0.id, coordinate: $0.coordinate, count: $0.placeCount, title: pins[$0.representativeIndex].title)
+        }
+    }
+}
+
 private enum DFKMapContentBuilder {
     struct Request {
         let key: Int
@@ -675,11 +695,16 @@ private enum DFKMapContentBuilder {
         content.interactiveBounds = interactive
         content.snapshotBounds = snapshot
 
-        content.placeGroups = placeGroups(for: request)
+        content.placeGroups = placeGroups(footprints: request.footprints, places: request.places,
+                                          clustersPlacesByMapScale: request.clustersPlacesByMapScale,
+                                          selectedFootprintID: request.selectedFootprintID,
+                                          selectedFootprintCoordinate: request.selectedFootprintCoordinate)
         return content
     }
 
-    private static func placeGroups(for request: Request) -> [DFKMapFootprintGroup] {
+    static func placeGroups(footprints: [DFKMapFootprintInput], places: [DFKMapPlaceInput] = [],
+                            clustersPlacesByMapScale: Bool = false, selectedFootprintID: UUID? = nil,
+                            selectedFootprintCoordinate: CLLocationCoordinate2D? = nil) -> [DFKMapFootprintGroup] {
         struct Bucket {
             var weightedLatitude: Double
             var weightedLongitude: Double
@@ -691,20 +716,19 @@ private enum DFKMapContentBuilder {
 
         // Same lookup as `allPlaces.first(where:)`: the first place wins.
         var placesByID: [UUID: DFKMapPlaceInput] = [:]
-        if request.clustersPlacesByMapScale {
-            for place in request.places where placesByID[place.placeID] == nil {
+        if clustersPlacesByMapScale {
+            for place in places where placesByID[place.placeID] == nil {
                 placesByID[place.placeID] = place
             }
         }
 
-        let footprints = request.footprints
         var buckets: [String: Bucket] = [:]
         var orderedKeys: [String] = []
 
         for (index, footprint) in footprints.enumerated() where footprint.coordinate.isRenderableMapCoordinate {
             let durationWeight = max(footprint.duration, 1)
             let key: String
-            if request.clustersPlacesByMapScale {
+            if clustersPlacesByMapScale {
                 let place = footprint.placeID.flatMap { placesByID[$0] }
                 key = reviewIntegratedPlaceKey(
                     placeName: place?.name,
@@ -751,7 +775,7 @@ private enum DFKMapContentBuilder {
         return orderedKeys.compactMap { key in
             guard let bucket = buckets[key] else { return nil }
             let divisor = max(bucket.totalWeight, 1)
-            let representativeIndex = request.selectedFootprintID.flatMap { selectedID in
+            let representativeIndex = selectedFootprintID.flatMap { selectedID in
                 bucket.memberIndices.first { footprints[$0].footprintID == selectedID }
             } ?? bucket.representativeIndex
             let representative = footprints[representativeIndex]
@@ -762,8 +786,8 @@ private enum DFKMapContentBuilder {
                 representativeIndex: representativeIndex,
                 // Detail selection represents this footprint, not the
                 // duration-weighted position of every visit at the same place.
-                coordinate: request.selectedFootprintID == representative.footprintID
-                    ? (request.selectedFootprintCoordinate ?? representative.coordinate)
+                coordinate: selectedFootprintID == representative.footprintID
+                    ? (selectedFootprintCoordinate ?? representative.coordinate)
                     : CLLocationCoordinate2D(
                         latitude: bucket.weightedLatitude / divisor,
                         longitude: bucket.weightedLongitude / divisor
@@ -773,6 +797,13 @@ private enum DFKMapContentBuilder {
                 latestPhotoAssetID: latestPhotoAssetID(of: members, in: footprints)
             )
         }
+    }
+
+    static func reviewGroups(places: [DFKMapFootprintGroup], footprints: [DFKMapFootprintInput],
+                             region: MKCoordinateRegion?, fixedWidth: CGFloat?) -> [DFKMapFootprintGroup] {
+        let groups = aggregatedGroups(places: places, footprints: footprints, region: region)
+        guard let fixedWidth else { return groups }
+        return mergingOverlappingReviewGroups(groups, footprints: footprints, region: region, viewWidth: fixedWidth)
     }
 
     /// Groups places on a 7×7 grid of the region, as the review map always has.
@@ -2275,19 +2306,10 @@ struct DFKMapView: View {
         let viewWidth = transportMapWidth
         let sourceKey = aggregationKey(contentRevision: contentKey)
         let result = await Task.detached(priority: .userInitiated) { () -> (groups: [DFKMapFootprintGroup], photoIDs: [String], photoKey: Int) in
-            let regionGroups = DFKMapContentBuilder.aggregatedGroups(
-                places: content.placeGroups,
-                footprints: content.footprints,
-                region: region
+            let groups = DFKMapContentBuilder.reviewGroups(
+                places: content.placeGroups, footprints: content.footprints,
+                region: region, fixedWidth: mergesScreenOverlaps ? viewWidth : nil
             )
-            let groups = mergesScreenOverlaps
-                ? DFKMapContentBuilder.mergingOverlappingReviewGroups(
-                    regionGroups,
-                    footprints: content.footprints,
-                    region: region,
-                    viewWidth: viewWidth
-                )
-                : regionGroups
             let footprintIDs = groups.compactMap(\.latestPhotoAssetID)
             let standaloneIDs = content.photoAnnotations.map { $0.asset.localIdentifier }
             let photoIDs = Array(Set(footprintIDs + standaloneIDs)).sorted()
@@ -4341,7 +4363,7 @@ struct DFKFootprintMapMarker: View {
     }
 }
 
-private struct DFKReviewPlaceMapMarker: View {
+struct DFKReviewPlaceMapMarker: View {
     static let baseSize: CGFloat = 36
     static let markerScale: CGFloat = 1.32
     static let collisionDiameter = baseSize * markerScale

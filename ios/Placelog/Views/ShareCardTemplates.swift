@@ -1099,23 +1099,25 @@ struct DFKReviewShareTemplateView<QRCode: View>: View {
 
             // Distance by transport, and how the activity rose and fell.
             HStack(alignment: .top, spacing: u(10)) {
-                VStack(alignment: .leading, spacing: u(4)) {
-                    if stats.count > 1 {
-                        Text(stats[1].value).font(.system(size: u(22), weight: .black)).lineLimit(1).minimumScaleFactor(0.5)
-                        Text(stats[1].label).font(sans(10, .semibold)).opacity(0.75)
-                    }
-                    ForEach(Array(payload.transportRankings.prefix(3).enumerated()), id: \.offset) { _, entry in
-                        HStack(spacing: u(4)) {
-                            Image(systemName: entry.icon).font(sans(9, .bold)).frame(width: u(12))
-                            Text(entry.title).font(sans(10, .bold)).lineLimit(1)
-                            Spacer(minLength: u(2))
-                            Text(entry.detail ?? entry.value).font(mono(8.5, .semibold)).lineLimit(1)
+                if stats.count > 1 || !payload.transportRankings.isEmpty {
+                    VStack(alignment: .leading, spacing: u(4)) {
+                        if stats.count > 1 {
+                            Text(stats[1].value).font(.system(size: u(22), weight: .black)).lineLimit(1).minimumScaleFactor(0.5)
+                            Text(stats[1].label).font(sans(10, .semibold)).opacity(0.75)
+                        }
+                        ForEach(Array(payload.transportRankings.prefix(3).enumerated()), id: \.offset) { _, entry in
+                            HStack(spacing: u(4)) {
+                                Image(systemName: entry.icon).font(sans(9, .bold)).frame(width: u(12))
+                                Text(entry.title).font(sans(10, .bold)).lineLimit(1)
+                                Spacer(minLength: u(2))
+                                Text(entry.detail ?? entry.value).font(mono(8.5, .semibold)).lineLimit(1)
+                            }
                         }
                     }
+                    .padding(u(12))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .background(pink, in: RoundedRectangle(cornerRadius: u(14)))
                 }
-                .padding(u(12))
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .background(pink, in: RoundedRectangle(cornerRadius: u(14)))
 
                 VStack(alignment: .leading, spacing: u(4)) {
                     if stats.count > 2 {
@@ -1496,8 +1498,8 @@ struct DFKReviewShareTemplateView<QRCode: View>: View {
     private var nutrition: some View {
         let ground = Color(red: 0.95, green: 0.94, blue: 0.91)
         let ink = Color.black
-        let distance = payload.stats.first { $0.label == String(localized: "路程") } ?? payload.stats.dropFirst().first
-        let others = payload.stats.filter { $0.label != distance?.label }
+        let distance = payload.stats.first { $0.kind == .distance }
+        let others = payload.stats.filter { $0.kind != .distance }
 
         return VStack(spacing: u(16)) {
             VStack(alignment: .leading, spacing: 0) {

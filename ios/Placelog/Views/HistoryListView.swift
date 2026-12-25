@@ -308,7 +308,7 @@ struct HistoryListView: View {
                     Button {
                         viewMode = .statistics
                     } label: {
-                        Label("返回回顾", systemImage: "chevron.left")
+                        Label("返回回顾", systemImage: "chevron.left").dfkToolbarIcon()
                     }
                 }
             }
@@ -1667,7 +1667,7 @@ struct ImportToolbarModifier: ViewModifier {
             if isVisible {
                 ToolbarItem(placement: .topBarLeading) {
                     Button { onTapAction() } label: {
-                        Image(systemName: "square.and.arrow.down.badge.clock")
+                        Image(systemName: "square.and.arrow.down.badge.clock").dfkToolbarIcon()
                     }
                     .accessibilityLabel("从照片导入足迹")
                 }

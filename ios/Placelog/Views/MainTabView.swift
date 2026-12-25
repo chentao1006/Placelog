@@ -419,12 +419,18 @@ private struct ReviewTabView: View {
                         Button {
                             NotificationCenter.default.post(name: .dfkShareHistoryStatistics, object: nil)
                         } label: {
-                            Label("分享统计", systemImage: "square.and.arrow.up")
+                            Label("分享统计", systemImage: "square.and.arrow.up").dfkToolbarIcon()
                         }
                     }
                 }
             }
         }
+    }
+}
+
+extension UISheetPresentationController {
+    var isAtLargeDetent: Bool {
+        (selectedDetentIdentifier ?? detents.first?.identifier) == .large
     }
 }
 
@@ -549,8 +555,7 @@ private final class RecordSheetHostController: UIViewController {
         let isFullHeight = sheets.contains { controller in
             // Alerts and other non-sheet presentations leave the tab bar area alone.
             guard let sheet = controller.sheetPresentationController else { return false }
-            let identifier = sheet.selectedDetentIdentifier ?? sheet.detents.first?.identifier
-            return identifier == .large
+            return sheet.isAtLargeDetent
         }
         let isFullScreen = sheets.contains { controller in
             controller.modalPresentationStyle == .fullScreen

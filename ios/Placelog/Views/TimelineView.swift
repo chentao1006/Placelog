@@ -4438,7 +4438,7 @@ private struct TimelineView: View {
             Button {
                 navigateRecordedDay(forward: false, using: proxy)
             } label: {
-                Label("上一天", systemImage: "chevron.left")
+                Label("上一天", systemImage: "chevron.left").dfkToolbarIcon()
             }
             .disabled(adjacentRecordedDate(forward: false) == nil)
         }
@@ -4519,7 +4519,7 @@ private struct TimelineView: View {
             Button {
                 navigateRecordedDay(forward: true, using: proxy)
             } label: {
-                Label("下一天", systemImage: "chevron.right")
+                Label("下一天", systemImage: "chevron.right").dfkToolbarIcon()
             }
             .disabled(adjacentRecordedDate(forward: true) == nil)
         }
@@ -5526,9 +5526,8 @@ private struct TimelineView: View {
                         Button {
                             onPlayDay(Calendar.current.startOfDay(for: date))
                         } label: {
-                            Image(systemName: "play.circle")
+                            Image(systemName: "play.circle").dfkToolbarIcon()
                                 .font(.system(size: 16, weight: .semibold))
-                                .foregroundStyle(Color.dfkAccent)
                                 .offset(x: 4, y: 1)
                                 .frame(width: 36, height: height)
                                 .contentShape(Circle())
@@ -6701,11 +6700,8 @@ private struct TimelineView: View {
     }
 
     private func deleteFootprint(_ footprint: Footprint) {
-        let storedFootprint = storedFootprint(matching: footprint)
-        storedFootprint.status = .ignored
-        try? modelContext.save()
-        CloudSettingsManager.shared.triggerDataSyncPulse()
-        invalidateAndRefreshTimeline(containing: storedFootprint.startTime)
+        guard (try? footprint.ignoreFromTimeline(in: modelContext)) != nil else { return }
+        invalidateAndRefreshTimeline(containing: footprint.startTime)
     }
 
     private func deleteTransport(_ selected: Transport) {

@@ -74,6 +74,13 @@ data class ShareEntry(
     val footprintIDs: List<String> = emptyList()
 )
 
+class ReviewTravelStats(distance: Double, count: Int, formatDistance: (Double) -> String) {
+    val mileage = if (distance > 0) ShareStatEntry(tr("路程"), formatDistance(distance)) else null
+    val journeys = if (count > 0) ShareStatEntry(tr("段路程"), count.toString()) else null
+
+    fun withGeography(geography: ShareStatEntry) = listOfNotNull(geography, mileage, journeys)
+}
+
 data class ShareStatEntry(val label: String, val value: String, val detail: String? = null)
 
 data class ShareRankingEntry(
@@ -97,7 +104,7 @@ data class ShareReviewMemory(
 
 /** Everything the Review screen already computed for the stats card (iOS statsPayload arguments). */
 data class ShareStatsReview(
-    val stats: List<ShareStatEntry>,              // 3 hero stats, in order
+    val stats: List<ShareStatEntry>,              // Geography, then available travel stats
     val memories: List<ShareReviewMemory>,        // up to 4, first = large card
     val activityRankings: List<ShareRankingEntry>,// up to 5, with fraction set
     val rhythmValues: List<Int>,                  // 24 buckets

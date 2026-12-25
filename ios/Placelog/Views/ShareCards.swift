@@ -361,6 +361,8 @@ struct DFKShareEntry: Identifiable {
 }
 
 struct DFKShareStatEntry: Identifiable {
+    enum Kind { case geography, distance, journeys }
+    let kind: Kind
     let id = UUID()
     var label: String
     var value: String

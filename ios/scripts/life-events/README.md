@@ -17,7 +17,7 @@ bash ios/scripts/life-events/run.sh --input /tmp/dfk-example-segments.json
 
 JSON 是数组，每条记录至少包含 `id`（足迹或交通的稳定 UUID 字符串）、`kind`（`stay` / `transport`）、`start`、`end`（Unix 秒）。可选字段：
 
-- 停留：`placeID`、`placeName`、`anchor`（调用方已经明确选定、有 placeID 的边界）；App 不按名称判定边界，而是传 `confirmedPlace`：同一个用户已保存或标记的地点 ID，至少在一次有效移动的前后出现，才成为往返边界候选。两次到访之间若已有明确边界，或有另一候选停留比两端各自都长，则这对到访不作为边界。仅标记通过判断的两次到访。其余停留字段包括 `activityName`、`activityConfirmed`、`auxiliary`。是否属于停车／换乘／等待由有证据的输入方决定；不能按“停得短”贴标签。
+- 停留：`placeID`、`placeName`、`anchor`（调用方已经明确选定、有 placeID 的边界）；App 不按名称判定边界，而是传 `confirmedPlace`：同一个用户已保存或标记的地点 ID，至少在一次有效移动的前后出现，才成为往返边界候选。两次停留之间若已有明确边界，或有另一候选停留比两端各自都长，则这对停留不作为边界。仅标记通过判断的两次停留。其余停留字段包括 `activityName`、`activityConfirmed`、`auxiliary`。是否属于停车／换乘／等待由有证据的输入方决定；不能按“停得短”贴标签。
 - 交通：现有 `TransportType.rawValue` 作为 `mode`、米为单位的 `distanceMeters`。若存在非观测或不可确认的距离，不传距离。
 - `active` 仅由调用者在实时片段明确还在进行时设置；`reliable: false` 可标记已知的异常、推测或被忽略的片段，使其成为断点。
 - 可选 `startCoordinate` 和 `endCoordinate`（`latitude` / `longitude`），只填观测端点。交通还可提供已标记的 `startStayBoundary` / `endStayBoundary`，只用于核对与相邻足迹的衔接，不作为 GPS 实测点或交通可靠性依据。可选 `recordedActivityCategory`、对应的 `recordedActivityTypeID` 与已匹配的 `photoAssetIDs`。不输入照片文件，不上传快照。

@@ -307,18 +307,14 @@ fun StatisticsContent(
                             onMemoryTap = { memory ->
                                 if (memory.isFavorite) {
                                     favoritesSnapshot = snapshot
+                                } else if (memory.detail != null) {
+                                    selectedDay = memory
                                 } else {
-                                    val rangeMap = state.mapData
                                     placeSelectionScope.launch {
-                                        val (day, place) = withContext(Dispatchers.Default) {
-                                            if (memory.detail != null) {
-                                                memory.copy(dayMap = snapshot.dayMap(memory, rangeMap)) to null
-                                            } else {
-                                                null to memory.footprint?.let { snapshot.placeSelection(it, memory) }
-                                            }
+                                        val place = withContext(Dispatchers.Default) {
+                                            memory.footprint?.let { snapshot.placeSelection(it, memory) }
                                         }
                                         if (selectedDay == null && selectedPlace == null && favoritesSnapshot == null) {
-                                            selectedDay = day
                                             selectedPlace = place
                                         }
                                     }
@@ -389,11 +385,7 @@ fun reviewShareRequest(state: ReviewUiState): ShareCardRequest.Stats? {
     val metric = snapshot.geographyMetric
     val accent = DfkAccent.toArgbInt()
     val review = ShareStatsReview(
-        stats = listOf(
-            ShareStatEntry(metric.label, metric.value),
-            ShareStatEntry(tr("路程"), snapshot.distanceText),
-            ShareStatEntry(tr("段路程"), "${snapshot.transports.size}")
-        ),
+        stats = snapshot.travelStats.withGeography(ShareStatEntry(metric.label, metric.value)),
         memories = state.memories.take(4).map {
             ShareReviewMemory(it.id, it.reason, it.title, it.evidence, it.photoUris.firstOrNull())
         },
@@ -482,15 +474,14 @@ private fun ReviewHeroSection(
             ) {
                 val metric = snapshot.geographyMetric
                 ReviewMetric(metric.icon, metric.value, metric.label, Modifier.weight(1f))
-                VerticalDivider(Modifier.height(36.dp))
-                ReviewMetric("road.lanes", snapshot.distanceText, "", Modifier.weight(1f))
-                VerticalDivider(Modifier.height(36.dp))
-                ReviewMetric(
-                    "point.topleft.down.to.point.bottomright.curvepath",
-                    "${snapshot.transports.size}",
-                    tr("段路程"),
-                    Modifier.weight(1f)
-                )
+                snapshot.travelStats.mileage?.let {
+                    VerticalDivider(Modifier.height(36.dp))
+                    ReviewMetric("road.lanes", it.value, "", Modifier.weight(1f))
+                }
+                snapshot.travelStats.journeys?.let {
+                    VerticalDivider(Modifier.height(36.dp))
+                    ReviewMetric("point.topleft.down.to.point.bottomright.curvepath", it.value, it.label, Modifier.weight(1f))
+                }
             }
 
             Box(
@@ -650,7 +641,7 @@ private fun ReviewMemoryCompactCard(memory: ReviewMemory, onClick: () -> Unit) {
     }
 }
 
-/** iOS reviewMemoryArtwork: the earliest photo, or a tinted symbol when the memory has none. */
+/** Match reviewMemoryArtwork: photo, mini map, then symbol fallback. */
 @Composable
 private fun ReviewMemoryArtwork(memory: ReviewMemory, isLarge: Boolean, modifier: Modifier = Modifier) {
     val photo = memory.photoUris.firstOrNull()
@@ -662,6 +653,20 @@ private fun ReviewMemoryArtwork(memory: ReviewMemory, isLarge: Boolean, modifier
         memory.isFavorite -> Color(0xFFFF9500)
         memory.isPastMemory -> Color(0xFF5856D6)
         else -> DfkAccent
+    }
+    val map = memory.dayMap
+    val bounds = map?.bounds
+    if (!isLarge && map != null && bounds != null) {
+        Box(modifier) {
+            ReviewMiniMap(map.revision, memory.mapVisits, bounds, map, compact = true)
+            Icon(
+                reviewIcon(memory.icon), null, tint = primary,
+                modifier = Modifier.padding(8.dp).size(28.dp)
+                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.92f), CircleShape)
+                    .padding(7.dp)
+            )
+        }
+        return
     }
     val secondary = when {
         memory.isFavorite -> Color(0xFFFF2D55)
@@ -730,14 +735,16 @@ private fun ReviewBentoSection(snapshot: ReviewSnapshot, onOpen: (ReviewBentoDet
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.height(IntrinsicSize.Max)) {
-            ReviewBentoCard(tr("最常用交通"), Icons.Default.DirectionsCar, Modifier.weight(1f).fillMaxHeight(), { onOpen(ReviewBentoDetail.TRANSPORT) }) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    snapshot.transportSlices.take(3).forEach { slice ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(reviewIcon(slice.icon), null, tint = slice.color, modifier = Modifier.width(18.dp).size(16.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(slice.name, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                            Text(tr("%@次", slice.count), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = reviewSecondaryText(), maxLines = 1)
+            if (snapshot.travelStats.journeys != null) {
+                ReviewBentoCard(tr("最常用交通"), Icons.Default.DirectionsCar, Modifier.weight(1f).fillMaxHeight(), { onOpen(ReviewBentoDetail.TRANSPORT) }) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        snapshot.transportSlices.take(3).forEach { slice ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(reviewIcon(slice.icon), null, tint = slice.color, modifier = Modifier.width(18.dp).size(16.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text(slice.name, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                Text(tr("%@次", slice.count), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = reviewSecondaryText(), maxLines = 1)
+                            }
                         }
                     }
                 }
@@ -831,19 +838,21 @@ private fun ReviewActivityCompositionContent(snapshot: ReviewSnapshot) {
 @Composable
 private fun ReviewRhythmCardContent(snapshot: ReviewSnapshot) {
     val mileage = snapshot.mileage
-    val values = mileage.dailyValues.map { it.distance.toLong().toInt() }
+    val values = mileage.dailyHeatmapIntensities
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         // iOS reviewRhythmCardHeatmapHeight.
         val height = min(164f, max(92f, (sqrt(max(1, values.size).toDouble()) * 8.5).toFloat())).dp
         ReviewDailyHeatmap(values, Modifier.fillMaxWidth().height(height))
-        Text(tr("日均 %@", formatRankMileage(mileage.dailyAverage)), fontSize = 12.sp, fontWeight = FontWeight.Bold,
-            color = reviewSecondaryText(), maxLines = 1)
+        if (mileage.activeDayCount > 0) {
+            Text(tr("日均 %@", formatRankMileage(mileage.dailyAverage)), fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                color = reviewSecondaryText(), maxLines = 1)
+        }
     }
 }
 
 /** iOS ReviewDailyFootprintHeatmap. */
 @Composable
-internal fun ReviewDailyHeatmap(values: List<Int>, modifier: Modifier = Modifier, preferredColumnCount: Int? = null) {
+internal fun ReviewDailyHeatmap(values: List<Float>, modifier: Modifier = Modifier, preferredColumnCount: Int? = null) {
     val emptyColor = reviewEmptyCell()
     Canvas(modifier) {
         if (values.isEmpty() || size.width <= 0f || size.height <= 0f) return@Canvas
@@ -861,13 +870,12 @@ internal fun ReviewDailyHeatmap(values: List<Int>, modifier: Modifier = Modifier
         )
         val gridWidth = cellSide * columnCount + spacing * (columnCount - 1)
         val horizontalOffset = max(0f, (size.width - gridWidth) / 2)
-        val maximum = max(1, values.maxOrNull() ?: 1)
         val corner = min(3.dp.toPx(), cellSide * 0.22f)
         values.forEachIndexed { index, value ->
             val row = index / columnCount
             val column = index % columnCount
             drawRoundRect(
-                color = if (value == 0) emptyColor else DfkAccent.copy(alpha = 0.22f + 0.78f * value / maximum),
+                color = if (value == 0f) emptyColor else DfkAccent.copy(alpha = 0.22f + 0.78f * value),
                 topLeft = Offset(horizontalOffset + column * (cellSide + spacing), row * (cellSide + spacing)),
                 size = Size(cellSide, cellSide),
                 cornerRadius = CornerRadius(corner, corner)

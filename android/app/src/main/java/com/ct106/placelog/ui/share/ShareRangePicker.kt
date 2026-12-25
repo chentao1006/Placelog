@@ -70,7 +70,7 @@ internal fun ShareRangePickerContent(initialDate: Date, onPick: (Date, Date) -> 
                             onDismiss()
                         },
                         enabled = startDate != null
-                    ) { Icon(Icons.Default.Check, contentDescription = tr("确定"), tint = if (startDate != null) DfkAccent else Color.Gray) }
+                    ) { Icon(Icons.Default.Check, contentDescription = tr("确定")) }
                 }
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))

@@ -31,6 +31,7 @@ import com.ct106.placelog.data.db.entity.PlaceEntity
 import com.ct106.placelog.data.model.TransportType
 import com.ct106.placelog.service.LocationTrackingService
 import com.ct106.placelog.tr
+import com.ct106.placelog.ui.components.footprintMarkerDiameterPx
 import com.ct106.placelog.ui.components.FootprintMapMarker
 import com.ct106.placelog.ui.components.PreparedFootprintMarker
 import com.ct106.placelog.ui.components.addPreparedFootprintMarkers
@@ -121,11 +122,16 @@ fun ReviewMapView(
         }
     }
 
-    LaunchedEffect(prepared, visibleRegion, interactive, mapWidthDp) {
+    LaunchedEffect(prepared, visibleRegion, interactive, mapWidthDp, previewSize, topPaddingPx, bottomPaddingPx) {
+        val size = previewSize
+        if (!interactive && (size.width <= 0 || size.height <= 0)) return@LaunchedEffect
         val width = mapWidthDp
         val source = prepared ?: return@LaunchedEffect
         val region = if (interactive) visibleRegion else null
-        display = withContext(Dispatchers.Default) { buildReviewMapDisplay(source, region, interactive, width) }
+        display = withContext(Dispatchers.Default) {
+            buildReviewMapDisplay(source, region, interactive, width,
+                size.width, size.height - topPaddingPx - bottomPaddingPx)
+        }
     }
 
     // Latest photo of every single-place pin, as on the home map (loadPinThumbnail).
@@ -591,10 +597,12 @@ private suspend fun buildReviewMapDisplay(
     prepared: ReviewMapPrepared,
     visibleRegion: ReviewMapRegion?,
     interactive: Boolean,
-    width: Double
+    width: Double,
+    widthPx: Int,
+    heightPx: Int
 ): ReviewMapDisplay {
     val clusterRegion = visibleRegion ?: prepared.initialRegion
-    val clustered = clusterReviewPlaces(prepared.places, clusterRegion)
+    val clustered = clusterReviewPlaces(prepared.places, clusterRegion, widthPx, heightPx)
     val markers = clustered.map { aggregate ->
         FootprintMapMarker(
             id = aggregate.id,
@@ -647,7 +655,9 @@ private suspend fun buildReviewMapDisplay(
 /** iOS aggregatedFootprints: cluster places on a 7×7 grid of the region. */
 private fun clusterReviewPlaces(
     places: List<ReviewPlaceAggregate>,
-    region: ReviewMapRegion?
+    region: ReviewMapRegion?,
+    widthPx: Int,
+    heightPx: Int
 ): List<ReviewPlaceAggregate> {
     if (region == null || places.size <= 1) return places
     val latitudeCell = max(region.latitudeDelta / 7, 0.000_001)
@@ -659,12 +669,11 @@ private fun clusterReviewPlaces(
         val longitudeIndex = floor((place.longitude - longitudeOrigin) / longitudeCell).toLong()
         "$latitudeIndex:$longitudeIndex"
     }
-    return grouped.keys.sorted().mapNotNull { key ->
-        val members = grouped[key] ?: return@mapNotNull null
-        val first = members.firstOrNull() ?: return@mapNotNull null
-        if (members.size == 1) return@mapNotNull first
+    fun merge(key: String, members: List<ReviewPlaceAggregate>): ReviewPlaceAggregate {
+        val first = members.first()
+        if (members.size == 1) return first
         val totalWeight = members.sumOf { max(it.totalDuration, 1L).toDouble() }
-        ReviewPlaceAggregate(
+        return ReviewPlaceAggregate(
             id = "cluster:$key:" + members.map { it.id }.sorted().joinToString("|"),
             latitude = members.sumOf { it.latitude * max(it.totalDuration, 1L) } / totalWeight,
             longitude = members.sumOf { it.longitude * max(it.totalDuration, 1L) } / totalWeight,
@@ -673,6 +682,29 @@ private fun clusterReviewPlaces(
             footprints = members.flatMap { it.footprints }.sortedBy { it.startTime },
             placeCount = members.sumOf { it.placeCount }
         )
+    }
+    val grid = grouped.keys.sorted().map { merge(it, grouped.getValue(it)) }
+    if (grid.size < 2 || widthPx <= 0 || heightPx <= 0) return grid
+
+    // Fixed previews cannot zoom apart markers in adjacent cells.
+    val latitudeScale = cos(Math.toRadians(region.centerLatitude))
+    val pixelsPerDegree = min(widthPx * latitudeScale / region.longitudeDelta, heightPx / region.latitudeDelta)
+    val spacing = footprintMarkerDiameterPx(REVIEW_PIN_SCALE) * AppConfig.MAP_TRANSPORT_ICON_MERGE_DIAMETER_RATIO
+    val parents = IntArray(grid.size) { it }
+    fun root(index: Int): Int {
+        var current = index
+        while (parents[current] != current) current = parents[current]
+        return current
+    }
+    for (i in grid.indices) {
+        for (j in i + 1 until grid.size) {
+            val dx = (grid[i].longitude - grid[j].longitude) * latitudeScale
+            val dy = grid[i].latitude - grid[j].latitude
+            if (kotlin.math.hypot(dx, dy) * pixelsPerDegree < spacing) parents[root(j)] = root(i)
+        }
+    }
+    return grid.indices.groupBy(::root).map { (key, indices) ->
+        merge("overview:$key", indices.map { grid[it] })
     }
 }
 

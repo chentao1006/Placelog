@@ -810,7 +810,7 @@
          新地点最短停留（秒）/久违提醒最短停留（秒） -->
     <key>PLACE_MATCH_DISTANCE_THRESHOLD</key>
     <real>200</real>
-    <!-- 久违地点提醒的未到访天数门槛 -->
+    <!-- 久违地点提醒的未停留天数门槛 -->
     <key>LONG_TIME_NO_SEE_DAYS</key>
     <integer>180</integer>
     <!-- 新地点需要持续停留的最短时长（秒） -->
@@ -824,7 +824,7 @@
     <key>PAST_MEMORIES_CHECK_HOUR</key>
     <integer>10</integer>
 
-    <!-- 值得记住的候选记忆：综合长停留、照片、首次到访、高频到访、异常停留和行程分数筛选 -->
+    <!-- 值得记住的候选记忆：综合长停留、照片、首次停留、高频停留、异常停留和行程分数筛选 -->
     <!-- 往年今日横幅首次出现前的等待时间（秒） -->
     <key>PAST_MEMORY_BANNER_DELAY_SECONDS</key>
     <real>8</real>
@@ -834,10 +834,10 @@
     <!-- 候选记忆所需的最少照片数 -->
     <key>REVIEW_MEMORY_PHOTO_MIN_COUNT</key>
     <integer>4</integer>
-    <!-- 首次到访照片候选所需的最少照片数 -->
+    <!-- 首次停留照片候选所需的最少照片数 -->
     <key>REVIEW_MEMORY_FIRST_VISIT_PHOTO_MIN_COUNT</key>
     <integer>1</integer>
-    <!-- 高频到访候选所需的最少到访次数 -->
+    <!-- 高频停留候选所需的最少停留次数 -->
     <key>REVIEW_MEMORY_FREQUENT_VISIT_MIN_COUNT</key>
     <integer>3</integer>
     <!-- 异常长停留相对平时时长的倍数门槛 -->

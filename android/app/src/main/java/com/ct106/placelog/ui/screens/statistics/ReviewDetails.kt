@@ -45,6 +45,7 @@ import com.ct106.placelog.data.db.entity.FootprintEntity
 import com.ct106.placelog.data.model.FootprintStatus
 import com.ct106.placelog.tr
 import com.ct106.placelog.ui.components.FootprintPhotoThumbnail
+import com.ct106.placelog.ui.screens.detail.FootprintDetailSheet
 import com.ct106.placelog.ui.screens.detail.PhotoPagerViewer
 import com.ct106.placelog.ui.screens.detail.photoTakenDate
 import com.ct106.placelog.ui.screens.history.HistoryFavoritesView
@@ -530,13 +531,14 @@ private fun ReviewRhythmDetail(snapshot: ReviewSnapshot) {
     val emptyColor = reviewEmptyCell()
     val screenWidth = LocalConfiguration.current.screenWidthDp
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text(tr("从每日里程、星期、时刻、趋势和连续性观察这段时间的出行节奏。"), fontSize = 15.sp, color = reviewSecondaryText())
-
+        if (mileage.activeDayCount > 0) {
+            Text(tr("从每日里程、星期、时刻、趋势和连续性观察这段时间的出行节奏。"), fontSize = 15.sp, color = reviewSecondaryText())
+        }
         // iOS reviewMileageDailyHeatmap with its balanced column count and capped cell size.
         ReviewCard {
             ReviewCardTitle(tr("每日出行热度"), "square.grid.3x3.fill")
             Spacer(Modifier.height(14.dp))
-            val values = mileage.dailyValues.map { it.distance.roundToInt() }
+            val values = mileage.dailyHeatmapIntensities
             val columnCount = if (values.isEmpty()) 1 else min(values.size, max(7, ceil(sqrt(values.size * 1.15)).toInt()))
             val spacing = if (values.size > 100) 1.5f else 3f
             val rowCount = if (values.isEmpty()) 0 else ceil(values.size / columnCount.toDouble()).toInt()
@@ -546,46 +548,47 @@ private fun ReviewRhythmDetail(snapshot: ReviewSnapshot) {
             ReviewDailyHeatmap(values, Modifier.fillMaxWidth().height(height.dp), preferredColumnCount = columnCount)
         }
 
-        ReviewMetricGrid(listOf(
-            Triple(tr("总里程"), formatRankMileage(mileage.total), "road.lanes"),
-            Triple(tr("日均里程"), formatRankMileage(mileage.dailyAverage), "divide"),
-            Triple(tr("单日最高"), formatRankMileage(mileage.peakDay?.distance ?: 0.0), "arrow.up.right"),
-            Triple(tr("有里程记录"), tr("%@天", mileage.activeDayCount), "calendar.badge.checkmark")
-        ))
+        if (mileage.activeDayCount > 0) {
+            ReviewMetricGrid(listOf(
+                Triple(tr("总里程"), formatRankMileage(mileage.total), "road.lanes"),
+                Triple(tr("日均里程"), formatRankMileage(mileage.dailyAverage), "divide"),
+                Triple(tr("单日最高"), formatRankMileage(mileage.peakDay?.distance ?: 0.0), "arrow.up.right"),
+                Triple(tr("有里程记录"), tr("%@天", mileage.activeDayCount), "calendar.badge.checkmark")
+            ))
 
-        ReviewCard {
-            ReviewCardTitle(tr("每日里程"), "chart.bar.xaxis")
-            Spacer(Modifier.height(14.dp))
-            ReviewBarCanvas(
-                mileage.dailyValues.map { it.distance }, Modifier.fillMaxWidth().height(110.dp),
-                denseThreshold = 100, denseSpacing = 0.5f, spacing = 3f, zeroHeight = 5f, minimumHeight = 5f,
-                zeroColor = emptyColor, secondaryAlpha = 0.42f
-            )
-            Spacer(Modifier.height(14.dp))
-            Row(Modifier.fillMaxWidth()) {
-                Text(mileage.dailyValues.firstOrNull()?.date?.let(::reviewMonthDay).orEmpty(), fontSize = 12.sp, color = reviewSecondaryText())
-                Spacer(Modifier.weight(1f))
-                mileage.peakDay?.let {
-                    Text(tr("最高：%@ · %@", reviewMonthDay(it.date), formatRankMileage(it.distance)), fontSize = 12.sp, color = reviewSecondaryText())
-                }
-                Spacer(Modifier.weight(1f))
-                Text(mileage.dailyValues.lastOrNull()?.date?.let(::reviewMonthDay).orEmpty(), fontSize = 12.sp, color = reviewSecondaryText())
-            }
-        }
-
-        ReviewCard {
-            val values = mileage.weekdayAverages
-            val peak = values.indices.maxByOrNull { values[it] }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                ReviewCardTitle(tr("星期平均里程"), "calendar", Modifier.weight(1f))
-                if (peak != null && values[peak] > 0) {
-                    Text(tr("%@最多", weekdaySymbols[peak]), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = DfkAccent)
+            ReviewCard {
+                ReviewCardTitle(tr("每日里程"), "chart.bar.xaxis")
+                Spacer(Modifier.height(14.dp))
+                ReviewBarCanvas(
+                    mileage.dailyValues.map { it.distance }, Modifier.fillMaxWidth().height(110.dp),
+                    denseThreshold = 100, denseSpacing = 0.5f, spacing = 3f, zeroHeight = 5f, minimumHeight = 5f,
+                    zeroColor = emptyColor, secondaryAlpha = 0.42f
+                )
+                Spacer(Modifier.height(14.dp))
+                Row(Modifier.fillMaxWidth()) {
+                    Text(mileage.dailyValues.firstOrNull()?.date?.let(::reviewMonthDay).orEmpty(), fontSize = 12.sp, color = reviewSecondaryText())
+                    Spacer(Modifier.weight(1f))
+                    mileage.peakDay?.let {
+                        Text(tr("最高：%@ · %@", reviewMonthDay(it.date), formatRankMileage(it.distance)), fontSize = 12.sp, color = reviewSecondaryText())
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Text(mileage.dailyValues.lastOrNull()?.date?.let(::reviewMonthDay).orEmpty(), fontSize = 12.sp, color = reviewSecondaryText())
                 }
             }
-            Spacer(Modifier.height(14.dp))
-            ReviewWeekdayColumns(values, values.map(::formatRankMileage), barHeight = 92f, minimumHeight = 8f)
-        }
 
+            ReviewCard {
+                val values = mileage.weekdayAverages
+                val peak = values.indices.maxByOrNull { values[it] }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    ReviewCardTitle(tr("星期平均里程"), "calendar", Modifier.weight(1f))
+                    if (peak != null && values[peak] > 0) {
+                        Text(tr("%@最多", weekdaySymbols[peak]), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = DfkAccent)
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+                ReviewWeekdayColumns(values, values.map(::formatRankMileage), barHeight = 92f, minimumHeight = 8f)
+            }
+        }
         Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(tr("足迹活跃分析"), fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Text(tr("以下按足迹次数与活跃天数统计。"), fontSize = 12.sp, color = reviewSecondaryText())
@@ -761,7 +764,7 @@ internal fun ReviewPlaceDialog(selection: ReviewPlaceSelection, onDismiss: () ->
             if (memory == null) {
                 Row(Modifier.padding(horizontal = 18.dp).height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     listOf(
-                        "${selection.visits.size}" to tr("次到访"),
+                        "${selection.visits.size}" to tr("次停留"),
                         placeDurationText(totalDuration) to tr("累计停留"),
                         "${selection.photoUris.size}" to tr("张照片")
                     ).forEach { (value, label) ->
@@ -816,7 +819,7 @@ internal fun ReviewPlaceDialog(selection: ReviewPlaceSelection, onDismiss: () ->
 
             if (focus != ReviewPlaceFocus.PHOTOS) {
                 Column(Modifier.padding(horizontal = 18.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(tr("到访记录"), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Text(tr("停留记录"), fontSize = 22.sp, fontWeight = FontWeight.Bold)
                     selection.visits.forEach { footprint -> ReviewVisitRow(footprint) }
                 }
             }
@@ -830,7 +833,7 @@ internal fun ReviewPlaceDialog(selection: ReviewPlaceSelection, onDismiss: () ->
 @Composable
 private fun ReviewPlaceCharts(selection: ReviewPlaceSelection) {
     Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(tr("到访规律"), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Text(tr("停留规律"), fontSize = 22.sp, fontWeight = FontWeight.Bold)
 
         if (selection.memory?.focus != ReviewPlaceFocus.DURATION) ReviewCard {
             ReviewCardTitle(tr("星期偏好"), "calendar")
@@ -841,7 +844,7 @@ private fun ReviewPlaceCharts(selection: ReviewPlaceSelection) {
         }
 
         if (selection.memory?.focus != ReviewPlaceFocus.DURATION) ReviewCard {
-            ReviewCardTitle(tr("到访时刻"), "clock")
+            ReviewCardTitle(tr("停留时刻"), "clock")
             Spacer(Modifier.height(14.dp))
             ReviewBarCanvas(selection.hourlyValues, Modifier.fillMaxWidth().height(92.dp),
                 denseThreshold = 60, denseSpacing = 1f, spacing = 2.5f, zeroHeight = 4f, minimumHeight = 6f)
@@ -881,11 +884,12 @@ private fun ReviewPlaceMap(selection: ReviewPlaceSelection) {
 }
 
 @Composable
-private fun ReviewMiniMap(
+internal fun ReviewMiniMap(
     id: String,
     visits: List<FootprintEntity>,
     bounds: ReviewMapBounds,
     data: ReviewSnapshot.MapData? = null,
+    compact: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     ReviewMapView(
@@ -896,7 +900,7 @@ private fun ReviewMiniMap(
         bounds = bounds,
         interactive = false,
         revision = id,
-        modifier = modifier.fillMaxWidth().height(170.dp).clip(RoundedCornerShape(22.dp))
+        modifier = if (compact) modifier.fillMaxSize() else modifier.fillMaxWidth().height(170.dp).clip(RoundedCornerShape(22.dp))
     )
 }
 
@@ -904,6 +908,7 @@ private fun ReviewMiniMap(
 @Composable
 internal fun ReviewDaySheet(memory: ReviewMemory, onDismiss: () -> Unit) {
     val detail = memory.detail ?: return
+    var selectedID by remember(memory.id) { mutableStateOf<String?>(null) }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -918,9 +923,6 @@ internal fun ReviewDaySheet(memory: ReviewMemory, onDismiss: () -> Unit) {
                 Text(detail.headline, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                 detail.summary?.let { Text(it, color = DfkAccent, fontWeight = FontWeight.SemiBold) }
             }
-            memory.dayMap?.let { map ->
-                map.bounds?.let { bounds -> ReviewMiniMap(memory.id, detail.pins, bounds, map) }
-            }
             ReviewDetailList {
                 detail.rows.forEach { row ->
                     ReviewDetailRow(row.icon, row.color, row.name, row.value, row.subtitle)
@@ -930,7 +932,24 @@ internal fun ReviewDaySheet(memory: ReviewMemory, onDismiss: () -> Unit) {
                     }
                 }
             }
+            memory.dayMap?.let { map ->
+                map.bounds?.let { bounds -> ReviewMiniMap(memory.id, memory.mapVisits, bounds, map) }
+            }
+            if (detail.visits.isNotEmpty()) {
+                Text(tr("足迹"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                ReviewDetailList {
+                    detail.visits.forEach { visit ->
+                        Box(Modifier.fillMaxWidth().clickable { selectedID = visit.id }) {
+                            val row = visit.row
+                            ReviewDetailRow(row.icon, row.color, row.name, row.value, row.subtitle)
+                        }
+                    }
+                }
+            }
         }
+    }
+    selectedID?.let { id ->
+        FootprintDetailSheet(id) { selectedID = null }
     }
 }
 
@@ -1008,7 +1027,7 @@ private fun ReviewPlaceListRow(place: ReviewPlaceSelection, onClick: () -> Unit)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(place.title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(tr("%@次到访", place.visits.size), fontSize = 12.sp, color = reviewSecondaryText())
+                Text(tr("%@次停留", place.visits.size), fontSize = 12.sp, color = reviewSecondaryText())
                 if (place.photoUris.isNotEmpty()) Text(tr("%@张照片", place.photoUris.size), fontSize = 12.sp, color = reviewSecondaryText())
             }
         }

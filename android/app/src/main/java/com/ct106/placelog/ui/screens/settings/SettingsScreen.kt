@@ -282,7 +282,7 @@ fun SettingsScreen(
             item {
                 SettingsToggleItem(
                     title = tr("往年今日提醒"),
-                    subtitle = tr("重温多年前的今天你曾到访的地方"),
+                    subtitle = tr("重温多年前的今天你曾停留过的地方"),
                     checked = isPastMemoriesNotificationEnabled,
                     onCheckedChange = { isEnabled ->
                         if (isEnabled) {

@@ -265,7 +265,7 @@ struct TripView: View {
                     }
                 } else {
                     Button { isPhotoImportRequested = true } label: {
-                        Image(systemName: "square.and.arrow.down.badge.clock")
+                        Image(systemName: "square.and.arrow.down.badge.clock").dfkToolbarIcon()
                     }
                     .accessibilityLabel("从照片导入足迹")
                     .disabled(scanManager.recordModelContainer == nil)
@@ -279,7 +279,7 @@ struct TripView: View {
                         createActivityStyles = activityStyles
                         showingCreatePurpose = true
                     } label: {
-                        Label("创建行程", systemImage: "plus")
+                        Label("创建行程", systemImage: "plus").dfkToolbarIcon()
                     }
                     .confirmationDialog("创建行程", isPresented: $showingCreatePurpose, titleVisibility: .visible) {
                         Button("规划一次旅程") {
@@ -293,7 +293,7 @@ struct TripView: View {
                         Button("取消", role: .cancel) { }
                     }
                     Button { showingOptions = true } label: {
-                        Label("旅程设置", systemImage: "slider.horizontal.3")
+                        Label("旅程设置", systemImage: "slider.horizontal.3").dfkToolbarIcon()
                     }
                 }
             }
@@ -5298,14 +5298,14 @@ private struct PlannedTripDetailView: View {
                     Button {
                         editorMode = .itinerary
                     } label: {
-                        Image(systemName: tripItinerarySymbolName)
+                        Image(systemName: tripItinerarySymbolName).dfkToolbarIcon()
                     }
                     .accessibilityLabel("编辑行程安排")
 
                     Button {
                         editorMode = .basic
                     } label: {
-                        Image(systemName: "info.circle")
+                        Image(systemName: "info.circle").dfkToolbarIcon()
                     }
                     .accessibilityLabel("编辑基本信息")
                 }
@@ -5320,7 +5320,7 @@ private struct PlannedTripDetailView: View {
                 }
                 ToolbarItem(placement: .primaryAction) {
                     Button(action: prepareTripShare) {
-                        Image(systemName: "square.and.arrow.up")
+                        Image(systemName: "square.and.arrow.up").dfkToolbarIcon()
                     }
                     .accessibilityLabel("分享行程")
                 }
@@ -10315,7 +10315,7 @@ private struct TripDetailSheet: View {
             .toolbarBackground(.hidden, for: .navigationBar)
             .toolbar {
                 ToolbarItemGroup(placement: .topBarLeading) {
-                    Button { showingEditor = true } label: { Image(systemName: "pencil") }
+                    Button { showingEditor = true } label: { Image(systemName: "pencil").dfkToolbarIcon() }
                         .accessibilityLabel("编辑行程")
                 }
                 ToolbarItem(placement: .principal) {
@@ -10330,14 +10330,14 @@ private struct TripDetailSheet: View {
                             if isPreparingPlayback {
                                 ProgressView()
                             } else {
-                                Image(systemName: "play.fill")
+                                Image(systemName: "play.fill").dfkToolbarIcon()
                             }
                         }
                         .disabled(isPreparingPlayback)
                         .accessibilityLabel("播放行程轨迹")
                     }
                     Button(action: prepareTripShare) {
-                        Image(systemName: "square.and.arrow.up")
+                        Image(systemName: "square.and.arrow.up").dfkToolbarIcon()
                     }
                     .accessibilityLabel("分享行程")
                 }
@@ -10808,7 +10808,7 @@ private struct TripPlaceSearchView: View {
                         isSearchPresented = false
                         showingMapPicker = true
                     } label: {
-                        Image(systemName: "map")
+                        Image(systemName: "map").dfkToolbarIcon()
                     }
                     .accessibilityLabel("地图选点")
                     .disabled(searchScope?.coordinate == nil || resolvingID != nil)
@@ -11036,7 +11036,7 @@ private struct TripPlaceMapPickerView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button { dismiss() } label: { Image(systemName: "xmark") }
+                    Button { dismiss() } label: { Image(systemName: "xmark").dfkToolbarIcon() }
                         .accessibilityLabel("取消地图选点")
                 }
             }

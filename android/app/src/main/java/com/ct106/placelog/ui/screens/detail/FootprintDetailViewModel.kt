@@ -13,6 +13,8 @@ import com.ct106.placelog.service.GeocodeService
 import com.ct106.placelog.ui.shared.TimelineEditActions
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -113,10 +115,16 @@ class FootprintDetailViewModel(application: Application) : AndroidViewModel(appl
         }
     }
 
+    // A final note commit on dismissal must never undo a confirmed deletion.
+    private val editLock = Mutex()
+
     private fun edit(block: suspend (FootprintEntity) -> FootprintEntity?) {
         val current = _footprint.value ?: return
         viewModelScope.launch {
-            val updated = block(current)
+            val updated = editLock.withLock {
+                if (_isGone.value || loadedId != current.footprintID) return@launch
+                block(_footprint.value ?: return@launch)
+            }
             if (updated != null) {
                 _footprint.value = updated
                 refreshAdjacent(updated)
@@ -192,13 +200,11 @@ class FootprintDetailViewModel(application: Application) : AndroidViewModel(appl
         }
     }
 
-    fun deleteFootprint(onDone: () -> Unit = {}) {
-        val current = _footprint.value ?: return
-        viewModelScope.launch {
-            TimelineEditActions.deleteFootprint(db, current)
-            _isGone.value = true
-            onDone()
-        }
+    fun deleteFootprint(onDone: () -> Unit = {}) = edit { current ->
+        TimelineEditActions.deleteFootprint(db, current)
+        _isGone.value = true
+        onDone()
+        null
     }
 
     fun ignoreLocation(onSaved: () -> Unit = {}) {

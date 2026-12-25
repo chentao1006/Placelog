@@ -268,7 +268,7 @@ struct RawPointsListView: View {
                     Button {
                         exportRawPoints()
                     } label: {
-                        Image(systemName: "square.and.arrow.up")
+                        Image(systemName: "square.and.arrow.up").dfkToolbarIcon()
                     }
                     .accessibilityLabel("导出当天轨迹点")
                     .disabled(entries.isEmpty || isSelecting)

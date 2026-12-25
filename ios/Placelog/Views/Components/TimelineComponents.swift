@@ -717,12 +717,29 @@ struct FootprintCardView: View {
     
     private func ignoreFootprint() {
         withAnimation {
-            footprint.status = .ignored
-            if footprint.modelContext == nil {
-                modelContext.insert(footprint)
-            }
-            try? modelContext.save()
+            try? footprint.ignoreFromTimeline(in: modelContext)
         }
+    }
+}
+
+extension Footprint {
+    @MainActor
+    func ignoreFromTimeline(in context: ModelContext) throws {
+        let id = footprintID
+        let descriptor = FetchDescriptor<Footprint>(predicate: #Predicate { $0.footprintID == id })
+        let target = try context.fetch(descriptor).first ?? self
+        let previous = target.status
+        let needsInsert = target.modelContext == nil
+        if needsInsert { context.insert(target) }
+        target.status = .ignored
+        do {
+            try context.save()
+        } catch {
+            target.status = previous
+            if needsInsert { context.delete(target) }
+            throw error
+        }
+        CloudSettingsManager.shared.triggerDataSyncPulse()
     }
 }
 

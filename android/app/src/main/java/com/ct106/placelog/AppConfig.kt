@@ -327,7 +327,7 @@ object AppConfig {
     const val PAST_MEMORIES_CHECK_HOUR = 10
 
     // ── 回顾页（iOS Config.plist REVIEW_*） ──────────────────────
-    /** “值得记住”候选：长停留（秒）/照片数/首次到访照片数/高频到访次数/异常停留倍数/最低综合分/最大卡片数 */
+    /** “值得记住”候选：长停留（秒）/照片数/首次停留照片数/高频停留次数/异常停留倍数/最低综合分/最大卡片数 */
     const val REVIEW_MEMORY_LONG_STAY_MIN_DURATION = 10800.0
     const val REVIEW_MEMORY_PHOTO_MIN_COUNT = 4
     const val REVIEW_MEMORY_FIRST_VISIT_PHOTO_MIN_COUNT = 1
@@ -348,6 +348,7 @@ object AppConfig {
     /** 回顾页首次进入时，足迹数不超过此值则介绍从照片补充过去足迹 */
     const val REVIEW_PHOTO_IMPORT_SUGGESTION_MAX_FOOTPRINTS = 10
     /** 回顾地图轨迹点：初始融合网格（经纬度）与最终最大绘制点数 */
+    const val MAP_TRANSPORT_ICON_MERGE_DIAMETER_RATIO = 1.4
     const val REVIEW_MAP_ICON_SPACING_RATIO = 2.5
     const val REVIEW_MAP_ROUTE_LIMIT = 24
     const val REVIEW_MAP_GRID_DIVISIONS = 110.0

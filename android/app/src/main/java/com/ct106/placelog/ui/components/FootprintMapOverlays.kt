@@ -63,8 +63,7 @@ fun prepareFootprintMarkers(
         val bitmap = createFootprintMarkerBitmap(marker, isDark, marker.photoUri?.let { photoBitmaps[it] })
 
         // Calculate anchor based on uniform size
-        val scale = 2.9f * marker.scale
-        val size = (34f * scale).toInt()
+        val size = footprintMarkerDiameterPx(marker.scale)
         val bitmapHeight = (size * 1.4f).toInt() + 8
         val radius = size / 2f
         val pinTopCenterY = radius + 4f
@@ -273,9 +272,13 @@ private fun formatDurationMinimal(durationSeconds: Long): Pair<String, String> {
     return Pair(formattedStr, tr("小时"))
 }
 
+private const val MARKER_BITMAP_SCALE = 2.9f
+
+internal fun footprintMarkerDiameterPx(scale: Float) = (34f * MARKER_BITMAP_SCALE * scale).toInt()
+
 private fun createFootprintMarkerBitmap(marker: FootprintMapMarker, isDark: Boolean, photo: Bitmap? = null): Bitmap {
-    val scale = 2.9f * marker.scale // 统一大小；选中项放大 1.5 倍
-    val size = (34f * scale).toInt()
+    val scale = MARKER_BITMAP_SCALE * marker.scale // 统一大小；选中项放大 1.5 倍
+    val size = footprintMarkerDiameterPx(marker.scale)
     val stroke = max(2f, 2.5f * scale)
     val bitmap = Bitmap.createBitmap(size + 8, (size * 1.4f).toInt() + 8, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)

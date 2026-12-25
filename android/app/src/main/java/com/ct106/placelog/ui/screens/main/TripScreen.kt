@@ -98,7 +98,7 @@ import com.ct106.placelog.ui.components.FootprintPhotoThumbnail
 import com.ct106.placelog.ui.components.PreparedFootprintMarker
 import com.ct106.placelog.ui.components.addPreparedFootprintMarkers
 import com.ct106.placelog.ui.components.prepareFootprintMarkers
-import com.ct106.placelog.ui.screens.detail.FootprintDetailContent
+import com.ct106.placelog.ui.screens.detail.FootprintDetailSheet
 import com.ct106.placelog.ui.screens.statistics.normalizedPlaceSearchKey
 import com.ct106.placelog.ui.theme.DfkAccent
 import com.ct106.placelog.ui.share.GeoPoint
@@ -2445,19 +2445,7 @@ private fun TripDetailScreen(
         RouteVideoExportSheet(routeForVideo, trip.title) { showingRouteVideoExport = false }
     }
     selectedFootprintID?.let { footprintID ->
-        ModalBottomSheet(
-            onDismissRequest = { selectedFootprintID = null },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false),
-            scrimColor = Color.Transparent,
-            dragHandle = { BottomSheetDefaults.DragHandle() }
-        ) {
-            FootprintDetailContent(
-                footprintId = footprintID,
-                onDismiss = { selectedFootprintID = null },
-                modifier = Modifier.fillMaxWidth(),
-                showMap = false
-            )
-        }
+        FootprintDetailSheet(footprintID) { selectedFootprintID = null }
     }
 }
 

@@ -140,8 +140,8 @@
 "这将删除所有本地的足迹数据，操作不可逆！" = "Se eliminarán todos los datos de visitas locales. ¡No se puede deshacer!";
 "这张照片将从该足迹中移除。" = "Esta foto se quitará de esta visita.";
 "重建失败：%@" = "Error al reconstruir: %@";
-"重温多年前的今天你曾到访的地方" = "Revive los lugares que visitaste este día en años anteriores";
-"重温多年前的今天曾到访的地方" = "Revive los lugares que visitaste este día en años anteriores";
+"重温多年前的今天你曾停留过的地方" = "Recuerda los lugares donde estuviste este día en años anteriores";
+"重温多年前的今天曾停留过的地方" = "Recuerda los lugares donde estuviste este día en años anteriores";
 "隐私与记录" = "Privacidad y registro";
 "需要后台定位权限" = "Se necesita ubicación en segundo plano";
 "行程已更改，请根据最新安排重新生成建议。" = "Tu itinerario ha cambiado. Pide nuevas sugerencias para el plan actual.";

@@ -52,7 +52,7 @@ struct WatchHomeView: View {
                     Button {
                         showingMap = true
                     } label: {
-                        Image(systemName: "map")
+                        Image(systemName: "map").foregroundStyle(Color.primary)
                     }
                 }
             }

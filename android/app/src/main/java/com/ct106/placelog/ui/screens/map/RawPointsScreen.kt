@@ -193,8 +193,7 @@ fun RawPointsScreen(
                     IconButton(onClick = { showOnlySuspicious = !showOnlySuspicious }) {
                         Icon(
                             imageVector = if (showOnlySuspicious) Icons.Default.FilterList else Icons.Default.FilterListOff,
-                            contentDescription = tr("过滤"),
-                            tint = if (showOnlySuspicious) MaterialTheme.colorScheme.primary else LocalContentColor.current
+                            contentDescription = tr("过滤")
                         )
                     }
                 }
