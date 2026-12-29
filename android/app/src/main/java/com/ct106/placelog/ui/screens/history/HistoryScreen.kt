@@ -46,6 +46,7 @@ import com.ct106.placelog.data.db.entity.PlaceEntity
 import com.ct106.placelog.tr
 import com.ct106.placelog.viewmodel.HistoryViewModel
 import com.ct106.placelog.ui.components.FootprintCardView
+import com.ct106.placelog.ui.screens.detail.FootprintDetailSheet
 import com.ct106.placelog.ui.components.getIconForName
 import com.ct106.placelog.ui.screens.statistics.StatisticsContent
 import com.ct106.placelog.ui.screens.statistics.StatisticsViewModel
@@ -191,8 +192,12 @@ fun HistoryFootprintList(
     header: @Composable () -> Unit,
     oldestFirst: Boolean = false,
     daySummary: (@Composable (Int, Double) -> Unit)? = null,
-    onNavigateToDetail: (String) -> Unit
+    recordActions: (@Composable (FootprintEntity) -> Unit)? = null,
+    opensFootprintDetail: Boolean = true
 ) {
+    var selectedID by remember { mutableStateOf<String?>(null) }
+    selectedID?.let { id -> FootprintDetailSheet(id) { selectedID = null } }
+
     // Day grouping runs off main; the list renders the last grouping meanwhile.
     val days by produceState(emptyList<HistoryFootprintDay>(), footprints, oldestFirst) {
         value = withContext(Dispatchers.Default) {
@@ -243,8 +248,9 @@ fun HistoryFootprintList(
                     isFirst = true,
                     isLast = true,
                     showTimeline = false,
-                    onClick = { onNavigateToDetail(fp.footprintID) }
+                    onClick = if (opensFootprintDetail) ({ selectedID = fp.footprintID }) else null
                 )
+                recordActions?.invoke(fp)
             }
 
             item { Spacer(Modifier.height(16.dp)) }

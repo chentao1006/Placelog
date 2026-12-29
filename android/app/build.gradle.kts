@@ -353,7 +353,8 @@ dependencies {
     implementation("com.google.code.gson:gson:2.11.0")
 
     // 腾讯地图与定位 SDK
-    implementation("org.maplibre.gl:android-sdk:13.8.0")
+    // OpenGL ES avoids excluding devices without the optional Vulkan GPU feature.
+    implementation("org.maplibre.gl:android-sdk-opengl:13.8.0")
     implementation("com.tencent.map:tencent-map-vector-sdk:5.10.0")
     implementation("com.tencent.map.geolocation:TencentLocationSdk-openplatform:7.6.1.12")
 
@@ -367,4 +368,5 @@ dependencies {
     // Testing
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.test:runner:1.6.2")
 }

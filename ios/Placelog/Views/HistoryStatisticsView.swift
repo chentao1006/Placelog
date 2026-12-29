@@ -253,6 +253,9 @@ struct ReviewMapPin: Identifiable, Codable, Sendable {
     let startTime: Date
     let id: UUID
     let title: String
+    private let activity: ReviewActivitySnapshot?
+    var icon: String { activity?.icon ?? FootprintIconDefaults.map }
+    var color: Color { activity?.color ?? .dfkAccent }
     let latitude: Double
     let longitude: Double
 
@@ -264,6 +267,7 @@ struct ReviewMapPin: Identifiable, Codable, Sendable {
         duration = visit.duration
         startTime = visit.startTime
         self.title = title
+        activity = visit.activity
         latitude = visit.latitude
         longitude = visit.longitude
     }
@@ -287,12 +291,7 @@ private struct ReviewDayDetail: Codable {
     let maximum: Double
     let summary: String?
 
-    struct Visit: Identifiable, Codable {
-        let id: UUID
-        let row: Row
-    }
-
-    var visits: [Visit] = []
+    var visitIDs: [UUID] = []
     var pins: [ReviewMapPin] = []
     var routeIDs: Set<UUID>
 
@@ -313,7 +312,7 @@ private struct ReviewDayDetail: Codable {
 /// the page or any other sheet.
 private enum ReviewSheetContent: Identifiable {
     case memoryPlace(ReviewPlaceSelection, ReviewMemoryCandidate?)
-    case day(ReviewMemoryCandidate, ReviewDayDetail, BrowseRouteBatch)
+    case day(ReviewMemoryCandidate, ReviewDayDetail, BrowseRouteBatch, [Footprint])
     case map
     case bento(ReviewBentoDetail)
     case favorites
@@ -323,7 +322,7 @@ private enum ReviewSheetContent: Identifiable {
     var id: String {
         switch self {
         case .memoryPlace(let place, _): return "memory-\(place.id)"
-        case .day(let memory, _, _): return memory.id
+        case .day(let memory, _, _, _): return memory.id
         case .map: return "map"
         case .bento(let detail): return "bento-\(detail.rawValue)"
         case .favorites: return "favorites"
@@ -863,7 +862,7 @@ private struct ReviewFootprintSnapshot: Codable, @unchecked Sendable {
     /// footprint has no saved place.
     let savedPlaceName: String?
     let savedPlaceAddress: String?
-    /// `reviewIntegratedPlaceKey(for:allPlaces:)`, resolved with the snapshot.
+    /// `reviewIntegratedPlaceKey(for:matchedPlace:)`, resolved with the snapshot.
     let placeKey: String
     /// Saved place name, else the trimmed address (review titles).
     let placeName: String
@@ -1271,7 +1270,7 @@ private struct ReviewSourceCachePayload: Codable, @unchecked Sendable {
 /// Disk coding runs outside this actor so a write cannot hold up cache hits.
 private actor ReviewRangeResultCache {
     static let shared = ReviewRangeResultCache()
-    static let formatVersion = 5
+    static let formatVersion = 7
 
     private final class Entry: @unchecked Sendable {
         let range: StatisticsRange
@@ -1697,13 +1696,10 @@ private enum ReviewDataBuilder {
             hasher.combine(place.address)
             hasher.combine(place.category)
             hasher.combine(place.isPriority)
+            hasher.combine(place.isUserDefined)
         }
 
-        // `allPlaces.first(where:)` semantics: the first place per ID wins.
-        var placesByID: [UUID: Place] = [:]
-        for place in fetchedPlaces where placesByID[place.placeID] == nil {
-            placesByID[place.placeID] = place
-        }
+        let placeIndex = FootprintPlaceIndex(fetchedPlaces)
 
         let activities = fetchedActivities.map {
             ReviewActivitySnapshot(id: $0.id, name: $0.name, displayName: $0.displayName, icon: $0.icon, color: $0.color)
@@ -1738,17 +1734,17 @@ private enum ReviewDataBuilder {
             } else {
                 overnight = false
             }
-            let place = footprint.placeID.flatMap { placesByID[$0] }
+            let place = placeIndex.match(id: footprint.placeID, address: footprint.address)
             let address = footprint.address?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             let placeName: String
             if let place, !place.name.isEmpty {
-                placeName = place.name
+                placeName = AppLanguage.placeLabel(place.name)
             } else {
                 placeName = address.isEmpty ? String(localized: "这个地方") : address
             }
             let cityName = ConfiguredTripCity.displayName(footprint.cityName, countryCode: footprint.countryCode)
             let mapTitle = [
-                place?.name.trimmingCharacters(in: .whitespacesAndNewlines),
+                place.map { AppLanguage.placeLabel($0.name) },
                 footprint.address?.trimmingCharacters(in: .whitespacesAndNewlines),
                 cityName
             ]
@@ -1775,7 +1771,7 @@ private enum ReviewDataBuilder {
                 isAddressEditedByHand: footprint.isAddressEditedByHand,
                 savedPlaceName: place?.name,
                 savedPlaceAddress: place?.address,
-                placeKey: reviewIntegratedPlaceKey(for: footprint, allPlaces: fetchedPlaces),
+                placeKey: reviewIntegratedPlaceKey(for: footprint, matchedPlace: place),
                 placeName: placeName,
                 mapTitle: mapTitle
             )
@@ -2493,7 +2489,7 @@ private enum ReviewDataBuilder {
     // MARK: Memories
 
     static func memoryCacheKey(for range: StatisticsRange) -> String {
-        "review.memory.v22.\(AppLanguage.identifier).\(range.rawValue)"
+        "review.memory.v25.\(AppLanguage.identifier).\(range.rawValue)"
     }
 
     static func loadCachedMemories(for range: StatisticsRange, signature: String) -> [ReviewMemoryCandidate]? {
@@ -3108,19 +3104,7 @@ private enum ReviewDataBuilder {
                 }
                 visits.sort { $0.startTime < $1.startTime }
                 detail.pins = visits.compactMap { ReviewMapPin($0, title: $0.placeName) }
-                let dayEnd = calendar.dateInterval(of: .day, for: day)?.end
-                detail.visits = visits.map { visit in
-                    let start = max(day, visit.startTime)
-                    let end = min(dayEnd ?? visit.endTime, visit.endTime)
-                    let duration = max(0, end.timeIntervalSince(start))
-                    let row = ReviewDayDetail.Row(
-                        id: visit.footprintID.uuidString, title: visit.placeName,
-                        icon: visit.activity?.icon ?? "mappin.and.ellipse", color: visit.activity?.color ?? .dfkAccent,
-                        value: formatRankDuration(duration), subtitle: start.formatted(date: .omitted, time: .shortened),
-                        magnitude: duration
-                    )
-                    return ReviewDayDetail.Visit(id: visit.footprintID, row: row)
-                }
+                detail.visitIDs = visits.map(\.footprintID)
                 memory.detail = detail
             }
             selected.append(memory)
@@ -3172,7 +3156,7 @@ struct HistoryStatisticsView: View {
     /// Device-local Photos identifiers for “On This Day”. Never persisted.
     /// The sheet this view presents; each hosts its own range.
     @State private var presentedSheet: ReviewSheetContent?
-    @State private var selectedDayFootprint: Footprint?
+    @State private var selectedReviewFootprint: Footprint?
     /// Sheet mode: the content this instance hosts instead of the page, and
     /// its places as resolved for `sheetPlacesRange`.
     private let sheet: ReviewSheetContent?
@@ -3240,6 +3224,9 @@ struct HistoryStatisticsView: View {
         Group {
             if let sheet {
                 sheetBody(sheet)
+                    .sheet(item: $selectedReviewFootprint) { footprint in
+                        FootprintModalView(footprint: footprint)
+                    }
             } else {
                 reviewPage
             }
@@ -3644,7 +3631,9 @@ struct HistoryStatisticsView: View {
                 return
             }
             if let detail = candidate.detail {
-                presentedSheet = .day(candidate, detail, memoryMaps[candidate.id]?.routes ?? .empty)
+                // Include stays that started before the range and crossed midnight.
+                let visits = fetchRangeFootprintModels(ids: detail.visitIDs, order: .forward)
+                presentedSheet = .day(candidate, detail, memoryMaps[candidate.id]?.routes ?? .empty, visits)
             } else if let id = candidate.footprintID {
                 openReviewPlace(footprintID: id, memory: candidate)
             }
@@ -4034,16 +4023,13 @@ struct HistoryStatisticsView: View {
                     }
                     if !rangeFootprints.isEmpty {
                         Text("足迹").font(.title2.bold())
-                        ReviewFootprintCards(footprints: rangeFootprints) { selectedDayFootprint = $0 }
+                        ReviewFootprintCards(footprints: rangeFootprints) { selectedReviewFootprint = $0 }
                     }
                     }
                 }
                 .padding(20)
             }
             .background(Color.dfkBackground)
-            .sheet(item: $selectedDayFootprint) { footprint in
-                FootprintModalView(footprint: footprint)
-            }
             .navigationTitle("\(statisticsRangeText) · \(reviewBentoDetailTitle(detail))")
             .navigationBarTitleDisplayMode(.inline)
             .reviewRangeBar(rangeControl)
@@ -4118,10 +4104,10 @@ struct HistoryStatisticsView: View {
             reviewBentoDetailView(detail)
         case .memoryPlace(let place, let memory):
             ReviewPlaceView(selection: place, memory: memory)
-        case .day(let memory, let detail, let routes):
+        case .day(let memory, let detail, let routes, let visits):
             reviewSheetChrome(title: memory.reason, showsRange: false) {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 20) {
+                    LazyVStack(alignment: .leading, spacing: 20) {
                         VStack(alignment: .leading, spacing: 8) {
                             Text(memory.date, style: .date).font(.subheadline).foregroundStyle(.secondary)
                             Text(detail.headline).font(.title.bold())
@@ -4145,30 +4131,16 @@ struct HistoryStatisticsView: View {
                         if !routes.lines.isEmpty || !detail.pins.isEmpty {
                             ReviewMiniMap(pins: detail.pins, routes: routes)
                         }
-                        if !detail.visits.isEmpty {
+                        if !visits.isEmpty {
                             Text("足迹").font(.title2.bold())
-                            VStack(spacing: 0) {
-                                ForEach(detail.visits) { visit in
-                                    Button {
-                                        selectedDayFootprint = rangeFootprintsByID[visit.id]
-                                            ?? fetchRangeFootprintModels(ids: [visit.id]).first
-                                    } label: {
-                                        let row = visit.row
-                                        reviewDetailRow(icon: row.icon, color: row.color, title: row.title,
-                                                        value: row.value, subtitle: row.subtitle)
-                                            .contentShape(Rectangle())
-                                    }
-                                    .buttonStyle(.plain)
-                                }
+                            ReviewFootprintCards(footprints: visits, contextDate: memory.date) {
+                                selectedReviewFootprint = $0
                             }
-                            .reviewDetailListStyle()
                         }
                     }
                     .padding(20)
                 }
-                .sheet(item: $selectedDayFootprint) { footprint in
-                    FootprintModalView(footprint: footprint)
-                }
+                .background(Color.dfkBackground)
             }
         case .favorites:
             NavigationStack {
@@ -4181,7 +4153,7 @@ struct HistoryStatisticsView: View {
                                     .id(reviewMapRevision).padding(.horizontal, 16))
                             }
                         ) { footprint in
-                            openReviewPlace(footprintID: footprint.footprintID)
+                            selectedReviewFootprint = footprint
                         }
                     } else {
                         ProgressView()
@@ -5460,12 +5432,13 @@ struct HistoryStatisticsView: View {
         }
     }
 
-    private func fetchRangeFootprintModels(ids: [UUID]) -> [Footprint] {
+    private func fetchRangeFootprintModels(ids: [UUID], order: SortOrder = .reverse) -> [Footprint] {
+        guard !ids.isEmpty else { return [] }
         let descriptor = FetchDescriptor<Footprint>(
             predicate: #Predicate<Footprint> {
                 ids.contains($0.footprintID)
             },
-            sortBy: [SortDescriptor(\Footprint.startTime, order: .reverse)]
+            sortBy: [SortDescriptor(\Footprint.startTime, order: order)]
         )
         return (try? modelContext.fetch(descriptor)) ?? []
     }
@@ -5628,11 +5601,12 @@ private struct ReviewMemoryMap: Sendable {
 private struct ReviewFootprintCards: View {
     @Query(sort: \Place.name) private var places: [Place]
     let footprints: [Footprint]
+    var contextDate: Date? = nil
     let onSelect: (Footprint) -> Void
 
     var body: some View {
         ForEach(footprints) { footprint in
-            FootprintCardView(footprint: footprint, allPlaces: places, showTimeline: false,
+            FootprintCardView(footprint: footprint, allPlaces: places, contextDate: contextDate, showTimeline: false,
                               showDateAboveTitle: true) { selected, _ in onSelect(selected) }
         }
     }
@@ -5733,13 +5707,13 @@ private struct ReviewMiniMap: View {
                         if let layout {
                             ForEach(layout.groups) { group in
                                 Annotation("", coordinate: group.coordinate, anchor: DFKReviewPlaceMapMarker.tipAnchor) {
-                                    DFKReviewPlaceMapMarker(placeCount: group.count, photoImage: nil)
-                                        .accessibilityLabel(Text(group.count == 1 ? group.title : String(group.count)))
+                                    DFKReviewPlaceMapMarker(placeCount: group.count, pin: group.representative)
+                                        .accessibilityLabel(Text(group.count == 1 ? group.representative.title : String(group.count)))
                                 }
                             }
                         } else {
                             ForEach(pins) { pin in
-                                Marker(pin.title, coordinate: pin.coordinate).tint(Color.dfkAccent)
+                                Marker(pin.title, systemImage: pin.icon, coordinate: pin.coordinate).tint(pin.color)
                             }
                         }
                     }
@@ -5762,6 +5736,7 @@ private struct ReviewMiniMap: View {
 private struct ReviewPlaceView: View {
     @Environment(\.dismiss) private var dismiss
     @Query(sort: \Place.name) private var allPlaces: [Place]
+    @Query(sort: \ActivityType.name) private var photoActivityTypes: [ActivityType]
     let selection: ReviewPlaceSelection
     let memory: ReviewMemoryCandidate?
     let rangeControl: ReviewRangeControl?
@@ -5910,9 +5885,11 @@ private struct ReviewPlaceView: View {
                 }
             }
         }
-        .fullScreenCover(item: $selectedPhotoID) { selectedPhoto in
+        .photoViewerWindow(item: $selectedPhotoID) { selectedPhoto in
             let index = selection.photoAssetIDs.firstIndex(of: selectedPhoto.value) ?? 0
-            PhotoFullscreenView(assetIDs: selection.photoAssetIDs, currentIndex: index)
+            return PhotoFullscreenView(assetIDs: selection.photoAssetIDs, currentIndex: index,
+                                contexts: selection.visits.map { PhotoViewerContext(footprint: $0, places: allPlaces,
+                                                                                   activities: photoActivityTypes) })
         }
         .sheet(item: $selectedFootprint) { footprint in
             FootprintModalView(footprint: footprint, allPlaces: allPlaces)

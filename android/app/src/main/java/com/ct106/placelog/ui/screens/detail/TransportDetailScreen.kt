@@ -86,9 +86,7 @@ internal fun TransportDetailContent(
     val t = transport
     Column(modifier) {
         // ── Toolbar (iOS: inline title "交通详情" + xmark; edit actions in the ⋯ menu) ──
-        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Spacer(Modifier.width(48.dp))
-            Text(tr("交通详情"), fontWeight = FontWeight.Bold, fontSize = 17.sp, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+        TimelineDetailToolbar(tr("交通详情"), onDismiss) {
             Box {
                 var menu by remember { mutableStateOf(false) }
                 IconButton(onClick = { menu = true }, enabled = t != null) { Icon(Icons.Default.MoreHoriz, contentDescription = tr("更多")) }
@@ -105,7 +103,6 @@ internal fun TransportDetailContent(
                     )
                 }
             }
-            IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, contentDescription = tr("关闭")) }
         }
 
         if (t == null) {
@@ -578,3 +575,18 @@ private fun getTransportIcon(type: TransportType) =
             TransportType.AIRPLANE -> Icons.Default.Flight
             TransportType.SHIP -> Icons.Default.DirectionsBoat
         }
+
+
+@Composable
+internal fun TimelineDetailToolbar(
+    title: String,
+    onDismiss: () -> Unit,
+    actions: @Composable () -> Unit = {}
+) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Spacer(Modifier.width(48.dp))
+        Text(title, fontWeight = FontWeight.Bold, fontSize = 17.sp, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+        actions()
+        IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, contentDescription = tr("关闭")) }
+    }
+}

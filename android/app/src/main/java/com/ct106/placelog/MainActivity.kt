@@ -41,6 +41,21 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+
+    private var dailyAnalyticsJob: kotlinx.coroutines.Job? = null
+
+    override fun onResume() {
+        super.onResume()
+        dailyAnalyticsJob?.cancel()
+        dailyAnalyticsJob = lifecycleScope.launch { DailyForegroundAnalytics.run(this@MainActivity) }
+    }
+
+    override fun onPause() {
+        dailyAnalyticsJob?.cancel()
+        dailyAnalyticsJob = null
+        super.onPause()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         val splash = installSplashScreen()
         super.onCreate(savedInstanceState)

@@ -1,5 +1,6 @@
 package com.ct106.placelog.ui.components
 
+import com.ct106.placelog.ui.shared.matchedPlaceByAddress
 import com.ct106.placelog.AppLanguage
 import com.ct106.placelog.tr
 import androidx.compose.animation.core.*
@@ -23,6 +24,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalView
+import android.graphics.Bitmap
+import android.view.View
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -56,6 +64,50 @@ import com.tencent.tencentmap.mapsdk.maps.model.MarkerOptions
 import com.tencent.tencentmap.mapsdk.maps.model.MyLocationStyle
 import com.tencent.tencentmap.mapsdk.maps.model.PolylineOptions
 
+internal data class PhotoZoomSource(val bounds: Rect, val bitmap: Bitmap?)
+internal object PhotoZoomSources {
+    private val entries = mutableMapOf<Any, Pair<String, PhotoZoomSource>>()
+
+    fun update(token: Any, uri: String, bounds: Rect, bitmap: Bitmap?) {
+        entries[token] = uri to PhotoZoomSource(bounds, bitmap)
+    }
+
+    fun updateBitmap(token: Any, bitmap: Bitmap?) {
+        val entry = entries[token] ?: return
+        entries[token] = entry.first to entry.second.copy(bitmap = bitmap)
+    }
+
+    fun remove(token: Any) { entries.remove(token) }
+
+    fun source(uri: String): PhotoZoomSource? = entries.values.asSequence()
+        .filter { it.first == uri }
+        .map { it.second }
+        .filter { it.bounds.width > 1f && it.bounds.height > 1f }
+        .maxByOrNull { it.bounds.width * it.bounds.height }
+}
+
+internal fun photoBoundsOnScreen(view: View, coordinates: LayoutCoordinates): Rect {
+    val screen = IntArray(2)
+    val window = IntArray(2)
+    view.getLocationOnScreen(screen)
+    view.getLocationInWindow(window)
+    val bounds = coordinates.boundsInWindow()
+    val x = (screen[0] - window[0]).toFloat()
+    val y = (screen[1] - window[1]).toFloat()
+    return Rect(bounds.left + x, bounds.top + y, bounds.right + x, bounds.bottom + y)
+}
+
+@Composable
+internal fun Modifier.photoZoomSource(uri: String, bitmap: Bitmap?): Modifier {
+    val token = remember(uri) { Any() }
+    val view = LocalView.current
+    DisposableEffect(token) { onDispose { PhotoZoomSources.remove(token) } }
+    SideEffect { PhotoZoomSources.updateBitmap(token, bitmap) }
+    return onGloballyPositioned { coordinates ->
+        if (coordinates.isAttached) PhotoZoomSources.update(token, uri, photoBoundsOnScreen(view, coordinates), bitmap)
+    }
+}
+
 /** Displays a stored MediaStore/document URI without adding a second image-loading stack. */
 @Composable
 fun FootprintPhotoThumbnail(
@@ -88,7 +140,7 @@ fun FootprintPhotoThumbnail(
                 }
                 imageView.contentDescription = contentDescription
             },
-            modifier = Modifier.matchParentSize()
+            modifier = Modifier.matchParentSize().photoZoomSource(uri, bitmap)
         )
     }
 }
@@ -187,7 +239,7 @@ fun FootprintCardView(
     isFirst: Boolean,
     isLast: Boolean,
     showTimeline: Boolean = true,
-    onClick: () -> Unit = {}
+    onClick: (() -> Unit)? = null
 ) {
     val isDark = androidx.compose.foundation.isSystemInDarkTheme()
     val cardColor = if (isDark) Color(0xFF1C1C1E) else Color.White
@@ -198,7 +250,7 @@ fun FootprintCardView(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 6.dp)
-            .clickable { onClick() },
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         shape = RoundedCornerShape(26.dp),
         color = cardColor,
         shadowElevation = 2.dp,
@@ -263,12 +315,9 @@ fun FootprintCardView(
                 }
             }
             
-            // 照片缩略图 logic
-            val photoIds = remember(footprint.photoAssetIDsJson) {
-                try {
-                    com.google.gson.Gson().fromJson(footprint.photoAssetIDsJson, Array<String>::class.java).toList()
-                } catch (e: Exception) {
-                    emptyList<String>()
+            val photoIds by produceState<List<String>>(emptyList(), footprint.footprintID, footprint.photoAssetIDsJson) {
+                value = withContext(Dispatchers.Default) {
+                    com.ct106.placelog.ui.screens.detail.footprintPhotoUris(footprint)
                 }
             }
 
@@ -278,8 +327,8 @@ fun FootprintCardView(
                         .padding(vertical = 14.dp)
                         .padding(end = if (photoIds.isNotEmpty()) 84.dp else 16.dp)
                 ) {
-                    val matchedPlace = footprint.placeID?.let { placeID ->
-                        allPlaces.find { place -> place.placeID == placeID && place.isUserDefined }
+                    val matchedPlace = remember(footprint.placeID, footprint.address, allPlaces) {
+                        matchedPlaceByAddress(footprint, allPlaces)
                     }
                     val locationText = when {
                         matchedPlace != null -> AppLanguage.placeLabel(matchedPlace.name)

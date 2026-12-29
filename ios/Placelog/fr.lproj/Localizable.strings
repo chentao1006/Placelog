@@ -51,7 +51,6 @@
 "定位精度" = "Précision de localisation";
 "开启 iCloud 同步" = "Synchroniser avec iCloud";
 "自动关联照片到足迹" = "Associer les photos automatiquement";
-"按活动组合足迹与交通" = "Grouper visites et trajets par activité";
 "Apple 健康" = "Santé";
 "实时活动" = "Activités en direct";
 "地点管理" = "Gérer les lieux";
@@ -476,6 +475,7 @@
 "路线动画进度" = "Progression de la lecture";
 "继续路线动画" = "Reprendre la lecture du trajet";
 "暂停路线动画" = "Suspendre la lecture du trajet";
+"活动详情" = "Détails de l’activité";
 "交通详情" = "Détails du trajet";
 "%.1f 千米/小时" = "%.1f km/h";
 "速度未知" = "Vitesse inconnue";
@@ -1517,3 +1517,23 @@
 "国家和地区" = "Pays et régions";
 "%@出行" = "Sortie · %@";
 "出行中" = "Sortie en cours";
+
+"出行详情" = "Détails de la sortie";
+"编辑出行" = "Modifier la sortie";
+"拆成多次出行" = "Diviser en plusieurs sorties";
+"取消出行组合" = "Dissocier la sortie";
+"多选并组合出行" = "Sélectionner et regrouper les entrées en une sortie";
+"出行组合" = "Regrouper une sortie";
+"无法更新出行组合" = "Impossible de mettre à jour le groupe de sortie";
+"勾选从哪条记录开始新的出行，可以选多处。" = "Sélectionnez les entrées où commencer de nouvelles sorties. Vous pouvez en choisir plusieurs.";
+"将拆成 %@ 次出行。" = "Sera divisé en %@ sorties.";
+"第一次出行从这里开始" = "La première sortie commence ici";
+"从这里开始新的出行" = "Commencer une nouvelle sortie ici";
+"无法保存出行修改" = "Impossible d’enregistrer les modifications de la sortie";
+"出行名称" = "Nom de la sortie";
+"选择同一天的连续记录。起止之间的足迹需要全部选中，中间的交通会自动纳入。" = "Sélectionnez des entrées consécutives de la même journée. Sélectionnez toutes les visites entre le début et la fin ; les trajets intermédiaires sont inclus automatiquement.";
+"出行的记录有变化，请重新打开后选择拆分位置。" = "Les entrées de la sortie ont changé. Rouvrez-la pour choisir les points de division.";
+"这次出行已变更，请重新打开后编辑。" = "Cette sortie a changé. Rouvrez-la pour la modifier.";
+"请至少选择两条当天的记录。" = "Sélectionnez au moins deux entrées de la même journée.";
+"请选上起止之间的所有足迹。中间的交通会自动纳入。" = "Sélectionnez toutes les visites entre le début et la fin. Les trajets intermédiaires sont inclus automatiquement.";
+"所选记录中有无效的起止时间。" = "Les entrées sélectionnées contiennent des heures de début ou de fin non valides.";

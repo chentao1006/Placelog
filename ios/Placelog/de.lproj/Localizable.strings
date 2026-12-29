@@ -51,7 +51,6 @@
 "定位精度" = "Standortgenauigkeit";
 "开启 iCloud 同步" = "Mit iCloud synchronisieren";
 "自动关联照片到足迹" = "Fotos automatisch verknüpfen";
-"按活动组合足迹与交通" = "Besuche und Fahrten nach Aktivität gruppieren";
 "Apple 健康" = "Apple Health";
 "实时活动" = "Live-Aktivitäten";
 "地点管理" = "Orte verwalten";
@@ -476,6 +475,7 @@
 "路线动画进度" = "Fortschritt der Routenwiedergabe";
 "继续路线动画" = "Routenwiedergabe fortsetzen";
 "暂停路线动画" = "Routenwiedergabe pausieren";
+"活动详情" = "Aktivitätsdetails";
 "交通详情" = "Fahrtdetails";
 "%.1f 千米/小时" = "%.1f km/h";
 "速度未知" = "Geschwindigkeit unbekannt";
@@ -1517,3 +1517,23 @@
 "国家和地区" = "Länder und Regionen";
 "%@出行" = "Ausflug · %@";
 "出行中" = "Ausflug läuft";
+
+"出行详情" = "Ausflugsdetails";
+"编辑出行" = "Ausflug bearbeiten";
+"拆成多次出行" = "In mehrere Ausflüge aufteilen";
+"取消出行组合" = "Ausflugsgruppe auflösen";
+"多选并组合出行" = "Einträge auswählen und zu einem Ausflug gruppieren";
+"出行组合" = "Ausflug gruppieren";
+"无法更新出行组合" = "Ausflugsgruppe konnte nicht aktualisiert werden";
+"勾选从哪条记录开始新的出行，可以选多处。" = "Wählen Sie die Einträge, an denen neue Ausflüge beginnen sollen. Mehrfachauswahl ist möglich.";
+"将拆成 %@ 次出行。" = "Wird in %@ Ausflüge aufgeteilt.";
+"第一次出行从这里开始" = "Erster Ausflug beginnt hier";
+"从这里开始新的出行" = "Neuen Ausflug hier beginnen";
+"无法保存出行修改" = "Ausflugsänderungen konnten nicht gespeichert werden";
+"出行名称" = "Ausflugsname";
+"选择同一天的连续记录。起止之间的足迹需要全部选中，中间的交通会自动纳入。" = "Wählen Sie aufeinanderfolgende Einträge desselben Tages. Wählen Sie alle Besuche zwischen Start und Ende; die Fahrten dazwischen werden automatisch einbezogen.";
+"出行的记录有变化，请重新打开后选择拆分位置。" = "Die Ausflugseinträge wurden geändert. Öffnen Sie die Ansicht erneut und wählen Sie die Trennstellen.";
+"这次出行已变更，请重新打开后编辑。" = "Dieser Ausflug wurde geändert. Öffnen Sie ihn erneut, um ihn zu bearbeiten.";
+"请至少选择两条当天的记录。" = "Wählen Sie mindestens zwei Einträge desselben Tages.";
+"请选上起止之间的所有足迹。中间的交通会自动纳入。" = "Wählen Sie alle Besuche zwischen Start und Ende. Die Fahrten dazwischen werden automatisch einbezogen.";
+"所选记录中有无效的起止时间。" = "Die ausgewählten Einträge enthalten ungültige Start- oder Endzeiten.";

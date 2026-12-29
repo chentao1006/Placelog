@@ -51,7 +51,6 @@
 "定位精度" = "Precisión de ubicación";
 "开启 iCloud 同步" = "Sincronizar con iCloud";
 "自动关联照片到足迹" = "Vincular fotos automáticamente";
-"按活动组合足迹与交通" = "Agrupar visitas y trayectos por actividad";
 "Apple 健康" = "Salud de Apple";
 "实时活动" = "Actividades en directo";
 "地点管理" = "Gestionar lugares";
@@ -476,6 +475,7 @@
 "路线动画进度" = "Progreso de la animación de la ruta";
 "继续路线动画" = "Reanudar animación de la ruta";
 "暂停路线动画" = "Pausar animación de la ruta";
+"活动详情" = "Detalles de la actividad";
 "交通详情" = "Detalles del trayecto";
 "%.1f 千米/小时" = "%.1f km/h";
 "速度未知" = "Velocidad desconocida";
@@ -1517,3 +1517,23 @@
 "国家和地区" = "Países y regiones";
 "%@出行" = "Salida · %@";
 "出行中" = "Salida en curso";
+
+"出行详情" = "Detalles de la salida";
+"编辑出行" = "Editar salida";
+"拆成多次出行" = "Dividir en varias salidas";
+"取消出行组合" = "Desagrupar salida";
+"多选并组合出行" = "Seleccionar y agrupar registros en una salida";
+"出行组合" = "Agrupar salida";
+"无法更新出行组合" = "No se pudo actualizar el grupo de salida";
+"勾选从哪条记录开始新的出行，可以选多处。" = "Selecciona los registros donde empezar nuevas salidas. Puedes elegir varios.";
+"将拆成 %@ 次出行。" = "Se dividirá en %@ salidas.";
+"第一次出行从这里开始" = "La primera salida empieza aquí";
+"从这里开始新的出行" = "Empezar una nueva salida aquí";
+"无法保存出行修改" = "No se pudieron guardar los cambios de la salida";
+"出行名称" = "Nombre de la salida";
+"选择同一天的连续记录。起止之间的足迹需要全部选中，中间的交通会自动纳入。" = "Selecciona registros consecutivos del mismo día. Incluye todas las visitas entre el inicio y el final; los trayectos intermedios se incluyen automáticamente.";
+"出行的记录有变化，请重新打开后选择拆分位置。" = "Los registros de la salida han cambiado. Vuelve a abrirla para elegir los puntos de división.";
+"这次出行已变更，请重新打开后编辑。" = "Esta salida ha cambiado. Vuelve a abrirla para editarla.";
+"请至少选择两条当天的记录。" = "Selecciona al menos dos registros del mismo día.";
+"请选上起止之间的所有足迹。中间的交通会自动纳入。" = "Selecciona todas las visitas entre el inicio y el final. Los trayectos intermedios se incluyen automáticamente.";
+"所选记录中有无效的起止时间。" = "Los registros seleccionados tienen horas de inicio o fin no válidas.";

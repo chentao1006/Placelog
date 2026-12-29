@@ -248,7 +248,7 @@ fun StatisticsContent(
     val placeSelectionScope = rememberCoroutineScope()
     var selectedBentoDetail by remember { mutableStateOf<ReviewBentoDetail?>(null) }
     var favoritesSnapshot by remember { mutableStateOf<Pair<ReviewSnapshot, ReviewMemory>?>(null) }
-    var selectedDay by remember { mutableStateOf<ReviewMemory?>(null) }
+    var selectedDay by remember { mutableStateOf<Pair<ReviewSnapshot, ReviewMemory>?>(null) }
 
     LaunchedEffect(Unit) { viewModel.onAppear() }
     // iOS onChange(of: selectedRange): dismiss nothing, but every presented
@@ -308,7 +308,7 @@ fun StatisticsContent(
                                 if (memory.isFavorite) {
                                     favoritesSnapshot = snapshot to memory
                                 } else if (memory.detail != null) {
-                                    selectedDay = memory
+                                    selectedDay = snapshot to memory
                                 } else {
                                     placeSelectionScope.launch {
                                         val place = withContext(Dispatchers.Default) {
@@ -362,17 +362,11 @@ fun StatisticsContent(
             ReviewBentoDetailDialog(detail = detail, snapshot = snapshot, mapData = state.mapData, onDismiss = { selectedBentoDetail = null })
         }
     }
-    selectedDay?.let { ReviewDaySheet(it) { selectedDay = null } }
+    selectedDay?.let { (opening, memory) -> ReviewDaySheet(opening, memory) { selectedDay = null } }
     favoritesSnapshot?.let { (opening, memory) ->
         ReviewFavoritesDialog(
             snapshot = opening, memory = memory,
-            onDismiss = { favoritesSnapshot = null },
-            onFootprintSelected = { footprint ->
-                placeSelectionScope.launch {
-                    val place = withContext(Dispatchers.Default) { opening.placeSelection(footprint) }
-                    if (favoritesSnapshot?.first === opening && selectedPlace == null) selectedPlace = place
-                }
-            }
+            onDismiss = { favoritesSnapshot = null }
         )
     }
     selectedPlace?.let { ReviewPlaceDialog(it, onDismiss = { selectedPlace = null }) }
@@ -448,6 +442,7 @@ internal fun ReviewHeroSection(
         val height = maxWidth / 1.618f + 72.dp
         Box(Modifier.fillMaxWidth().height(height)) {
             ReviewMapView(
+                activityTypes = snapshot.activityTypes,
                 footprints = snapshot.footprints,
                 places = snapshot.places,
                 routes = mapData?.routes.orEmpty(),

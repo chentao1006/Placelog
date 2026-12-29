@@ -2,11 +2,6 @@ import SwiftUI
 import SwiftData
 import StoreKit
 
-enum TimelineActivitySettings {
-    static let key = "timelineShowsLifeEvents"
-    static let enabledByDefault = true
-}
-
 struct SettingsView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.requestReview) private var requestReview
@@ -18,7 +13,6 @@ struct SettingsView: View {
     @Query(sort: [SortDescriptor(\ActivityType.sortOrder)]) private var allActivities: [ActivityType]
     @AppStorage("isICloudSyncEnabled") private var isICloudSyncEnabled = false
     @AppStorage("isAiAssistantEnabled") private var isAiAssistantEnabled = false
-    @AppStorage(TimelineActivitySettings.key) private var showsLifeEvents = TimelineActivitySettings.enabledByDefault
     @AppStorage("isAutoPhotoLinkEnabled") private var isAutoPhotoLinkEnabled = true
     @AppStorage("aiServiceType") private var aiServiceType = "public"
     @AppStorage(LocationAccuracyMode.userDefaultsKey) private var locationAccuracyModeRaw = LocationAccuracyMode.automatic.rawValue
@@ -106,10 +100,6 @@ struct SettingsView: View {
                 Toggle(isOn: $isAutoPhotoLinkEnabled) {
                     Label("自动关联照片到足迹", systemImage: "photo")
                         .labelStyle(SettingsIconLabelStyle(color: .yellow))
-                }
-                Toggle(isOn: $showsLifeEvents) {
-                    Label("按活动组合足迹与交通", systemImage: "square.stack.3d.up")
-                        .labelStyle(SettingsIconLabelStyle(color: .indigo))
                 }
 
                 NavigationLink {

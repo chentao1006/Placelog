@@ -157,6 +157,27 @@ func exampleCases() -> [FixtureCase] {
         savedPlaceRoundTripFixture(),
         savedPlaceRoundTripFixture(samePlace: false),
         savedPlaceRoundTripFixture(confirmed: false),
+        FixtureCase(name: "a later gap preserves the bracketed outing", rows: [
+            home, t("out", 30, 45), s("shop", 45, 60, "shop", "商店", tag: "采购"),
+            t("return", 60, 80), s("later", 120, 135, "c", "咖啡店")
+        ], expectedKinds: [.singleDestination], expectedMembers: [["out", "shop", "return"]]),
+        FixtureCase(name: "later conflicting records preserve the bracketed outing", rows: [
+            home, t("out", 30, 45), s("shop", 45, 60, "shop", "商店", tag: "采购"),
+            t("return", 60, 80), t("conflict", 80, 110), s("later", 90, 120, "c", "咖啡店")
+        ], expectedKinds: [.singleDestination], expectedMembers: [["out", "shop", "return"]]),
+        FixtureCase(name: "nested visits stay inside the outer return", rows: [
+            s("a1", 0, 10, "a", "起点"), t("out", 10, 20),
+            s("b1", 20, 60, "b", "商场", tag: "购物"), t("walk", 60, 63),
+            s("c", 63, 83, "c", "餐厅", tag: "美食"), t("walkBack", 83, 86),
+            s("b2", 86, 100, "b", "商场", tag: "购物"), t("back", 100, 110),
+            s("a2", 110, 120, "a", "起点")
+        ], expectedKinds: [.multipleDestinations], expectedMembers: [["out", "b1", "walk", "c", "walkBack", "b2", "back"]]),
+        FixtureCase(name: "a long break splits two supported outings inside a return", rows: [
+            s("a1", 0, 10, "a", "起点"), t("out", 10, 20),
+            s("b", 20, 60, "b", "商场", tag: "购物"), t("walk", 60, 63),
+            t("ride", 130, 140), s("c", 140, 160, "c", "餐厅", tag: "美食"),
+            t("back", 160, 170), s("a2", 170, 180, "a", "起点")
+        ], expectedKinds: [.singleDestination, .singleDestination], expectedMembers: [["out", "b", "walk"], ["ride", "c", "back"]]),
         FixtureCase(name: "missing evidence degrades", rows: [home, t("out", 30, 35), s("isolated", 55, 66, "c", "咖啡店"), back],
                     expectedKinds: [], expectedMembers: [], expectedReasons: ["out": "observationGap"]),
         FixtureCase(name: "conflicting overlap does not truncate inputs", rows: [
@@ -238,16 +259,13 @@ func savedPlaceRoundTripFixture(samePlace: Bool = true, confirmed: Bool = true) 
     rows[6].placeID = samePlace ? "studio" : "other-studio"
     // A saved place that only appears once is still a stop, not a boundary.
     rows[2].confirmedPlace = true
-    if samePlace && confirmed {
-        return FixtureCase(name: "saved studio round trip needs no home or work label", rows: rows,
+    if samePlace {
+        return FixtureCase(name: confirmed ? "saved studio round trip" : "ordinary matched place also bounds a round trip", rows: rows,
                            expectedKinds: fixture.expectedKinds, expectedMembers: fixture.expectedMembers,
                            expectedTitles: ["聚会出行"], expectedReasons: fixture.expectedReasons,
                            expectedDestination: "商场", expectedCounts: [2, 3])
     }
-    // The same display name (or an unconfirmed POI ID) cannot claim the
-    // long departure gap as an anchored handoff. The rest still works.
-    return FixtureCase(name: confirmed ? "identically named distinct places are not one boundary"
-                                       : "unconfirmed visits still support continuous activity without a boundary",
+    return FixtureCase(name: "identically named distinct places are not one boundary",
                        rows: rows, expectedKinds: [.multipleDestinations],
                        expectedMembers: [["outbound", "gathering", "returnCar", "transfer", "returnBike"]],
                        expectedTitles: ["聚会出行"], expectedReasons: ["homeAM": "observationGap", "homePM": "unbracketedStay"])

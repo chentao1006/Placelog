@@ -453,7 +453,8 @@ private struct DFKMapFootprintInput {
     }
 }
 
-private struct DFKMapPlaceInput {
+private struct DFKMapPlaceInput: FootprintPlaceCandidate {
+    let address: String?
     let placeID: UUID
     let name: String
     let latitude: Double
@@ -580,7 +581,7 @@ struct DFKReviewPinGroup: Identifiable, Sendable {
     let id: String
     let coordinate: CLLocationCoordinate2D
     let count: Int
-    let title: String
+    let representative: ReviewMapPin
 
     static func clustered(_ pins: [ReviewMapPin], region: MKCoordinateRegion, width: CGFloat) -> [Self] {
         let inputs = pins.map { pin in
@@ -591,7 +592,7 @@ struct DFKReviewPinGroup: Identifiable, Sendable {
         }
         let places = DFKMapContentBuilder.placeGroups(footprints: inputs)
         return DFKMapContentBuilder.reviewGroups(places: places, footprints: inputs, region: region, fixedWidth: width).map {
-            Self(id: $0.id, coordinate: $0.coordinate, count: $0.placeCount, title: pins[$0.representativeIndex].title)
+            Self(id: $0.id, coordinate: $0.coordinate, count: $0.placeCount, representative: pins[$0.representativeIndex])
         }
     }
 }
@@ -714,13 +715,7 @@ private enum DFKMapContentBuilder {
             var memberIndices: [Int]
         }
 
-        // Same lookup as `allPlaces.first(where:)`: the first place wins.
-        var placesByID: [UUID: DFKMapPlaceInput] = [:]
-        if clustersPlacesByMapScale {
-            for place in places where placesByID[place.placeID] == nil {
-                placesByID[place.placeID] = place
-            }
-        }
+        let placeIndex = clustersPlacesByMapScale ? FootprintPlaceIndex(places) : nil
 
         var buckets: [String: Bucket] = [:]
         var orderedKeys: [String] = []
@@ -729,7 +724,7 @@ private enum DFKMapContentBuilder {
             let durationWeight = max(footprint.duration, 1)
             let key: String
             if clustersPlacesByMapScale {
-                let place = footprint.placeID.flatMap { placesByID[$0] }
+                let place = placeIndex?.match(id: footprint.placeID, address: footprint.address)
                 key = reviewIntegratedPlaceKey(
                     placeName: place?.name,
                     placeLatitude: place?.latitude ?? 0,
@@ -1433,10 +1428,7 @@ final class DFKMapSnapshotCache {
     }
 }
 
-func reviewIntegratedPlaceKey(for footprint: Footprint, allPlaces: [Place]) -> String {
-    let place = footprint.placeID.flatMap { placeID in
-        allPlaces.first(where: { $0.placeID == placeID })
-    }
+func reviewIntegratedPlaceKey(for footprint: Footprint, matchedPlace place: Place?) -> String {
     return reviewIntegratedPlaceKey(
         placeName: place?.name,
         placeLatitude: place?.latitude ?? 0,
@@ -1450,7 +1442,7 @@ func reviewIntegratedPlaceKey(for footprint: Footprint, allPlaces: [Place]) -> S
     )
 }
 
-/// Value form of `reviewIntegratedPlaceKey(for:allPlaces:)`, usable off main.
+/// Value form of `reviewIntegratedPlaceKey(for:matchedPlace:)`, usable off main.
 /// `placeName` is nil when the footprint has no matching place.
 func reviewIntegratedPlaceKey(
     placeName rawPlaceName: String?,
@@ -1680,6 +1672,7 @@ struct DFKMapView: View {
     var selectedFootprintCoordinate: CLLocationCoordinate2D? = nil
     var selectedTimeCoordinate: CLLocationCoordinate2D? = nil
     var playbackOverlay: DFKMapPlaybackOverlay? = nil
+    var usesWindowTopInset: Bool = true
     var centersPlaybackMarkerOnScreen: Bool = false
     var timelineUpdateIdentifier: Int? = nil
     var onMapInteraction: ((MapInteractionType) -> Void)? = nil
@@ -1761,6 +1754,7 @@ struct DFKMapView: View {
         selectedFootprintCoordinate: CLLocationCoordinate2D? = nil,
         selectedTimeCoordinate: CLLocationCoordinate2D? = nil,
         playbackOverlay: DFKMapPlaybackOverlay? = nil,
+        usesWindowTopInset: Bool = true,
         centersPlaybackMarkerOnScreen: Bool = false,
         timelineUpdateIdentifier: Int? = nil,
         onMapInteraction: ((MapInteractionType) -> Void)? = nil,
@@ -1799,6 +1793,7 @@ struct DFKMapView: View {
         self.selectedFootprintCoordinate = selectedFootprintCoordinate
         self.selectedTimeCoordinate = selectedTimeCoordinate
         self.playbackOverlay = playbackOverlay
+        self.usesWindowTopInset = usesWindowTopInset
         self.centersPlaybackMarkerOnScreen = centersPlaybackMarkerOnScreen
         self.timelineUpdateIdentifier = timelineUpdateIdentifier
         self.onMapInteraction = onMapInteraction
@@ -1866,7 +1861,7 @@ struct DFKMapView: View {
         mapContent.userDefinedPlaces
     }
 
-    private var currentTopSafeAreaInset: CGFloat { mapWindowInsets.top }
+    private var currentTopSafeAreaInset: CGFloat { usesWindowTopInset ? mapWindowInsets.top : 0 }
 
     private var mapWindowInsets: UIEdgeInsets {
         for scene in UIApplication.shared.connectedScenes {
@@ -2178,12 +2173,14 @@ struct DFKMapView: View {
         for place in allPlaces {
             content.combine(place.placeID)
             content.combine(place.name)
+            content.combine(place.address)
             content.combine(place.latitude)
             content.combine(place.longitude)
             content.combine(Double(place.radius))
             content.combine(place.isUserDefined)
             snapshot.combine(place.placeID)
             snapshot.combine(place.name)
+            snapshot.combine(place.address)
             snapshot.combineRounded(place.latitude)
             snapshot.combineRounded(place.longitude)
             snapshot.combine(Double(place.radius))
@@ -2263,6 +2260,7 @@ struct DFKMapView: View {
         }
         let placeInputs = allPlaces.map { place in
             DFKMapPlaceInput(
+                address: place.address,
                 placeID: place.placeID,
                 name: place.name,
                 latitude: place.latitude,
@@ -2762,10 +2760,7 @@ struct DFKMapView: View {
         if aggregated.placeCount == 1 {
             standardFootprintAnnotationContent(for: aggregated, showsPhoto: false)
         } else {
-            DFKReviewPlaceMapMarker(
-                placeCount: aggregated.placeCount,
-                photoImage: latestPhotoAssetID(for: aggregated).flatMap { liveMapPhotoImages[$0] }
-            )
+            DFKReviewPlaceMapMarker(placeCount: aggregated.placeCount)
         }
     }
 
@@ -3177,10 +3172,7 @@ struct DFKMapView: View {
             let usesLargeMissingActivitySymbol = activity == nil && footprintFallbackIcon == FootprintIconDefaults.card
             let marker: AnyView
             if clustersPlacesByMapScale, aggregated.placeCount > 1 {
-                marker = AnyView(DFKReviewPlaceMapMarker(
-                    placeCount: aggregated.placeCount,
-                    photoImage: latestPhotoAssetID(for: aggregated).flatMap { footprintPhotoImages[$0] }
-                ))
+                marker = AnyView(DFKReviewPlaceMapMarker(placeCount: aggregated.placeCount))
             } else {
                 marker = AnyView(DFKFootprintMapMarker(
                     size: size,
@@ -4377,17 +4369,17 @@ struct DFKReviewPlaceMapMarker: View {
     static let tipAnchor = UnitPoint(x: 0.5, y: heightAboveTip / (heightAboveTip + inset))
 
     let placeCount: Int
-    let photoImage: UIImage?
+    var pin: ReviewMapPin? = nil
 
     var body: some View {
         DFKFootprintMapMarker(
             size: Self.baseSize,
             constantScale: Self.markerScale,
-            activityColor: Color.dfkAccent,
+            activityColor: placeCount == 1 ? (pin?.color ?? .dfkAccent) : .dfkAccent,
             iconColor: .white,
-            iconName: "mappin",
+            iconName: pin?.icon ?? FootprintIconDefaults.map,
             iconSize: placeCount > 1 ? 15 : 14,
-            photoImage: placeCount == 1 ? photoImage : nil,
+            photoImage: nil,
             centerText: placeCount > 1 ? "\(placeCount)" : nil,
             centerCaption: placeCount > 1 ? String(localized: "个足迹") : nil,
             durationTuple: nil,

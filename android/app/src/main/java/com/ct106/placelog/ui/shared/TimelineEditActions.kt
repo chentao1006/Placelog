@@ -150,7 +150,7 @@ object TimelineEditActions {
     }
 
     fun footprintDisplayTitle(fp: FootprintEntity, places: List<PlaceEntity>): String {
-        fp.placeID?.let { id -> places.firstOrNull { it.placeID == id && it.isUserDefined }?.let { return AppLanguage.placeLabel(it.name) } }
+        matchedPlaceByAddress(fp, places)?.let { return AppLanguage.placeLabel(it.name) }
         return fp.address?.trim()?.takeIf { it.isNotEmpty() } ?: tr("未知地点")
     }
 
@@ -999,4 +999,38 @@ object TimelineEditActions {
             com.ct106.placelog.widget.FootprintWidgetUpdater.requestUpdate(com.ct106.placelog.PlacelogApp.instance)
         }
     }
+}
+
+private inline fun resolveFootprintPlace(
+    footprint: FootprintEntity,
+    linked: (String) -> PlaceEntity?,
+    alias: (String) -> PlaceEntity?
+): PlaceEntity? {
+    footprint.placeID?.let { id -> linked(id)?.let { return it } }
+    return footprint.address?.trim()?.takeIf { it.isNotEmpty() }?.let(alias)
+}
+
+internal fun matchedPlaceByAddress(fp: FootprintEntity, places: List<PlaceEntity>): PlaceEntity? =
+    resolveFootprintPlace(fp,
+        linked = { id -> places.firstOrNull { it.isUserDefined && it.placeID == id } },
+        alias = { address -> places.firstOrNull {
+            it.isUserDefined && (it.name.trim() == address || it.address?.trim() == address)
+        } }
+    )
+
+/** Batch lookup for review, map and share workers. */
+internal class FootprintPlaceIndex(places: List<PlaceEntity>) {
+    private val linked = mutableMapOf<String, PlaceEntity>()
+    private val aliases = mutableMapOf<String, PlaceEntity>()
+
+    init {
+        for (place in places) {
+            if (!place.isUserDefined) continue
+            linked.putIfAbsent(place.placeID, place)
+            aliases.putIfAbsent(place.name.trim(), place)
+            place.address?.let { aliases.putIfAbsent(it.trim(), place) }
+        }
+    }
+
+    fun match(footprint: FootprintEntity) = resolveFootprintPlace(footprint, linked::get, aliases::get)
 }

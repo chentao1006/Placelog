@@ -399,7 +399,7 @@ struct DFKShareCardPreviewView: View {
     @State private var editablePayload: DFKShareCardPayload
     @State private var selectedTheme: DFKShareCardTheme = .light
     /// One image, or a long itinerary split into several.
-    @State private var renderedImageURLs: [URL] = []
+    @State private var renderedImages: [UIImage] = []
     @State private var isRendering = false
     @State private var showingShareSheet = false
     @State private var previewZoom: CGFloat = 1
@@ -514,9 +514,11 @@ struct DFKShareCardPreviewView: View {
                     }
                 }
             }
-            .sheet(isPresented: $showingShareSheet) {
-                if !renderedImageURLs.isEmpty {
-                    ActivityView(activityItems: renderedImageURLs)
+            .sheet(isPresented: $showingShareSheet, onDismiss: {
+                renderedImages = []
+            }) {
+                if !renderedImages.isEmpty {
+                    ActivityView(activityItems: renderedImages)
                 }
             }
             .sheet(isPresented: Binding(
@@ -1221,11 +1223,11 @@ struct DFKShareCardPreviewView: View {
     private func renderAndShare() {
         guard !editablePayload.isLoading else { return }
         isRendering = true
-        renderedImageURLs = []
-        // WeChat and pasteboard providers are unreliable with extra-tall raw
-        // bitmaps. Keep all content but scale long cards to an 8192 px maximum.
+        renderedImages = []
+        defer { isRendering = false }
+        // Keep tall cards within the existing size limit, but share native
+        // image objects rather than temporary file URLs.
         let maximumHeight: CGFloat = 8_192
-        var rendered: [(image: CGImage, scale: CGFloat)] = []
         for exportPayload in Self.exportPages(templatePayload(for: editablePayload.template), maximumHeight: maximumHeight) {
             let targetSize = DFKShareCardView.pixelSize(for: exportPayload)
             let renderer = ImageRenderer(
@@ -1235,34 +1237,13 @@ struct DFKShareCardPreviewView: View {
             renderer.proposedSize = ProposedViewSize(targetSize)
             let exportScale = min(CGFloat(1), maximumHeight / targetSize.height)
             renderer.scale = exportScale
-            // The card has a fully opaque canvas. Avoid an AlphaPremulLast bitmap,
-            // which doubles decode memory for long timeline exports.
             renderer.isOpaque = true
-            // ImageRenderer must run on main; flattening, JPEG encoding and file IO
-            // run off main with only the rendered bitmap and resolved color.
             guard let renderedCGImage = renderer.cgImage else { continue }
-            rendered.append((renderedCGImage, exportScale))
+            // Use the already-rendered opaque bitmap. UIKit publishes it as an
+            // image item to the system share sheet and receiving extensions.
+            renderedImages.append(UIImage(cgImage: renderedCGImage, scale: 1, orientation: .up))
         }
-        guard !rendered.isEmpty else {
-            isRendering = false
-            showingShareSheet = false
-            return
-        }
-        let backgroundColor = UIColor(selectedTheme.background).cgColor
-        Task { @MainActor in
-            let urls = await Task.detached(priority: .userInitiated) {
-                rendered.compactMap { page in
-                    Self.writeShareJPEG(
-                        cgImage: page.image,
-                        scale: page.scale,
-                        backgroundColor: backgroundColor
-                    )
-                }
-            }.value
-            renderedImageURLs = urls
-            isRendering = false
-            showingShareSheet = !urls.isEmpty
-        }
+        showingShareSheet = !renderedImages.isEmpty
     }
 
     /// The images one export produces. A plan itinerary too tall for one
@@ -1295,30 +1276,6 @@ struct DFKShareCardPreviewView: View {
         return pages
     }
 
-    nonisolated private static func writeShareJPEG(
-        cgImage: CGImage,
-        scale: CGFloat,
-        backgroundColor: CGColor
-    ) -> URL? {
-        let image = UIImage(cgImage: cgImage, scale: scale, orientation: .up)
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = image.scale
-        format.opaque = true
-        let flattenedImage = UIGraphicsImageRenderer(size: image.size, format: format).image { _ in
-            UIColor(cgColor: backgroundColor).setFill()
-            UIRectFill(CGRect(origin: .zero, size: image.size))
-            image.draw(at: .zero)
-        }
-        let temporaryURL = FileManager.default.temporaryDirectory
-            .appendingPathComponent("placelog-share-\(UUID().uuidString).jpg")
-        guard let jpegData = flattenedImage.jpegData(compressionQuality: 0.88) else { return nil }
-        do {
-            try jpegData.write(to: temporaryURL, options: .atomic)
-            return temporaryURL
-        } catch {
-            return nil
-        }
-    }
 
 }
 

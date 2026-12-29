@@ -370,7 +370,7 @@ private fun AggregatedFootprintSheet(
     }
 }
 
-private fun FootprintEntity.coordinate(): LatLng? = runCatching {
+internal fun FootprintEntity.coordinate(): LatLng? = runCatching {
     val lats = org.json.JSONArray(latitudeJson)
     val lons = org.json.JSONArray(longitudeJson)
     if (lats.length() == 0 || lons.length() == 0) null

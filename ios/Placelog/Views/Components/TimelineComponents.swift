@@ -308,14 +308,7 @@ struct FootprintCardView: View {
     }
 
     private var matchedImportantPlace: Place? {
-        allPlaces.first(where: { place in
-            if place.placeID == footprint.placeID && place.isUserDefined { return true }
-            guard place.isUserDefined else { return false }
-            let fpAddr = (footprint.address ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !fpAddr.isEmpty else { return false }
-            return place.name.trimmingCharacters(in: .whitespacesAndNewlines) == fpAddr ||
-                   (place.address?.trimmingCharacters(in: .whitespacesAndNewlines) == fpAddr)
-        })
+        matchedFootprintPlace(footprint, places: allPlaces)
     }
     
     private func getSuggestedActivities(includeFallback: Bool = true) -> [ActivityType] {

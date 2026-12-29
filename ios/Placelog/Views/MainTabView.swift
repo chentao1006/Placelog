@@ -313,6 +313,7 @@ struct MainTabView: View {
                 RecordSheetContainer(
                     isActive: selectedTab == .records && !showingDashboard && pendingDashboardSummary == nil && dashboardSummary == nil,
                     detent: presentationDetent,
+                    returnToNowRequest: returnToNowRequest,
                     onFullHeightStackedSheetChange: { hasFullHeightStackedSheet = $0 }
                 ) {
                     Color.clear
@@ -451,6 +452,7 @@ private struct RecordSheetContainer<Content: View>: UIViewControllerRepresentabl
     @Environment(\.scenePhase) private var scenePhase
     let isActive: Bool
     let detent: PresentationDetent
+    let returnToNowRequest: Int
     let onFullHeightStackedSheetChange: (Bool) -> Void
     @ViewBuilder let content: () -> Content
 
@@ -467,6 +469,7 @@ private struct RecordSheetContainer<Content: View>: UIViewControllerRepresentabl
                 .environment(\.scenePhase, scenePhase)
         ), active: isActive)
         controller.requestDetent(detent)
+        controller.updateTimelineFocus(request: returnToNowRequest)
     }
 
     static func dismantleUIViewController(_ controller: RecordSheetHostController, coordinator: ()) {
@@ -476,6 +479,38 @@ private struct RecordSheetContainer<Content: View>: UIViewControllerRepresentabl
 
 private final class RecordSheetHostController: UIViewController {
     private var recordWindow: UIWindow?
+    private weak var appWindow: UIWindow?
+    private var lastFocusRequest: Int?
+    private var needsTimelineFocus = true
+
+    func updateTimelineFocus(request: Int) {
+        guard request != lastFocusRequest else { return }
+        lastFocusRequest = request
+        needsTimelineFocus = true
+        focusTimelineIfNeeded()
+    }
+
+    // Status-bar taps are routed through the key window. A tab tap
+    // happens in the app window, outside the timeline's sheet window.
+    private func focusTimelineIfNeeded() {
+        guard needsTimelineFocus, active, appeared,
+              requestedDetent == .medium || requestedDetent == .large,
+              let window = recordWindow, !window.isHidden,
+              let sheet = hostingController?.presentedViewController,
+              !sheet.isBeingDismissed, sheet.presentedViewController == nil,
+              let appWindow, appWindow.rootViewController?.presentedViewController == nil,
+              window.isKeyWindow || appWindow.isKeyWindow else { return }
+        needsTimelineFocus = false
+        if !window.isKeyWindow { window.makeKey() }
+    }
+
+    private func releaseTimelineFocus() {
+        needsTimelineFocus = true
+        if recordWindow?.isKeyWindow == true, let appWindow, !appWindow.isHidden {
+            appWindow.makeKey()
+        }
+    }
+
     private var hostingController: UIHostingController<AnyView>?
     private var content = AnyView(EmptyView())
     private var active = false
@@ -511,6 +546,11 @@ private final class RecordSheetHostController: UIViewController {
     func requestDetent(_ detent: PresentationDetent) {
         guard detent != requestedDetent else { return }
         requestedDetent = detent
+        if detent == .medium || detent == .large {
+            focusTimelineIfNeeded()
+        } else {
+            releaseTimelineFocus()
+        }
         guard let sheet = hostingController?.presentedViewController?.sheetPresentationController else { return }
         let identifier: UISheetPresentationController.Detent.Identifier?
         if detent == .large {
@@ -529,6 +569,13 @@ private final class RecordSheetHostController: UIViewController {
     /// Sheets stacked above the records sheet live in this window; their
     /// detents are owned by UIKit (see FootprintDetailView), so observe them here.
     fileprivate func stackedPresentationsDidChange() {
+        focusTimelineIfNeeded()
+        // The presentation container has the same tight bounds as the
+        // records window. Let the native shadow fade beyond both edges.
+        if let container = hostingController?.presentedViewController?.sheetPresentationController?.containerView,
+           container.clipsToBounds {
+            container.clipsToBounds = false
+        }
         var sheets: [UIViewController] = []
         var presented = hostingController?.presentedViewController?.presentedViewController
         while let controller = presented {
@@ -582,6 +629,7 @@ private final class RecordSheetHostController: UIViewController {
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
         appeared = false
+        releaseTimelineFocus()
         recordWindow?.isHidden = true
     }
 
@@ -593,6 +641,7 @@ private final class RecordSheetHostController: UIViewController {
     private func updateWindow() {
         guard active, appeared, let parentWindow = view.window,
               let scene = parentWindow.windowScene, !view.bounds.isEmpty else {
+            releaseTimelineFocus()
             recordWindow?.isHidden = true
             return
         }
@@ -621,20 +670,21 @@ private final class RecordSheetHostController: UIViewController {
             let window = RecordSheetWindow(windowScene: scene)
             window.onLayout = { [weak self] in self?.stackedPresentationsDidChange() }
             window.backgroundColor = .clear
-            window.clipsToBounds = true
+            window.clipsToBounds = false
             window.windowLevel = parentWindow.windowLevel + 1
             window.rootViewController = host
             hostingController = host
             recordWindow = window
         }
-        // Never make this auxiliary window key: app navigation and scene-level
-        // presentation ownership remain with the app's original window.
+        appWindow = parentWindow
         if recordWindow?.frame != frame { recordWindow?.frame = frame }
         recordWindow?.isHidden = false
+        focusTimelineIfNeeded()
     }
 
     func tearDown() {
         stackedSheetObservations = []
+        releaseTimelineFocus()
         recordWindow?.isHidden = true
         recordWindow?.rootViewController = nil
         hostingController = nil

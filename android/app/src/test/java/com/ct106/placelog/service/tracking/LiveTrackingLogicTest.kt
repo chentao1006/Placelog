@@ -19,11 +19,18 @@ class LiveTrackingLogicTest {
         TrackingFix(t0 + sec * 1000, baseLat + northMeters / 111_195.0, baseLon, acc, speed)
 
     @Test fun playbackDelaysPreserveRelativeRecordedTime() {
+        val delays = timelinePlaybackDelays(listOf(1_000L, 2_000L, 5_000L, 65_000L))
+        assertEquals(4, delays.size)
+        // These two shorter intervals stay below the intentional 1s per-frame
+        // cap; the longer third interval prevents both shorter ones saturating.
+        assertTrue(delays[1] > delays[0])
+    }
+
+    @Test fun playbackDelaysCapLongFrameWaits() {
         val delays = timelinePlaybackDelays(listOf(1_000L, 2_000L, 5_000L))
         assertEquals(3, delays.size)
-        // The latter three-second interval receives a larger preview share
-        // than the first one-second interval, independent of wall-clock scale.
-        assertTrue(delays[1] > delays[0])
+        assertEquals(1_000L, delays[0])
+        assertEquals(1_000L, delays[1])
     }
 
     @Test fun playbackDelaysFallBackForMissingTime() {

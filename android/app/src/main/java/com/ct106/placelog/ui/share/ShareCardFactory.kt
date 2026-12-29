@@ -1,5 +1,6 @@
 package com.ct106.placelog.ui.share
 
+import com.ct106.placelog.ui.shared.FootprintPlaceIndex
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -251,10 +252,10 @@ internal object ShareCardFactory {
             .filter { it.startTime >= start && it.startTime < end }
         val places = db.placeDao().getAll()
         val activities = db.activityTypeDao().getAll()
-        val placesById = places.associateBy { it.placeID }
+        val placeIndex = FootprintPlaceIndex(places)
 
-        val review = request.review ?: fallbackReview(footprints, transports, placesById, activities, start, end)
-        val map = reviewMap(footprints, transports, placesById)
+        val review = request.review ?: fallbackReview(footprints, transports, placeIndex, activities, start, end)
+        val map = reviewMap(footprints, transports, placeIndex)
         val memories = loadReviewMemories(context, review.memories.take(4))
         return SharePayload(
             kind = ShareCardKind.STATS,
@@ -278,7 +279,7 @@ internal object ShareCardFactory {
     private suspend fun reviewMap(
         footprints: List<FootprintEntity>,
         transports: List<TransportRecordEntity>,
-        placesById: Map<String, PlaceEntity>
+        placeIndex: FootprintPlaceIndex
     ): ShareMapImages? {
         // iOS aggregatedFootprints keyed by reviewIntegratedPlaceKey, duration-weighted centers.
         class Bucket(var lat: Double = 0.0, var lon: Double = 0.0, var weight: Double = 0.0)
@@ -286,7 +287,7 @@ internal object ShareCardFactory {
         footprints.forEach { footprint ->
             val center = footprint.shareCenter()?.takeIf { it.isRenderable } ?: return@forEach
             val weight = max(footprint.duration.toDouble(), 1.0)
-            val bucket = buckets.getOrPut(reviewIntegratedPlaceKey(footprint, placesById)) { Bucket() }
+            val bucket = buckets.getOrPut(reviewIntegratedPlaceKey(footprint, placeIndex)) { Bucket() }
             bucket.lat += center.lat * weight
             bucket.lon += center.lon * weight
             bucket.weight += weight
@@ -358,7 +359,7 @@ internal object ShareCardFactory {
     private fun fallbackReview(
         footprints: List<FootprintEntity>,
         transports: List<TransportRecordEntity>,
-        placesById: Map<String, PlaceEntity>,
+        placeIndex: FootprintPlaceIndex,
         activities: List<ActivityTypeEntity>,
         start: Date,
         end: Date
@@ -371,7 +372,7 @@ internal object ShareCardFactory {
         val geography = when {
             countries.size > 1 -> ShareStatEntry(tr("个国家"), "${countries.size}")
             cities.size > 1 -> ShareStatEntry(tr("座城市"), "${cities.size}")
-            else -> ShareStatEntry(tr("个地点"), "${footprints.map { reviewIntegratedPlaceKey(it, placesById) }.toSet().size}")
+            else -> ShareStatEntry(tr("个地点"), "${footprints.map { reviewIntegratedPlaceKey(it, placeIndex) }.toSet().size}")
         }
         val stats = ReviewTravelStats(
             transports.sumOf { max(0.0, it.distance) }, transports.size, ::rankMileage

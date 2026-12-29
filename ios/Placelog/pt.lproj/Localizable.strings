@@ -51,7 +51,6 @@
 "定位精度" = "Precisão da localização";
 "开启 iCloud 同步" = "Sincronizar com iCloud";
 "自动关联照片到足迹" = "Vincular fotos automaticamente";
-"按活动组合足迹与交通" = "Agrupar visitas e trajetos por atividade";
 "Apple 健康" = "Saúde da Apple";
 "实时活动" = "Atividades ao Vivo";
 "地点管理" = "Gerenciar locais";
@@ -476,6 +475,7 @@
 "路线动画进度" = "Progresso da reprodução";
 "继续路线动画" = "Retomar reprodução da rota";
 "暂停路线动画" = "Pausar reprodução da rota";
+"活动详情" = "Detalhes da atividade";
 "交通详情" = "Detalhes do trajeto";
 "%.1f 千米/小时" = "%.1f km/h";
 "速度未知" = "Velocidade desconhecida";
@@ -1517,3 +1517,23 @@
 "国家和地区" = "Países e regiões";
 "%@出行" = "Passeio · %@";
 "出行中" = "Passeio em andamento";
+
+"出行详情" = "Detalhes do passeio";
+"编辑出行" = "Editar passeio";
+"拆成多次出行" = "Dividir em vários passeios";
+"取消出行组合" = "Desagrupar passeio";
+"多选并组合出行" = "Selecionar e agrupar registros num passeio";
+"出行组合" = "Agrupar passeio";
+"无法更新出行组合" = "Não foi possível atualizar o grupo do passeio";
+"勾选从哪条记录开始新的出行，可以选多处。" = "Selecione os registros onde começar novos passeios. Pode selecionar vários.";
+"将拆成 %@ 次出行。" = "Será dividido em %@ passeios.";
+"第一次出行从这里开始" = "O primeiro passeio começa aqui";
+"从这里开始新的出行" = "Começar um novo passeio aqui";
+"无法保存出行修改" = "Não foi possível guardar as alterações do passeio";
+"出行名称" = "Nome do passeio";
+"选择同一天的连续记录。起止之间的足迹需要全部选中，中间的交通会自动纳入。" = "Selecione registros consecutivos do mesmo dia. Inclua todas as visitas entre o início e o fim; os trajetos intermédios são incluídos automaticamente.";
+"出行的记录有变化，请重新打开后选择拆分位置。" = "Os registros do passeio foram alterados. Abra-o novamente para selecionar os pontos de divisão.";
+"这次出行已变更，请重新打开后编辑。" = "Este passeio foi alterado. Abra-o novamente para editar.";
+"请至少选择两条当天的记录。" = "Selecione pelo menos dois registros do mesmo dia.";
+"请选上起止之间的所有足迹。中间的交通会自动纳入。" = "Selecione todas as visitas entre o início e o fim. Os trajetos intermédios são incluídos automaticamente.";
+"所选记录中有无效的起止时间。" = "Os registros selecionados contêm horas de início ou de fim inválidas.";

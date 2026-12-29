@@ -2,6 +2,7 @@
 
 package com.ct106.placelog.ui.screens.statistics
 
+import com.ct106.placelog.ui.shared.FootprintPlaceIndex
 import com.ct106.placelog.ui.screens.map.clearPlacelogOverlays
 import com.ct106.placelog.ui.screens.map.createPlacelogMapView
 import android.graphics.Bitmap
@@ -20,7 +21,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -37,8 +37,7 @@ import com.ct106.placelog.ui.components.PreparedFootprintMarker
 import com.ct106.placelog.ui.components.addPreparedFootprintMarkers
 import com.ct106.placelog.ui.components.prepareFootprintMarkers
 import com.ct106.placelog.ui.components.createTransportOverviewIconBitmap
-import com.ct106.placelog.ui.screens.main.loadPinThumbnail
-import com.ct106.placelog.ui.share.photoUris
+import com.ct106.placelog.data.db.entity.ActivityTypeEntity
 import com.ct106.placelog.ui.share.shareCenter
 import com.ct106.placelog.ui.theme.DfkAccent
 import com.tencent.tencentmap.mapsdk.maps.CameraUpdateFactory
@@ -77,11 +76,11 @@ import kotlin.math.roundToLong
  * trajectory points and per-type icons. When interactive and zoomed in to
  * [AppConfig.REVIEW_MAP_TRAJECTORY_PATH_MAX_SPAN], only the real paths inside
  * the visible region are drawn. Everything is redrawn only when [revision],
- * dark mode, the clustering region (interactive camera idle) or loaded pin
- * photos change.
+ * dark mode, activity types or the clustering region change.
  */
 @Composable
 fun ReviewMapView(
+    activityTypes: List<ActivityTypeEntity>,
     footprints: List<FootprintEntity>,
     places: List<PlaceEntity>,
     routes: List<ReviewMapRoute>,
@@ -95,7 +94,6 @@ fun ReviewMapView(
     showsUserLocation: Boolean = false,
     onFootprintsTap: (List<FootprintEntity>) -> Unit = {}
 ) {
-    val context = LocalContext.current
     val isDark = isSystemInDarkTheme()
     val density = LocalDensity.current
     val topPaddingPx = with(density) { topContentPadding.roundToPx() }
@@ -106,7 +104,6 @@ fun ReviewMapView(
     // iOS transportOverviewVisibleRegion / placeClusterVisibleRegion: nil until the camera settles.
     var visibleRegion by remember { mutableStateOf<ReviewMapRegion?>(null) }
     var display by remember { mutableStateOf<ReviewMapDisplay?>(null) }
-    var photoBitmaps by remember { mutableStateOf<Map<String, Bitmap>>(emptyMap()) }
 
     val holder = remember { ReviewMapHolder() }
     var mapWidthDp by remember { mutableStateOf(0.0) }
@@ -115,10 +112,10 @@ fun ReviewMapView(
     holder.onFootprintsTap = onFootprintsTap
     holder.onVisibleRegion = { region -> if (region != visibleRegion) visibleRegion = region }
 
-    LaunchedEffect(revision) {
+    LaunchedEffect(revision, activityTypes) {
         visibleRegion = null
         prepared = withContext(Dispatchers.Default) {
-            prepareReviewMap(footprints, places, routes, overviewPoints, bounds)
+            prepareReviewMap(activityTypes, footprints, places, routes, overviewPoints, bounds)
         }
     }
 
@@ -134,28 +131,15 @@ fun ReviewMapView(
         }
     }
 
-    // Latest photo of every single-place pin, as on the home map (loadPinThumbnail).
-    LaunchedEffect(display) {
-        val uris = display?.markers?.mapNotNull { it.photoUri }?.distinct().orEmpty()
-        val missing = uris.filter { it !in photoBitmaps }
-        if (missing.isEmpty()) return@LaunchedEffect
-        val loaded = withContext(Dispatchers.IO) {
-            missing.mapNotNull { uri -> loadPinThumbnail(context, uri)?.let { uri to it } }.toMap()
-        }
-        if (loaded.isNotEmpty()) photoBitmaps = photoBitmaps + loaded
-    }
-
-    // Pin bitmaps for the current display/theme/photos are rendered off main; the map redraws per new render.
     var render by remember { mutableStateOf<ReviewMapRender?>(null) }
-    LaunchedEffect(display, isDark, photoBitmaps) {
+    LaunchedEffect(display, isDark) {
         val source = display ?: return@LaunchedEffect
-        val photos = photoBitmaps
         render = withContext(Dispatchers.Default) {
             ReviewMapRender(
                 display = source,
                 isDark = isDark,
                 markers = if (source.markers.isEmpty()) emptyList()
-                else prepareFootprintMarkers(source.markers, isDark, photos)
+                else prepareFootprintMarkers(source.markers, isDark)
             )
         }
     }
@@ -339,6 +323,7 @@ private class ReviewPlaceAggregate(
 )
 
 private class ReviewMapPrepared(
+    val activityTypes: List<ActivityTypeEntity>,
     val places: List<ReviewPlaceAggregate>,
     /** iOS renderedTransportSegments, with each segment's extent for visibility tests. */
     val segments: List<ReviewSegment>,
@@ -366,7 +351,7 @@ private class ReviewTransportIconPoint(
     val travelsWest: Boolean
 )
 
-/** A display plus its pin bitmaps, rendered off main for one theme/photo set. */
+/** A display plus its pin bitmaps, rendered off main for one theme. */
 private class ReviewMapRender(
     val display: ReviewMapDisplay,
     val isDark: Boolean,
@@ -389,6 +374,7 @@ private class ReviewMapDisplay(
 // region Preparation (off the main thread)
 
 private fun prepareReviewMap(
+    activityTypes: List<ActivityTypeEntity>,
     footprints: List<FootprintEntity>,
     places: List<PlaceEntity>,
     routes: List<ReviewMapRoute>,
@@ -401,6 +387,7 @@ private fun prepareReviewMap(
         if (segments.sumOf { it.size } >= 2) route to segments else null
     }
     return ReviewMapPrepared(
+        activityTypes = activityTypes,
         places = placeAggregates,
         segments = renderedReviewSegments(renderableRoutes),
         overviewIcons = renderableRoutes.sortedByDescending { it.first.distance }.mapNotNull { (route, segments) ->
@@ -427,7 +414,7 @@ private fun aggregateReviewPlaces(
         val footprints: MutableList<FootprintEntity>
     )
 
-    val placesById = places.associateBy { it.placeID }
+    val placeIndex = FootprintPlaceIndex(places)
     val buckets = linkedMapOf<String, Bucket>()
     footprints.forEach { footprint ->
         val center = footprint.shareCenter() ?: return@forEach
@@ -435,7 +422,7 @@ private fun aggregateReviewPlaces(
             center.lat !in -90.0..90.0 || center.lon !in -180.0..180.0
         ) return@forEach
         val weight = max(footprint.duration, 1L)
-        val key = reviewIntegratedPlaceKey(footprint, placesById)
+        val key = reviewIntegratedPlaceKey(footprint, placeIndex)
         val bucket = buckets[key]
         if (bucket == null) {
             buckets[key] = Bucket(
@@ -604,20 +591,16 @@ private suspend fun buildReviewMapDisplay(
     val clusterRegion = visibleRegion ?: prepared.initialRegion
     val clustered = clusterReviewPlaces(prepared.places, clusterRegion, widthPx, heightPx)
     val markers = clustered.map { aggregate ->
+        val activity = if (aggregate.placeCount == 1)
+            prepared.activityTypes.reviewActivityOf(aggregate.representative) else null
         FootprintMapMarker(
             id = aggregate.id,
             latitude = aggregate.latitude,
             longitude = aggregate.longitude,
-            // iOS DFKReviewPlaceMapMarker: "mappin" glyph, no duration banner.
-            icon = "place",
-            colorHex = REVIEW_ACCENT_HEX,
+            icon = activity?.icon ?: "place",
+            colorHex = activity?.colorHex ?: REVIEW_ACCENT_HEX,
             durationSeconds = 0L,
             memberIDs = aggregate.footprints.map { it.footprintID },
-            // Single place: its latest photo (same pick as buildFootprintMapMarkers).
-            photoUri = if (aggregate.placeCount == 1) {
-                aggregate.footprints.sortedByDescending { it.startTime }
-                    .firstNotNullOfOrNull { it.photoUris().lastOrNull() }
-            } else null,
             scale = REVIEW_PIN_SCALE,
             centerText = if (aggregate.placeCount > 1) aggregate.placeCount.toString() else null
         )

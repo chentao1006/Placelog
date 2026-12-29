@@ -1,7 +1,7 @@
 package com.ct106.placelog.ui.screens.statistics
 
+import com.ct106.placelog.ui.shared.FootprintPlaceIndex
 import com.ct106.placelog.data.db.entity.FootprintEntity
-import com.ct106.placelog.data.db.entity.PlaceEntity
 import com.ct106.placelog.data.model.TransportType
 import com.ct106.placelog.ui.share.shareCenter
 import com.tencent.tencentmap.mapsdk.maps.model.LatLng
@@ -37,10 +37,16 @@ fun normalizedPlaceSearchKey(value: String): String {
  * place/address name in the same country and city as one place; unnamed
  * visits fall back to a ~110 m coordinate cell.
  */
-fun reviewIntegratedPlaceKey(footprint: FootprintEntity, placesById: Map<String, PlaceEntity>): String {
-    val placeName = footprint.placeID?.let(placesById::get)?.name?.trim()
+internal fun reviewIntegratedPlaceKey(footprint: FootprintEntity, placeIndex: FootprintPlaceIndex): String {
+    val place = placeIndex.match(footprint)
+    if (place != null && place.name.isNotBlank()) {
+        val factor = 100.0
+        val lat = (place.latitude * factor).roundToLong() / factor
+        val lon = (place.longitude * factor).roundToLong() / factor
+        return "place:${normalizedPlaceSearchKey(place.name)}:$lat,$lon"
+    }
     val address = footprint.address?.trim()
-    val displayName = listOfNotNull(placeName, address).firstOrNull { it.isNotEmpty() }
+    val displayName = address?.takeIf { it.isNotEmpty() }
         ?.let(::normalizedPlaceSearchKey).orEmpty()
     if (displayName.isNotEmpty()) {
         val country = normalizedPlaceSearchKey(footprint.countryCode ?: footprint.countryName ?: "")

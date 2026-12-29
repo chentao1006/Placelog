@@ -1,5 +1,6 @@
 package com.ct106.placelog.ui.screens.statistics
 
+import com.ct106.placelog.ui.shared.FootprintPlaceIndex
 import android.app.Application
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.AndroidViewModel
@@ -166,10 +167,9 @@ data class ReviewDayDetail(
     val summary: String?,
     val rows: List<Row>,
     val maximum: Double,
-    val visits: List<Visit> = emptyList(),
+    val visits: List<FootprintEntity> = emptyList(),
     val routeIDs: Set<String> = emptySet()
 ) {
-    data class Visit(val id: String, val row: Row)
     data class Row(val name: String, val icon: String, val color: Color, val value: String, val subtitle: String, val magnitude: Double)
 }
 
@@ -258,6 +258,11 @@ internal fun reviewCountryName(countryCode: String?, storedName: String?): Strin
     return GeocodeService.simplifiedChinese(storedName ?: "")
 }
 
+internal fun List<ActivityTypeEntity>.reviewActivityOf(footprint: FootprintEntity): ActivityTypeEntity? {
+    val value = footprint.activityTypeValue?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    return firstOrNull { it.id == value || it.name == value }
+}
+
 /**
  * Every value the iOS review page derives from the source arrays for one
  * applied range. Built off the main thread; detail-only values are lazy.
@@ -273,29 +278,26 @@ class ReviewSnapshot(
     private val travelRecords: List<TransportRecordEntity> = transports
 ) {
     val rangeText: String = range.rangeText
-    val placesById: Map<String, PlaceEntity> = places.associateBy { it.placeID }
+    private val placeIndex = FootprintPlaceIndex(places)
     private val centers: Map<String, GeoPoint?> = allFootprints.associate { it.footprintID to it.shareCenter() }
     private val placeKeys: Map<String, String> = allFootprints.associate {
-        it.footprintID to reviewIntegratedPlaceKey(it, placesById)
+        it.footprintID to reviewIntegratedPlaceKey(it, placeIndex)
     }
 
     fun latitude(footprint: FootprintEntity): Double = centers[footprint.footprintID]?.lat ?: footprint.shareCenter()?.lat ?: 0.0
     fun longitude(footprint: FootprintEntity): Double = centers[footprint.footprintID]?.lon ?: footprint.shareCenter()?.lon ?: 0.0
 
     fun placeKey(footprint: FootprintEntity): String =
-        placeKeys[footprint.footprintID] ?: reviewIntegratedPlaceKey(footprint, placesById)
+        placeKeys[footprint.footprintID] ?: reviewIntegratedPlaceKey(footprint, placeIndex)
 
     /** iOS reviewPlaceName. */
     fun placeName(footprint: FootprintEntity): String {
-        footprint.placeID?.let(placesById::get)?.name?.takeIf { it.isNotEmpty() }?.let { return it }
+        placeIndex.match(footprint)?.name?.takeIf { it.isNotEmpty() }?.let { return AppLanguage.placeLabel(it) }
         val address = footprint.address?.trim().orEmpty()
         return address.ifEmpty { tr("这个地方") }
     }
 
-    fun activityOf(footprint: FootprintEntity): ActivityTypeEntity? {
-        val value = footprint.activityTypeValue?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-        return activityTypes.firstOrNull { it.id == value || it.name == value }
-    }
+    fun activityOf(footprint: FootprintEntity) = activityTypes.reviewActivityOf(footprint)
 
     fun transportType(record: TransportRecordEntity): TransportType =
         record.manualTypeRaw?.let { raw -> TransportType.entries.firstOrNull { it.raw == raw } }
@@ -415,7 +417,7 @@ class ReviewSnapshot(
         footprints.forEach { footprint ->
             var address = ""
             var placeName = ""
-            val place = footprint.placeID?.let(placesById::get)
+            val place = placeIndex.match(footprint)
             if (place != null) {
                 placeName = place.name
                 address = place.address ?: footprint.address ?: ""
@@ -512,7 +514,7 @@ class ReviewSnapshot(
         val ordered = visits.sortedByDescending { it.startTime }
         val representative = ordered.firstOrNull() ?: return null
         val title = listOfNotNull(
-            representative.placeID?.let(placesById::get)?.name?.trim(),
+            placeIndex.match(representative)?.name?.let(AppLanguage::placeLabel),
             representative.address?.trim(),
             representative.cityName?.trim()
         ).firstOrNull { it.isNotEmpty() } ?: tr("地点")
@@ -947,22 +949,10 @@ class ReviewSnapshot(
                 val first = candidate.footprint
                 val visits = days[day].orEmpty().filter { first == null || cityKey(it) == cityKey(first) }
                     .sortedBy { it.startTime }
-                val time = AppLanguage.dateFormat("jm")
-                val dayEnd = addDays(day, 1)
-                val rows = visits.map { visit ->
-                    val start = maxOf(day, visit.startTime)
-                    val duration = maxOf(0L, minOf(dayEnd, visit.endTime).time - start.time) / 1000.0
-                    val activity = activityOf(visit)
-                    ReviewDayDetail.Visit(visit.footprintID, ReviewDayDetail.Row(
-                        placeName(visit), activity?.icon ?: "mappin.and.ellipse",
-                        activity?.let { parseColor(it.colorHex) } ?: DfkAccent,
-                        formatRankDuration(duration), time.format(start), duration
-                    ))
-                }
                 val ids = if (first == null && detail.routeIDs.isEmpty())
                     legsByDay[day].orEmpty().mapTo(mutableSetOf()) { it.recordID }
                 else detail.routeIDs
-                candidate.copy(detail = detail.copy(visits = rows, routeIDs = ids),
+                candidate.copy(detail = detail.copy(visits = visits, routeIDs = ids),
                     mapVisits = visits.filter { centers[it.footprintID]?.isRenderable == true })
             }
             usedDays += day
@@ -1165,6 +1155,7 @@ class ReviewSnapshot(
     // ── Map ───────────────────────────────────────────────────────
 
     data class MapData(
+        val activityTypes: List<ActivityTypeEntity>,
         val routes: List<ReviewMapRoute>,
         val overviewPoints: List<ReviewTransportOverviewPoint>,
         val bounds: ReviewMapBounds?
@@ -1183,7 +1174,7 @@ class ReviewSnapshot(
 
     private fun singleVisitMap(visit: FootprintEntity): MapData? {
         val center = centers[visit.footprintID]?.takeIf { it.isRenderable } ?: return null
-        return MapData(emptyList(), emptyList(), reviewPlaceBounds(center))
+        return MapData(activityTypes, emptyList(), emptyList(), reviewPlaceBounds(center))
     }
 
     suspend fun dayMap(memory: ReviewMemory, rangeMap: MapData): MapData? {
@@ -1252,7 +1243,7 @@ class ReviewSnapshot(
         }
         val bounds = if (minimumLatitude == Double.MAX_VALUE) null
         else ReviewMapBounds(minimumLatitude, maximumLatitude, minimumLongitude, maximumLongitude)
-        return MapData(routes, overviewPoints, bounds)
+        return MapData(activityTypes, routes, overviewPoints, bounds)
     }
 
     private fun parseColor(hex: String): Color = runCatching {

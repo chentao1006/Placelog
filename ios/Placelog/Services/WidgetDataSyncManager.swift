@@ -42,7 +42,7 @@ final class WidgetDataSyncManager {
         let activityTypeValue: String?
         let statusValue: String
         /// Precomputed aggregation key (share cards group by review place).
-        let aggregationKey: String?
+        var aggregationKey: String?
 
         init(_ footprint: Footprint, aggregationKey: String? = nil) {
             footprintID = footprint.footprintID
@@ -863,21 +863,23 @@ final class WidgetDataSyncManager {
     ) async -> (light: UIImage?, dark: UIImage?) {
         // The caller's models belong to the main context, so only copy their
         // stored values here; decoding, aggregation and drawing run detached.
-        // The review key is resolved against the footprint's own place
-        // (first match by placeID, as `reviewIntegratedPlaceKey` does).
-        let reviewPlacesByID = reviewPlaces.map { places in
-            Dictionary(places.map { ($0.placeID, $0) }, uniquingKeysWith: { first, _ in first })
-        }
-        let footprintValues = footprints.map { footprint -> WidgetFootprintValue in
-            guard let reviewPlacesByID else { return WidgetFootprintValue(footprint) }
-            let ownPlace = footprint.placeID.flatMap { reviewPlacesByID[$0] }
-            return WidgetFootprintValue(
-                footprint,
-                aggregationKey: reviewIntegratedPlaceKey(
-                    for: footprint,
-                    allPlaces: ownPlace.map { [$0] } ?? []
+        let savedPlaces = reviewPlaces?.map { $0.convertToLite() }
+        let inputs = footprints.map { (WidgetFootprintValue($0), $0.countryCode, $0.countryName, $0.cityName) }
+        let footprintValues = await Self.offMain {
+            guard let savedPlaces else { return inputs.map { $0.0 } }
+            let index = FootprintPlaceIndex(savedPlaces)
+            return inputs.map { value, code, country, city -> WidgetFootprintValue in
+                var result = value
+                let place = index.match(id: value.placeID, address: value.address)
+                let geometry = value.geometry
+                result.aggregationKey = reviewIntegratedPlaceKey(
+                    placeName: place?.name, placeLatitude: place?.latitude ?? 0,
+                    placeLongitude: place?.longitude ?? 0, address: value.address,
+                    countryCode: code, countryName: country, cityName: city,
+                    latitude: geometry.meanLatitude, longitude: geometry.meanLongitude
                 )
-            )
+                return result
+            }
         }
         let transportValues = transports.map(WidgetTransportValue.init)
         let activityValues = activities.map(WidgetActivityValue.init)

@@ -20,7 +20,8 @@ enum FootprintCameraFraming {
         return selected.isEmpty ? fallback : selected
     }
 
-    static func mapRect(coordinates: [CLLocationCoordinate2D], viewport: CGSize, visibleRect: CGRect) -> MKMapRect? {
+    static func mapRect(coordinates: [CLLocationCoordinate2D], viewport: CGSize, visibleRect: CGRect,
+                        centersOnBounds: Bool = false) -> MKMapRect? {
         let coordinates = coordinates.filter { CLLocationCoordinate2DIsValid($0) && abs($0.latitude) < 85 }
         guard !coordinates.isEmpty, viewport.width > 1, viewport.height > 1,
               visibleRect.width > 1, visibleRect.height > 1 else { return nil }
@@ -34,8 +35,18 @@ enum FootprintCameraFraming {
             if point.x - originX < -worldWidth / 2 { point.x += worldWidth }
             return point
         }
-        let center = MKMapPoint(x: points.map(\.x).reduce(0, +) / Double(points.count),
+        let center: MKMapPoint
+        if centersOnBounds {
+            // The overview must be centered on the route's geographic extent,
+            // not biased by the density or duration of its samples.
+            let x = points.map(\.x)
+            let y = points.map(\.y)
+            center = MKMapPoint(x: ((x.min() ?? 0) + (x.max() ?? 0)) / 2,
+                                y: ((y.min() ?? 0) + (y.max() ?? 0)) / 2)
+        } else {
+            center = MKMapPoint(x: points.map(\.x).reduce(0, +) / Double(points.count),
                                 y: points.map(\.y).reduce(0, +) / Double(points.count))
+        }
         let halfWidth = points.map { abs($0.x - center.x) }.max() ?? 0
         let halfHeight = points.map { abs($0.y - center.y) }.max() ?? 0
         // A single point still needs a usable street-level view. Larger
@@ -121,7 +132,6 @@ private struct TimelineEventRow: Sendable {
     let event: LifeEventReport.Event
     let allMemberIDs: Set<String>
     let isFirst: Bool
-    let isLast: Bool
     let previewItems: [TimelineEventPreviewItem]
 }
 
@@ -164,6 +174,42 @@ private enum TimelineDayPlanEntry: @unchecked Sendable {
     case transport(Transport)
 }
 
+private struct TimelineActivityPlaybackPlan: @unchecked Sendable {
+    var indices: [Int] = []
+    var inputs: [DayRoutePlaybackInput] = []
+    var transports: [Transport] = []
+}
+
+private struct TimelineActivityPlayback {
+    let items: [TimelineItem]
+    let plan: TimelineActivityPlaybackPlan
+}
+
+struct TimelineActivityDetail: Identifiable {
+    let id: String
+    let date: Date
+    let title: String
+    let summary: String
+    fileprivate let playback: TimelineActivityPlayback
+    fileprivate let editDraft: TimelineLifeEventEditDraft
+    fileprivate let inferredTypeID: UUID?
+    fileprivate let fallbackIcon: String
+    fileprivate let typeColors: [UUID: String]
+    fileprivate let onSave: (LifeEventCorrection, TimelineLifeEventEditDraft) async throws -> TimelineLifeEventEditDraft
+
+    fileprivate func displayedTitle(for draft: TimelineLifeEventEditDraft) -> String {
+        draft.correction?.title ?? draft.correction?.activityID.flatMap { id in
+            draft.activityTypes.first { $0.id == id }
+        }.map { LifeEventEngine.outingTitle($0.displayName, chinese: AppLanguage.identifier.hasPrefix("zh")) }
+            ?? draft.suggestedTitle
+    }
+
+    fileprivate func displayedType(for draft: TimelineLifeEventEditDraft) -> StableActivityPickerItem? {
+        let edited = draft.correction?.activityID.flatMap { id in draft.activityTypes.first { $0.id == id } }
+        return edited ?? inferredTypeID.flatMap { id in draft.activityTypes.first { $0.id == id } }
+    }
+}
+
 /// A day's timeline converted, aligned and ordered off the main actor.
 private struct TimelineDayPlan: @unchecked Sendable {
     let date: Date
@@ -176,6 +222,7 @@ private struct TimelineDayPlan: @unchecked Sendable {
     /// Playback-ready values, already ordered and styled off the main actor.
     let playbackInputs: [DayRoutePlaybackInput]
     let playbackTransports: [Transport]
+    let activityPlayback: [String: TimelineActivityPlaybackPlan]
     let eventRows: [String: TimelineEventRow]
     let groupingCandidates: [LifeEventGroupingCandidate]
 }
@@ -190,6 +237,7 @@ private struct TimelineDayContent {
     let cityNames: [String]
     let playbackInputs: [DayRoutePlaybackInput]
     let playbackTransports: [Transport]
+    let activityPlayback: [String: TimelineActivityPlayback]
     let eventRows: [String: TimelineEventRow]
     let groupingCandidates: [LifeEventGroupingCandidate]
 }
@@ -320,6 +368,7 @@ struct TimelineScene<Content: View>: View {
     let openDashboard: () -> Void
     let onRequestRecords: () -> Void
     let onPlaybackStateChanged: (Bool) -> Void
+    var activityDetail: TimelineActivityDetail? = nil
     @ViewBuilder let content: (AnyView, AnyView) -> Content
 
     nonisolated private static var initialTimelineVisibleDateBatchSize: Int { 30 }
@@ -397,6 +446,7 @@ struct TimelineScene<Content: View>: View {
     @State private var dayPlayback = DayRoutePlayback.empty
     @State private var dayPlaybackItems: [TimelineItem] = []
     @State private var dayPlaybackDate: Date?
+    private var isActivityPlayback: Bool { activityDetail != nil }
     @State private var dayPlaybackVideoTitle = ""
     @State private var dayPlaybackFrameIndex = 0
     @State private var requestedDayPlaybackFrameIndex = 0
@@ -419,9 +469,14 @@ struct TimelineScene<Content: View>: View {
     @State private var dayPlaybackStopFollowRegion: MKCoordinateRegion?
     @State private var dayPlaybackTransportFollowRegion: MKCoordinateRegion?
     @State private var timelineHasCoveringPresentation = false
-    @State private var isDayPlaybackCoveredByUI = false
     @State private var dayPlaybackDefersTimelineReload = false
     @State private var isPreparingDayPlayback = false
+    @State private var isShowingActivityPlaybackOverview = false
+    @State private var activityDetailUpdatedDraft: TimelineLifeEventEditDraft?
+    @State private var activityDetailEditor: TimelineLifeEventEditDraft?
+    @State private var activityDetailTypePicker: ActivityPickerPresentation?
+    @State private var isSavingActivityDetailType = false
+    @State private var activityDetailSaveFailed = false
     @State private var timelineDetentBeforeDayPlayback: PresentationDetent?
     @State private var cameraPositionBeforeDayPlayback: MapCameraPosition?
     @State private var visibleTimelineItemsBeforeDayPlayback: [TimelineItem] = []
@@ -455,7 +510,8 @@ struct TimelineScene<Content: View>: View {
     }
 
     private var isCoveringDayPlaybackUI: Bool {
-        timelineHasCoveringPresentation ||
+        timelineHasCoveringPresentation || routeVideoExportPresentation != nil ||
+            activityDetailEditor != nil || activityDetailTypePicker != nil || isSavingActivityDetailType ||
             showLocationSettingsAlert ||
             showingArrivalConfirmation ||
             scenePhase != .active
@@ -464,7 +520,9 @@ struct TimelineScene<Content: View>: View {
     @Environment(\.duoVerticalBarEdge) private var verticalBarEdge
 
     private var collapsedPlaybackInset: CGFloat {
-        collapsedTimelineDetentHeight + (verticalBarEdge == nil ? nativeTabBarHeight : 0) + 32
+        // The floating date sheet still reserves its bottom margin when
+        // Duo moves the tab bar to the side. Keep the controls clear of it.
+        collapsedTimelineDetentHeight + nativeTabBarHeight + 32
     }
 
     private var mapIgnoredEdges: Edge.Set {
@@ -487,6 +545,7 @@ struct TimelineScene<Content: View>: View {
 
     private var canAdvanceDayPlayback: Bool {
         dayPlaybackDate != nil &&
+            !isPreparingDayPlayback &&
             !isDayPlaybackPaused &&
             !isDayPlaybackControlScrubbing &&
             !dayPlaybackScrubGate.isActive &&
@@ -494,7 +553,7 @@ struct TimelineScene<Content: View>: View {
             !isDayPlaybackFramingStop &&
             !isTouchingDayPlaybackMap &&
             !isDayPlaybackRecentering &&
-            !isDayPlaybackCoveredByUI
+            !isCoveringDayPlaybackUI
     }
 
     private var dayPlaybackOverlay: DFKMapPlaybackOverlay? {
@@ -556,7 +615,7 @@ struct TimelineScene<Content: View>: View {
                 completeDayPlaybackRecenter()
             },
             isInteractive: true,
-            showsUserLocation: selectedFootprint == nil && dayPlaybackDate == nil,
+            showsUserLocation: !isActivityPlayback && selectedFootprint == nil && dayPlaybackDate == nil,
             points: mapPoints,
             timelineItems: mapTimelineItems,
             photoAssets: [],
@@ -565,7 +624,9 @@ struct TimelineScene<Content: View>: View {
             selectedFootprintID: selectedFootprint?.footprintID,
             selectedFootprintCoordinate: selectedFootprintMapCoordinate,
             playbackOverlay: dayPlaybackOverlay,
+            usesWindowTopInset: !isActivityPlayback,
             centersPlaybackMarkerOnScreen: followsDayPlayback &&
+                !isShowingActivityPlaybackOverview &&
                 !isTouchingDayPlaybackMap &&
                 !isDayPlaybackRecentering,
             timelineUpdateIdentifier: mapViewportRevision,
@@ -688,12 +749,24 @@ struct TimelineScene<Content: View>: View {
             stopDayPlayback()
         }
         let normalizedDate = Calendar.current.startOfDay(for: date)
-        let videoTitle = DFKShareCardFactory.dateText(normalizedDate)
-        guard let dayContent = timelinesByDate[normalizedDate] else { return }
-        let items = dayContent.chronologicalItems
-        let transports = dayContent.playbackTransports
-        let inputs = dayContent.playbackInputs
-        guard !transports.isEmpty else {
+        let activity = activityDetail
+        let videoTitle = activity.map { $0.displayedTitle(for: activityDetailUpdatedDraft ?? $0.editDraft) }
+            ?? DFKShareCardFactory.dateText(normalizedDate)
+        let items: [TimelineItem]
+        let transports: [Transport]
+        let inputs: [DayRoutePlaybackInput]
+        if let activity {
+            items = activity.playback.items
+            transports = activity.playback.plan.transports
+            inputs = activity.playback.plan.inputs
+        } else if let day = timelinesByDate[normalizedDate] {
+            items = day.chronologicalItems
+            transports = day.playbackTransports
+            inputs = day.playbackInputs
+        } else {
+            return
+        }
+        guard activity != nil || !transports.isEmpty else {
             if replacesActivePlayback {
                 stopDayPlayback(restoresActiveDate: false)
                 refreshVisibleTimelineMap(for: [normalizedDate], delayNanoseconds: 0)
@@ -706,8 +779,9 @@ struct TimelineScene<Content: View>: View {
             await TransportRouteCompletion.prepare(transports, activelyRequested: true)
         }
         dayPlaybackPreparationTask = Task { @MainActor in
+            let allowsStopsOnly = activity != nil
             let buildTask = Task.detached(priority: .userInitiated) {
-                DayRoutePlayback.make(inputs: inputs)
+                DayRoutePlayback.make(inputs: inputs, allowsStopsOnly: allowsStopsOnly)
             }
             let prepared = await withTaskCancellationHandler {
                 await buildTask.value
@@ -715,7 +789,7 @@ struct TimelineScene<Content: View>: View {
                 buildTask.cancel()
             }
             guard !Task.isCancelled else { return }
-            guard !prepared.frames.isEmpty else {
+            guard activity != nil || !prepared.frames.isEmpty else {
                 isPreparingDayPlayback = false
                 if replacesActivePlayback {
                     stopDayPlayback(restoresActiveDate: false)
@@ -724,7 +798,7 @@ struct TimelineScene<Content: View>: View {
                 return
             }
 
-            if !replacesActivePlayback {
+            if !replacesActivePlayback && activity == nil {
                 timelineDetentBeforeDayPlayback = timelineDetent
                 cameraPositionBeforeDayPlayback = cameraPosition.followsUserLocation ? cameraPosition : (lastBrowsingCamera.map { .camera($0) } ?? cameraPosition)
                 visibleTimelineItemsBeforeDayPlayback = visibleTimelineItems
@@ -737,6 +811,14 @@ struct TimelineScene<Content: View>: View {
             dayPlaybackScrubFrameTask = nil
             clearDayPlaybackControlScrubCameraWork()
             dayPlaybackVisibleCamera = cameraPosition.camera
+            // The activity sheet has not rendered its map yet. Fit all of
+            // its prepared routes and stops before publishing the first frame.
+            let overviewRect = activity != nil ? await activityPlaybackOverviewRect(for: prepared) : nil
+            guard !Task.isCancelled else { return }
+            isShowingActivityPlaybackOverview = overviewRect != nil
+            if let overviewRect {
+                applyActivityPlaybackOverview(overviewRect, animated: false)
+            }
             // Route replacement is a data swap, not a visual transition.
             // Letting the surrounding camera animation interpolate MapKit
             // overlay alpha can send a zero-alpha fill into VectorKit.
@@ -750,8 +832,12 @@ struct TimelineScene<Content: View>: View {
                 dayPlaybackHighlightedRoutes = .empty
             }
             activeTimelineDate = normalizedDate
-            dayPlaybackFrameIndex = 0
-            requestedDayPlaybackFrameIndex = 0
+            let initialFrameIndex = TimelinePlaybackMotionPolicy.initialDetailFrameIndex(
+                frameCount: prepared.frames.count,
+                reduceMotionEnabled: activity != nil && accessibilityReduceMotion
+            )
+            dayPlaybackFrameIndex = initialFrameIndex
+            requestedDayPlaybackFrameIndex = initialFrameIndex
             dayPlaybackFramedRouteIndex = nil
             dayPlaybackFramedStopIndex = nil
             dayPlaybackStopFollowRegion = nil
@@ -759,14 +845,15 @@ struct TimelineScene<Content: View>: View {
             isDayPlaybackFramingRoute = false
             // Publish an initially hidden stop marker before the first frame's
             // asynchronous geometry work yields to rendering.
-            isDayPlaybackFramingStop = prepared.frames[0].isStop
+            isDayPlaybackFramingStop = !isShowingActivityPlaybackOverview &&
+                prepared.frames.indices.contains(initialFrameIndex) &&
+                prepared.frames[initialFrameIndex].isStop
             dayPlaybackWasRunningBeforeStopFraming = false
             dayPlaybackWasRunningBeforeRouteFraming = false
             dayPlaybackRouteFramingTask?.cancel()
             dayPlaybackRouteFramingTask = nil
             dayPlaybackStopFramingTask?.cancel()
             dayPlaybackStopFramingTask = nil
-            isDayPlaybackCoveredByUI = isCoveringDayPlaybackUI
             isDayPlaybackPaused = TimelinePlaybackMotionPolicy.startsPaused(
                 reduceMotionEnabled: accessibilityReduceMotion
             )
@@ -775,11 +862,20 @@ struct TimelineScene<Content: View>: View {
             dayPlaybackRevision &+= 1
             mapInteractionLockedVisibleDates = [normalizedDate]
             visibleTimelineItems = items
-            if !isSideBySide {
+            if !isSideBySide && activity == nil {
                 timelineDetent = .height(collapsedTimelineDetentHeight)
             }
+            // Keep the clock stopped until the selected initial frame has
+            // installed its camera transition, including the completed activity.
+            if prepared.frames.indices.contains(initialFrameIndex) {
+                await setDayPlaybackFrame(initialFrameIndex, framesSegmentCamera: !isShowingActivityPlaybackOverview)
+                guard !Task.isCancelled else { return }
+                if let framing = dayPlaybackRouteFramingTask ?? dayPlaybackStopFramingTask {
+                    await framing.value
+                }
+            }
+            guard !Task.isCancelled else { return }
             isPreparingDayPlayback = false
-            await setDayPlaybackFrame(0)
         }
     }
 
@@ -814,6 +910,7 @@ struct TimelineScene<Content: View>: View {
         dayPlaybackFrameIndex = 0
         requestedDayPlaybackFrameIndex = 0
         isDayPlaybackPaused = false
+        isShowingActivityPlaybackOverview = false
         isDayPlaybackControlScrubbing = false
         dayPlaybackScrubGate.setActive(false)
         dayPlaybackWasRunningBeforeTouch = false
@@ -831,7 +928,6 @@ struct TimelineScene<Content: View>: View {
         dayPlaybackWasRunningBeforeStopFraming = false
         dayPlaybackStopFramingTask?.cancel()
         dayPlaybackStopFramingTask = nil
-        isDayPlaybackCoveredByUI = false
         dayPlaybackDefersTimelineReload = false
         dayPlaybackVisibleCamera = nil
         timelineDetentBeforeDayPlayback = nil
@@ -881,6 +977,9 @@ struct TimelineScene<Content: View>: View {
               requestedDayPlaybackFrameIndex == index,
               dayPlayback.frames.indices.contains(index) else { return }
         let frame = resolved.frame
+        if framesSegmentCamera {
+            isShowingActivityPlaybackOverview = false
+        }
         if !frame.isStop {
             dayPlaybackFramedStopIndex = nil
             dayPlaybackStopFollowRegion = nil
@@ -920,21 +1019,56 @@ struct TimelineScene<Content: View>: View {
         }
     }
 
+    private func activityPlaybackOverviewRect(for playback: DayRoutePlayback) async -> MKMapRect? {
+        guard let cameraLayout = dayPlaybackCameraLayout() else { return nil }
+        let layout = DayRoutePlaybackCameraLayout(
+            viewport: cameraLayout.viewport,
+            visibleRect: cameraLayout.visibleRect
+        )
+        return await Task.detached(priority: .userInitiated) {
+            let coordinates = playback.routeGeometries.flatMap(\.coordinates) + playback.stopMarkers.map(\.coordinate)
+            return FootprintCameraFraming.mapRect(
+                coordinates: coordinates,
+                viewport: layout.viewport,
+                visibleRect: layout.visibleRect,
+                centersOnBounds: true
+            )
+        }.value
+    }
+
+    private func applyActivityPlaybackOverview(_ rect: MKMapRect, animated: Bool) {
+        mapCameraTransitionTask?.cancel()
+        mapCameraTransitionTask = nil
+        let region = MKCoordinateRegion(rect)
+        renderedMapRegion = region
+        displayedMapRegion = region
+        // Preserve the Mercator aspect ratio and offset instead of asking
+        // MapKit to refit a converted latitude/longitude region.
+        if animated {
+            withAnimation(.easeInOut(duration: 0.35)) {
+                cameraPosition = .rect(rect)
+            }
+        } else {
+            cameraPosition = .rect(rect)
+        }
+    }
+
     private func dayPlaybackCameraLayout() -> (viewport: CGSize, visibleRect: CGRect)? {
         let viewport = mapViewportSize
         guard viewport.width > 1, viewport.height > 1 else { return nil }
         let leadingInset = viewport.width * 0.08
-        let trailingInset = isSideBySide
+        let usesSideControls = isSideBySide && !isActivityPlayback
+        let trailingInset = usesSideControls
             ? max(
                 viewport.width * 0.08,
                 dayPlaybackControlSize.width + max(40, currentTrailingSafeAreaInset + 32)
             )
             : leadingInset
-        let topInset = viewport.height * 0.10
+        let topInset = isActivityPlayback ? leadingInset : viewport.height * 0.10
         let controlHeight = max(dayPlaybackControlSize.height, 48)
-        let bottomInset = isSideBySide
+        let bottomInset = usesSideControls
             ? 48
-            : collapsedPlaybackInset + controlHeight + 16
+            : (isActivityPlayback ? leadingInset : collapsedPlaybackInset + 16) + controlHeight
         let visibleHeight = max(viewport.height - topInset - bottomInset, viewport.height * 0.25)
         return (
             viewport,
@@ -1072,8 +1206,7 @@ struct TimelineScene<Content: View>: View {
     }
 
     private func handleDayPlaybackCoverChange(_ isCovered: Bool) {
-        guard dayPlaybackDate != nil, isCovered != isDayPlaybackCoveredByUI else { return }
-        isDayPlaybackCoveredByUI = isCovered
+        guard dayPlaybackDate != nil else { return }
         if isCovered {
             mapCameraTransitionTask?.cancel()
             dayPlaybackRouteFramingTask?.cancel()
@@ -1102,7 +1235,7 @@ struct TimelineScene<Content: View>: View {
         frameIndex: Int? = nil,
         preferredRegion: MKCoordinateRegion? = nil
     ) -> Bool {
-        guard followsDayPlayback else { return false }
+        guard followsDayPlayback, !isShowingActivityPlaybackOverview else { return false }
         let index = frameIndex ?? dayPlaybackFrameIndex
         guard dayPlayback.frames.indices.contains(index) else { return false }
         let frame = dayPlayback.frames[index]
@@ -1281,7 +1414,7 @@ struct TimelineScene<Content: View>: View {
             ZStack(alignment: .bottom) {
                 mapContent
                 if isPreparingDayPlayback {
-                    ProgressView("正在准备全天轨迹…")
+                    ProgressView("正在准备路线…")
                         .padding(.horizontal, 16)
                         .padding(.vertical, 12)
                         .background(.regularMaterial, in: Capsule())
@@ -1328,6 +1461,7 @@ struct TimelineScene<Content: View>: View {
                 )
             },
             set: { progress in
+                isShowingActivityPlaybackOverview = false
                 TimelinePlaybackScrubPipeline.seek(
                     to: progress,
                     frameCount: dayPlayback.frames.count,
@@ -1363,6 +1497,7 @@ struct TimelineScene<Content: View>: View {
         Button {
             followsDayPlayback.toggle()
             if followsDayPlayback {
+                isShowingActivityPlaybackOverview = false
                 if !isDayPlaybackFramingRoute && !isDayPlaybackFramingStop {
                     isDayPlaybackRecentering = true
                     if !animateDayPlaybackCameraToCurrentFrame() {
@@ -1400,9 +1535,9 @@ struct TimelineScene<Content: View>: View {
             isScrubbing: $isDayPlaybackControlScrubbing,
             axis: axis,
             trackSegments: dayPlayback.trackSegments,
-            progressAccessibilityLabel: String(localized: "全天轨迹播放进度"),
-            resumeAccessibilityLabel: String(localized: "继续全天轨迹"),
-            pauseAccessibilityLabel: String(localized: "暂停全天轨迹"),
+            progressAccessibilityLabel: isActivityPlayback ? String(localized: "路线动画进度") : String(localized: "全天轨迹播放进度"),
+            resumeAccessibilityLabel: isActivityPlayback ? String(localized: "继续路线动画") : String(localized: "继续全天轨迹"),
+            pauseAccessibilityLabel: isActivityPlayback ? String(localized: "暂停路线动画") : String(localized: "暂停全天轨迹"),
             onEditingChanged: { isEditing in
                 TimelinePlaybackScrubLifecycle.update(
                     isEditing: isEditing,
@@ -1436,9 +1571,8 @@ struct TimelineScene<Content: View>: View {
                 followsPlayback: followsDayPlayback,
                 videoHeader: RouteVideoHeader(title: dayPlaybackVideoTitle, notes: "")
             ),
-            accessibilityLabel: String(localized: "导出全天路线视频"),
+            accessibilityLabel: isActivityPlayback ? String(localized: "导出路线视频") : String(localized: "导出全天路线视频"),
             onRequest: { source in
-                handleDayPlaybackCoverChange(true)
                 routeVideoExportPresentation = RouteVideoExportPresentation(source: source)
             }
         )
@@ -1459,18 +1593,184 @@ struct TimelineScene<Content: View>: View {
                     dayPlaybackFollowButton
                     dayPlaybackScrubber(axis: .horizontal)
                     dayPlaybackExportButton
-                    dayPlaybackCloseButton
+                    if !isActivityPlayback { dayPlaybackCloseButton }
                 }
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
-        .dfkDetailMaterial(in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .shadow(color: .black.opacity(0.08), radius: 6, y: 2)
+        .timelineRouteControlsStyle()
     }
 
     var body: some View {
-        timelineSceneSystemEvents
+        Group {
+            if let activityDetail {
+                activitySheet(activityDetail)
+            } else {
+                timelineSceneSystemEvents
+            }
+        }
+        .onChange(of: isCoveringDayPlaybackUI) { _, isCovered in
+            handleDayPlaybackCoverChange(isCovered)
+        }
+        .task(id: "\(dayPlaybackRevision)-\(canAdvanceDayPlayback)") {
+            await TimelinePlaybackAdvancePipeline.run(
+                frameCount: { dayPlayback.frames.count },
+                frameInterval: { dayPlayback.frameInterval },
+                endPause: { dayPlayback.endPause },
+                frameIndex: { dayPlaybackFrameIndex },
+                canAdvance: { canAdvanceDayPlayback },
+                resetLoopState: {
+                    dayPlaybackFramedRouteIndex = nil
+                    dayPlaybackFramedStopIndex = nil
+                },
+                applyFrame: { index in
+                    await setDayPlaybackFrame(index)
+                }
+            )
+        }
+    }
+
+    // The sheet owns a separate map and playback session. It never starts
+    // the timeline loader or changes the presenting timeline's detent.
+    private func activitySheet(_ detail: TimelineActivityDetail) -> some View {
+        let ready = !isCoveringDayPlaybackUI && mapViewportSize.width > 1 && mapViewportSize.height > 1 &&
+            dayPlaybackControlSize.height > 1
+        return NavigationStack {
+            GeometryReader { geometry in
+                ZStack(alignment: .bottom) {
+                    if dayPlaybackDate != nil {
+                        mapContent
+                    }
+                    VStack(spacing: 10) {
+                        if dayPlaybackDate == nil || isPreparingDayPlayback {
+                            ProgressView("正在准备路线…").frame(minHeight: 48)
+                        } else if dayPlayback.frames.isEmpty {
+                            Text("暂无轨迹点").foregroundStyle(.secondary)
+                        } else {
+                            dayPlaybackControls.padding(.horizontal, 24)
+                        }
+                        activityDetailSummary(detail)
+                            .timelineRouteSummaryStyle()
+                    }
+                    .background {
+                        GeometryReader { panel in
+                            Color.clear.onChange(of: panel.size, initial: true) { _, size in
+                                dayPlaybackControlSize = size
+                            }
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                .onChange(of: geometry.size, initial: true) { _, size in
+                    mapViewportSize = size
+                }
+            }
+            .modifier(TimelineRouteDetailToolbar(title: "出行详情"))
+            .routeVideoExportSheet(item: $routeVideoExportPresentation)
+            .sheet(item: $activityDetailEditor) { draft in
+                TimelineLifeEventEditSheet(draft: draft) { correction in
+                    try await saveActivityDetail(correction, draft: draft, detail: detail)
+                }
+                .id(draft.id)
+            }
+            .alert("无法保存出行修改", isPresented: $activityDetailSaveFailed) {
+                Button("好", role: .cancel) {}
+            } message: {
+                Text("现有修改没有被覆盖。")
+            }
+        }
+        .task(id: ready) {
+            guard ready, dayPlaybackDate == nil, !isPreparingDayPlayback else { return }
+            startDayPlayback(for: detail.date)
+        }
+        .onChange(of: accessibilityReduceMotion) { _, reducesMotion in
+            guard reducesMotion, dayPlaybackDate != nil, !isPreparingDayPlayback,
+                  !dayPlayback.frames.isEmpty else { return }
+            isDayPlaybackPaused = true
+            dayPlaybackRevision &+= 1
+            dayPlaybackScrubFrameTask?.cancel()
+            clearDayPlaybackControlScrubCameraWork()
+            dayPlaybackFramedRouteIndex = nil
+            dayPlaybackFramedStopIndex = nil
+            let endIndex = TimelinePlaybackMotionPolicy.initialDetailFrameIndex(
+                frameCount: dayPlayback.frames.count,
+                reduceMotionEnabled: true
+            )
+            dayPlaybackScrubFrameTask = Task { @MainActor in
+                let overviewRect = await activityPlaybackOverviewRect(for: dayPlayback)
+                guard !Task.isCancelled else { return }
+                isShowingActivityPlaybackOverview = overviewRect != nil
+                if let overviewRect {
+                    applyActivityPlaybackOverview(overviewRect, animated: true)
+                }
+                await setDayPlaybackFrame(endIndex, framesSegmentCamera: !isShowingActivityPlaybackOverview)
+            }
+        }
+        .onDisappear { stopDayPlayback() }
+    }
+
+    private func saveActivityDetail(_ correction: LifeEventCorrection, draft: TimelineLifeEventEditDraft,
+                                    detail: TimelineActivityDetail) async throws {
+        let updated = try await detail.onSave(correction, draft)
+        activityDetailUpdatedDraft = updated
+        dayPlaybackVideoTitle = detail.displayedTitle(for: updated)
+    }
+
+    private func activityDetailSummary(_ detail: TimelineActivityDetail) -> some View {
+        let draft = activityDetailUpdatedDraft ?? detail.editDraft
+        let type = detail.displayedType(for: draft)
+        let tint = type.flatMap { detail.typeColors[$0.id] }.flatMap { Color(hex: $0) } ?? .dfkAccent
+        return HStack(alignment: .center, spacing: 12) {
+            Button {
+                activityDetailTypePicker = ActivityPickerPresentation(
+                    selectedValue: draft.correction?.activityID?.uuidString,
+                    suggestedItems: [], allItems: draft.activityTypes
+                )
+            } label: {
+                TimelineFootprintMarker(icon: type?.icon ?? detail.fallbackIcon, tint: tint, size: 48)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("选择活动类型")
+            .disabled(isSavingActivityDetailType)
+            .popover(item: $activityDetailTypePicker) { presentation in
+                StableActivityPickerPopover(
+                    selectedValue: presentation.selectedValue,
+                    suggestedItems: presentation.suggestedItems,
+                    allItems: presentation.allItems,
+                    onSelect: { selectedID in
+                        activityDetailTypePicker = nil
+                        guard selectedID != draft.correction?.activityID else { return }
+                        isSavingActivityDetailType = true
+                        Task { @MainActor in
+                            defer { isSavingActivityDetailType = false }
+                            do {
+                                let correction = LifeEventCorrection(title: draft.correction?.title ?? "", activityID: selectedID)
+                                try await saveActivityDetail(correction, draft: draft, detail: detail)
+                            } catch {
+                                activityDetailSaveFailed = true
+                            }
+                        }
+                    }, clearTitle: "自动", clearIcon: "sparkles"
+                )
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(detail.displayedTitle(for: draft)).font(.headline)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Button { activityDetailEditor = draft } label: {
+                        Image(systemName: "pencil")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                            .frame(minWidth: 44, minHeight: 36)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("编辑出行")
+                    .disabled(isSavingActivityDetailType)
+                }
+                Text(detail.summary).font(.subheadline).foregroundStyle(.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var timelineSceneLifecycle: AnyView {
@@ -1500,22 +1800,6 @@ struct TimelineScene<Content: View>: View {
     private var timelineScenePlaybackEvents: AnyView {
         AnyView(
             timelineSceneLifecycle
-                .task(id: "\(dayPlaybackRevision)-\(canAdvanceDayPlayback)") {
-                    await TimelinePlaybackAdvancePipeline.run(
-                        frameCount: { dayPlayback.frames.count },
-                        frameInterval: { dayPlayback.frameInterval },
-                        endPause: { dayPlayback.endPause },
-                        frameIndex: { dayPlaybackFrameIndex },
-                        canAdvance: { canAdvanceDayPlayback },
-                        resetLoopState: {
-                            dayPlaybackFramedRouteIndex = nil
-                            dayPlaybackFramedStopIndex = nil
-                        },
-                        applyFrame: { index in
-                            await setDayPlaybackFrame(index)
-                        }
-                    )
-                }
                 .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name("FootprintDataChanged")), perform: handleFootprintDataChanged)
                 .onChange(of: selectedFootprint?.footprintID) { _, _ in
                     if selectedFootprint != nil { stopDayPlayback() }
@@ -1548,9 +1832,6 @@ struct TimelineScene<Content: View>: View {
                         stopDayPlayback(restoresTimelineDetent: false)
                     }
                     handleTimelineDetentChange(oldValue: oldValue, newValue: newValue)
-                }
-                .onChange(of: isCoveringDayPlaybackUI) { _, isCovered in
-                    handleDayPlaybackCoverChange(isCovered)
                 }
         )
     }
@@ -2407,9 +2688,13 @@ struct TimelineScene<Content: View>: View {
         var playbackTransports: [Transport] = []
         playbackInputs.reserveCapacity(chronologicalOrder.count)
         playbackTransports.reserveCapacity(snapshot.transports.count)
+        let eventRows = makeEventRows(from: snapshot, allPlaces: allPlaces, allActivities: allActivities, grouping: grouping)
+        var activityPlayback: [String: TimelineActivityPlaybackPlan] = [:]
         for index in chronologicalOrder {
+            let memberID: String
             switch entries[index] {
             case .footprint(let footprint, let coordinates):
+                memberID = footprint.footprintID.uuidString
                 guard !coordinates.isEmpty else { continue }
                 let latitude = coordinates.reduce(0) { $0 + $1.latitude } / Double(coordinates.count)
                 let longitude = coordinates.reduce(0) { $0 + $1.longitude } / Double(coordinates.count)
@@ -2427,11 +2712,19 @@ struct TimelineScene<Content: View>: View {
                     startTime: footprint.startTime
                 ))
             case .transport(let transport):
+                memberID = transport.id.uuidString
                 playbackInputs.append(DayRoutePlaybackInput(
                     kind: .transport(transport),
                     startTime: transport.startTime
                 ))
                 playbackTransports.append(transport)
+            }
+            if let eventID = eventRows[memberID]?.event.id, let input = playbackInputs.last {
+                activityPlayback[eventID, default: .init()].indices.append(index)
+                activityPlayback[eventID]?.inputs.append(input)
+                if case .transport(let transport) = input.kind {
+                    activityPlayback[eventID]?.transports.append(transport)
+                }
             }
         }
 
@@ -2442,7 +2735,8 @@ struct TimelineScene<Content: View>: View {
             cityNames: cityNames,
             playbackInputs: playbackInputs,
             playbackTransports: playbackTransports,
-            eventRows: makeEventRows(from: snapshot, allPlaces: allPlaces, allActivities: allActivities, grouping: grouping),
+            activityPlayback: activityPlayback,
+            eventRows: eventRows,
             groupingCandidates: chronologicalOrder.map { index in
                 switch entries[index] {
                 case .footprint(let footprint, _):
@@ -2491,7 +2785,7 @@ struct TimelineScene<Content: View>: View {
                 longitude: row.coordinates.isEmpty ? 0 : row.coordinates.reduce(0) { $0 + $1.lon } / Double(row.coordinates.count)
             )
             let confirmedPlace = place.map { $0.isUserDefined || $0.isPriority } ?? false
-            let coordinate = confirmedPlace && row.coordinates.isEmpty
+            let coordinate = row.coordinates.isEmpty
                 ? (place.map { LifeEventCoordinate(latitude: $0.latitude, longitude: $0.longitude) } ?? loc)
                 : loc
             return LifeEventSegment(
@@ -2555,7 +2849,7 @@ struct TimelineScene<Content: View>: View {
             let preview = event.memberIDs.compactMap { previewByID[$0] }
             for (index, id) in event.memberIDs.enumerated() {
                 result[id] = TimelineEventRow(event: event, allMemberIDs: ids, isFirst: index == 0,
-                                              isLast: index == event.memberIDs.count - 1, previewItems: index == 0 ? preview : [])
+                                              previewItems: index == 0 ? preview : [])
             }
         }
         return result
@@ -2611,6 +2905,9 @@ struct TimelineScene<Content: View>: View {
             cityNames: plan.cityNames,
             playbackInputs: plan.playbackInputs,
             playbackTransports: plan.playbackTransports,
+            activityPlayback: plan.activityPlayback.mapValues { activity in
+                TimelineActivityPlayback(items: activity.indices.map { items[$0] }, plan: activity)
+            },
             eventRows: plan.eventRows,
             groupingCandidates: plan.groupingCandidates
         )
@@ -3471,6 +3768,18 @@ struct TimelineScene<Content: View>: View {
 }
 
 
+private extension TimelineScene where Content == EmptyView {
+    init(activity: TimelineActivityDetail) {
+        self.init(
+            initialDate: activity.date, isActive: true, isSideBySide: false,
+            activeTimelineDate: .constant(activity.date), timelineDetent: .constant(.large),
+            selectedTransport: .constant(nil), returnToNowRequest: 0,
+            openDashboard: {}, onRequestRecords: {}, onPlaybackStateChanged: { _ in },
+            activityDetail: activity
+        ) { _, _ in EmptyView() }
+    }
+}
+
 private struct TimelineView: View {
     private enum ScrollTarget: Hashable {
         case date(Date)
@@ -3532,8 +3841,6 @@ private struct TimelineView: View {
     @State private var importantPlaceDraft: ImportantPlaceDraft?
     @State private var sharePayload: DFKShareCardPayload?
     @State private var showingTimelineShareRangePicker = false
-    @AppStorage(TimelineActivitySettings.key) private var showsLifeEvents = TimelineActivitySettings.enabledByDefault
-    @State private var expandedLifeEventID: String?
     @State private var lifeEventCorrections: [String: LifeEventCorrection] = [:]
     @State private var lifeEventEditDraft: TimelineLifeEventEditDraft?
     @State private var lifeEventSelectionDraft: TimelineLifeEventSelectionDraft?
@@ -3582,12 +3889,14 @@ private struct TimelineView: View {
     let visibleMapContentChanged: (TimelineVisibleMapContent) -> Void
     let onActivityGroupingChanged: (Date) async -> Void
     let onPlayDay: (Date) -> Void
+    @State private var selectedActivity: TimelineActivityDetail?
     let onCoveringPresentationChanged: (Bool) -> Void
     let isActive: Bool
     /// Starts the shared photo import flow here, without leaving Records.
     @State private var isPhotoImportRequested = false
     @Binding var selectedMapPhotoAssetID: String?
     @State private var selectedMapPhotoAssetIDs: [String] = []
+    @State private var selectedMapPhotoContexts: [PhotoViewerContext] = []
 
     private var isCollapsed: Bool {
         !isSideBySide && timelineDetent == .height(collapsedTimelineDetentHeight)
@@ -3599,7 +3908,7 @@ private struct TimelineView: View {
             isShowingCalendar ||
             footprintPendingSplit != nil ||
             transportPendingSplit != nil ||
-            selectedTransport != nil ||
+            selectedTransport != nil || selectedActivity != nil ||
             routeVideoExportPresentation != nil ||
             sharePayload != nil ||
             showingTimelineShareRangePicker ||
@@ -3730,12 +4039,6 @@ private struct TimelineView: View {
         .onAppear {
             onCoveringPresentationChanged(hasCoveringPresentation)
         }
-        .onChange(of: showsLifeEvents) { _, _ in
-            expandedLifeEventID = nil
-            mapFollowsVisibleContent = false
-            latestVisibleMapContent = .init()
-            visibleMapContentChanged(.init())
-        }
         .onChange(of: hasCoveringPresentation) { _, isPresented in
             onCoveringPresentationChanged(isPresented)
         }
@@ -3768,15 +4071,7 @@ private struct TimelineView: View {
                     }
                     .sheet(item: $lifeEventEditDraft) { draft in
                         TimelineLifeEventEditSheet(draft: draft) { correction in
-                            let result = try await LifeEventCorrectionStore.shared.save(
-                                correction, for: draft.id, on: draft.date, eventID: draft.eventID,
-                                members: draft.memberIDs, wasManual: draft.wasManual
-                            )
-                            lifeEventCorrections = result.corrections
-                            if let groupID = result.groupID {
-                                if expandedLifeEventID == draft.eventID { expandedLifeEventID = groupID }
-                                await onActivityGroupingChanged(draft.date)
-                            }
+                            _ = try await saveLifeEventCorrection(correction, draft: draft)
                         }
                         .id(draft.id)
                     }
@@ -3792,10 +4087,9 @@ private struct TimelineView: View {
                                 for: draft.date, change: change, timeline: draft.groupingCandidates
                             )
                             await onActivityGroupingChanged(draft.date)
-                            expandedLifeEventID = nil
                         }
                     }
-                    .alert("无法更新活动", isPresented: Binding(
+                    .alert("无法更新出行组合", isPresented: Binding(
                         get: { lifeEventGroupingError != nil },
                         set: { if !$0 { lifeEventGroupingError = nil } }
                     )) {
@@ -3809,6 +4103,10 @@ private struct TimelineView: View {
                     }
                     .sheet(item: $transportPendingSplit, onDismiss: handleTransportSplitDismissal) { transport in
                         TransportSplitView(transport: transport)
+                    }
+                    .sheet(item: $selectedActivity) { detail in
+                        TimelineScene(activity: detail)
+                            .environment(locationManager)
                     }
                     .sheet(item: $selectedTransport) { transport in
                         TransportModalView(transport: transport) { newType in
@@ -3978,16 +4276,19 @@ private struct TimelineView: View {
         // The imported footprints reach the timeline through the existing
         // FootprintDataChanged reload that the flow posts.
         .photoImportFlow(isRequested: $isPhotoImportRequested)
-        .fullScreenCover(item: Binding(
+        .photoViewerWindow(item: Binding(
             get: { selectedMapPhotoAssetID.map { IdentifiableString(value: $0) } },
             set: {
                 selectedMapPhotoAssetID = $0?.value
-                if $0 == nil { selectedMapPhotoAssetIDs = [] }
+                if $0 == nil { selectedMapPhotoAssetIDs = []; selectedMapPhotoContexts = [] }
             }
         )) { item in
             let assetIDs = selectedMapPhotoAssetIDs.isEmpty ? [item.value] : selectedMapPhotoAssetIDs
             let currentIndex = assetIDs.firstIndex(of: item.value) ?? 0
-            PhotoFullscreenView(assetIDs: assetIDs, currentIndex: currentIndex)
+            let contexts = selectedMapPhotoContexts.isEmpty
+                ? photoViewerContexts(in: timelinesByDate[activeTimelineDate]?.chronologicalItems ?? [])
+                : selectedMapPhotoContexts
+            return PhotoFullscreenView(assetIDs: assetIDs, currentIndex: currentIndex, contexts: contexts)
         }
         .sheet(item: Binding(
             get: { isActive && !isSideBySide ? selectedFootprint : nil },
@@ -4016,7 +4317,7 @@ private struct TimelineView: View {
     @ViewBuilder
     private func mainScrollView(proxy: ScrollViewProxy, viewport: GeometryProxy) -> some View {
                         ScrollView {
-                            ScrollOffsetObserver(restorer: scrollRestorer)
+                            ScrollOffsetObserver(restorer: scrollRestorer, scrollsToTop: isActive && !isCollapsed)
                             .frame(width: 0, height: 0)
 
                             LazyVStack(alignment: .leading, spacing: 0) {
@@ -5160,19 +5461,14 @@ private struct TimelineView: View {
             ForEach(mixedItems) { mixedItem in
                 switch mixedItem {
                 case .timelineItem(let item, let index):
-                    let event = showsLifeEvents ? day?.eventRows[item.id] : nil
+                    let event = day?.eventRows[item.id]
                     if let event, event.isFirst {
-                        lifeEventRow(event, date: date) { memberID in
-                            guard let member = items.first(where: { $0.id == memberID }) else { return }
-                            openTimelineItemDetail(member)
-                        }
+                        lifeEventRow(event, date: date, items: items, day: day)
                             .background {
-                                if event.event.id != expandedLifeEventID {
-                                    timelineMapFrame(for: .collapsedActivity(event.allMemberIDs))
-                                }
+                                timelineMapFrame(for: .collapsedActivity(event.allMemberIDs))
                             }
                     }
-                    if event == nil || event?.event.id == expandedLifeEventID {
+                    if event == nil {
                         ContinuousTimelineRow(
                             item: item,
                             nextStartTime: items.indices.contains(index + 1) ? items[index + 1].startTime : nil,
@@ -5180,19 +5476,15 @@ private struct TimelineView: View {
                             allPlaces: allPlaces,
                             showsContinuation: true,
                             canMergeItem: canMergeAdjacentTimelineItem(item, at: index, in: items),
-                            onTap: { openTimelineItemDetail(item) },
-                            onSelectActivityMembers: showsLifeEvents ? {
-                                guard let day else { return }
-                                lifeEventSelectionDraft = TimelineLifeEventSelectionDraft(
-                                    date: date, items: items, groupingCandidates: day.groupingCandidates, initialID: item.id
-                                )
-                            } : nil,
+                            menuActions: timelineItemMenuActions(for: item, date: date, items: items, day: day),
                             onPhotoTap: { assetID in
                                 guard case .footprint(let footprint) = item else { return }
                                 let storedAssetIDs = footprint.photoAssetIDs
                                 let interval = DateInterval(start: footprint.startTime, end: max(footprint.startTime, footprint.endTime))
                                 Task { @MainActor in
                                     selectedMapPhotoAssetIDs = await PhotoService.shared.displayableAssetIDsAsync(storedAssetIDs, during: interval)
+                                    selectedMapPhotoContexts = [PhotoViewerContext(footprint: footprint, places: allPlaces,
+                                                                                   activities: activityTypes, assetIDs: selectedMapPhotoAssetIDs)]
                                     selectedMapPhotoAssetID = assetID
                                 }
                             },
@@ -5203,58 +5495,8 @@ private struct TimelineView: View {
                             },
                             onSetTransportType: { transport, type in
                                 updateTransport(transport, type: type)
-                            },
-                            onMerge: {
-                                switch item {
-                                case .footprint(let footprint):
-                                    requestFootprintMergeCandidate(for: footprint)
-                                case .transport(let transport):
-                                    requestTransportMergeCandidate(for: transport)
-                                }
-                            },
-                            onSplit: {
-                                switch item {
-                                case .footprint(let footprint):
-                                    footprintPendingSplit = storedFootprint(matching: footprint)
-                                case .transport(let transport):
-                                    transportPendingSplit = transport
-                                }
-                            },
-                            onToggleFavorite: {
-                                guard case .footprint(let footprint) = item else { return }
-                                toggleFavorite(for: footprint)
-                            },
-                            onSetImportantPlace: {
-                                guard case .footprint(let footprint) = item else { return }
-                                importantPlaceDraft = ImportantPlaceDraft(
-                                    coordinate: CLLocationCoordinate2D(latitude: footprint.latitude, longitude: footprint.longitude),
-                                    name: footprintDisplayTitle(for: footprint)
-                                )
-                            },
-                            onIgnore: {
-                                guard case .footprint(let footprint) = item else { return }
-                                footprintPendingIgnore = footprint
-                            },
-                            onDelete: {
-                                switch item {
-                                case .footprint(let footprint): footprintPendingDeletion = footprint
-                                case .transport(let transport): transportPendingDeletion = transport
-                                }
                             }
                         )
-                        .overlay(alignment: .bottomLeading) {
-                            if event?.isLast == true {
-                                // The activity ends on the same rail, without a
-                                // background panel or a parallel child line.
-                                Capsule()
-                                    .fill(ContinuousTimelineLayout.lineColor)
-                                    .frame(width: ContinuousTimelineLayout.eventEndCapWidth, height: 2)
-                                    .offset(x: ContinuousTimelineLayout.markerCenterX
-                                            - ContinuousTimelineLayout.eventEndCapWidth / 2)
-                                    .allowsHitTesting(false)
-                                    .accessibilityHidden(true)
-                            }
-                        }
                         .background {
                             timelineMapFrame(for: .item(item.id))
                         }
@@ -5323,10 +5565,61 @@ private struct TimelineView: View {
         }
     }
 
+    private func timelineItemMenuActions(for item: TimelineItem, date: Date, items: [TimelineItem],
+                                         day: TimelineDayContent?) -> TimelineItemMenuActions {
+        TimelineItemMenuActions(
+            onTap: { openTimelineItemDetail(item) },
+            onSelectActivityMembers: {
+                guard let day else { return }
+                lifeEventSelectionDraft = TimelineLifeEventSelectionDraft(
+                    date: date, items: items, groupingCandidates: day.groupingCandidates, initialID: item.id
+                )
+            },
+            onMerge: {
+                switch item {
+                case .footprint(let footprint):
+                    requestFootprintMergeCandidate(for: footprint)
+                case .transport(let transport):
+                    requestTransportMergeCandidate(for: transport)
+                }
+            },
+            onSplit: {
+                switch item {
+                case .footprint(let footprint):
+                    footprintPendingSplit = storedFootprint(matching: footprint)
+                case .transport(let transport):
+                    transportPendingSplit = transport
+                }
+            },
+            onToggleFavorite: {
+                guard case .footprint(let footprint) = item else { return }
+                toggleFavorite(for: footprint)
+            },
+            onSetImportantPlace: {
+                guard case .footprint(let footprint) = item else { return }
+                importantPlaceDraft = ImportantPlaceDraft(
+                    coordinate: CLLocationCoordinate2D(latitude: footprint.latitude, longitude: footprint.longitude),
+                    name: footprintDisplayTitle(for: footprint)
+                )
+            },
+            onIgnore: {
+                guard case .footprint(let footprint) = item else { return }
+                footprintPendingIgnore = footprint
+            },
+            onDelete: {
+                switch item {
+                case .footprint(let footprint): footprintPendingDeletion = footprint
+                case .transport(let transport): transportPendingDeletion = transport
+                }
+            }
+        )
+    }
+
     private func lifeEventRow(_ row: TimelineEventRow, date: Date,
-                              onMemberTap: @escaping (String) -> Void) -> some View {
+                              items: [TimelineItem], day: TimelineDayContent?) -> some View {
         let event = row.event
-        let expanded = expandedLifeEventID == event.id
+        let duration = event.elapsedSeconds.formattedTimelineDuration
+        let summary = event.distanceMeters.map { "\(duration) · \($0.formattedTimelineDistance)" } ?? duration
         let start = Date(timeIntervalSince1970: event.start)
         let correction = lifeEventCorrections[lifeEventEditKey(for: event)]
         let editedType = correction?.activityID.flatMap { id in activityTypes.first { $0.id == id } }
@@ -5355,12 +5648,18 @@ private struct TimelineView: View {
 
             VStack(alignment: .leading, spacing: 8) {
                 Button {
-                    withAnimation(.easeInOut(duration: 0.22)) {
-                        expandedLifeEventID = expanded ? nil : event.id
-                    }
-                    // Let the settled row frames select either the activity's
-                    // full route or the expanded children currently on screen.
-                    mapFollowsVisibleContent = true
+                    let playback = timelinesByDate[date]?.activityPlayback[event.id]
+                    selectedActivity = TimelineActivityDetail(
+                        id: event.id, date: date, title: title, summary: summary,
+                        playback: playback ?? TimelineActivityPlayback(items: [], plan: .init()),
+                        editDraft: lifeEventEditSnapshot(event, on: date),
+                        inferredTypeID: event.inferredActivityTypeID,
+                        fallbackIcon: fallbackIcon,
+                        typeColors: Dictionary(uniqueKeysWithValues: activityTypes.map { ($0.id, $0.colorHex) }),
+                        onSave: { correction, draft in
+                            try await saveLifeEventCorrection(correction, draft: draft)
+                        }
+                    )
                 } label: {
                     VStack(alignment: .leading, spacing: 5) {
                         HStack(alignment: .firstTextBaseline, spacing: 10) {
@@ -5370,29 +5669,22 @@ private struct TimelineView: View {
                                 .lineLimit(2)
                                 .fixedSize(horizontal: false, vertical: true)
                             Spacer(minLength: 0)
-                            Image(systemName: expanded ? "chevron.down" : "chevron.right")
-                                .font(.body.weight(.semibold))
-                                .foregroundStyle(.secondary)
-                                .accessibilityHidden(true)
                         }
-                        if !expanded {
-                            let duration = event.elapsedSeconds.formattedTimelineDuration
-                            Text(event.distanceMeters.map { "\(duration) · \($0.formattedTimelineDistance)" } ?? duration)
-                                .font(ContinuousTimelineLayout.detailFont)
-                                .foregroundStyle(.secondary)
-                        }
+                        Text(summary)
+                            .font(ContinuousTimelineLayout.detailFont)
+                            .foregroundStyle(.secondary)
                     }
                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .topLeading)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityValue(expanded ? Text("已展开") : Text("已折叠"))
+                .accessibilityHint(Text("出行详情"))
                 .accessibilityIdentifier("life-event-\(event.id)")
                 .contextMenu {
                     Button {
                         showLifeEventEditor(event, on: date)
                     } label: {
-                        Label("编辑活动", systemImage: "pencil")
+                        Label("编辑出行", systemImage: "pencil")
                     }
                     if event.memberIDs.count >= 2 {
                         Button {
@@ -5402,40 +5694,47 @@ private struct TimelineView: View {
                                 initialID: first, splitEvent: row
                             )
                         } label: {
-                            Label("拆成多个活动", systemImage: "scissors")
+                            Label("拆成多次出行", systemImage: "scissors")
                         }
                         .disabled(isUpdatingLifeEventGrouping)
                     }
                     Button {
                         ungroupActivity(row, on: date)
                     } label: {
-                        Label("取消分组", systemImage: "rectangle.stack.badge.minus")
+                        Label("取消出行组合", systemImage: "rectangle.stack.badge.minus")
                     }
                     .disabled(isUpdatingLifeEventGrouping)
                 }
 
-                if !expanded && !row.previewItems.isEmpty {
-                    TimelineEventPreviewStrip(items: row.previewItems, onMemberTap: onMemberTap)
+                if !row.previewItems.isEmpty {
+                    TimelineEventPreviewStrip(items: row.previewItems, onMemberTap: { memberID in
+                        guard let member = items.first(where: { $0.id == memberID }) else { return }
+                        openTimelineItemDetail(member)
+                    }, memberMenu: { memberID in
+                        if let index = items.firstIndex(where: { $0.id == memberID }) {
+                            let member = items[index]
+                            timelineItemContextMenu(
+                                item: member, allPlaces: allPlaces,
+                                canMergeItem: canMergeAdjacentTimelineItem(member, at: index, in: items),
+                                actions: timelineItemMenuActions(for: member, date: date, items: items, day: day)
+                            )
+                        }
+                    })
                 }
 
-                if !expanded && !event.photoAssetIDs.isEmpty {
+                if !event.photoAssetIDs.isEmpty {
                     TimelinePhotoGrid(
                         assetIDs: event.photoAssetIDs,
-                        onPhotoTap: { openLifeEventPhoto($0, in: event) },
+                        onPhotoTap: { openLifeEventPhoto($0, in: event, items: items) },
                         onOverflowTap: {
-                            if let first = event.photoAssetIDs.first { openLifeEventPhoto(first, in: event) }
+                            if let first = event.photoAssetIDs.first { openLifeEventPhoto(first, in: event, items: items) }
                         }
                     )
                 }
             }
             .padding(.bottom, ContinuousTimelineLayout.minItemSpacing)
         }
-        // Expanded children keep their own time spacing; photos can extend a
-        // collapsed row naturally, as they already do within a raw footprint.
-        .frame(minHeight: expanded
-               ? ContinuousTimelineLayout.minimumRowHeight
-               : ContinuousTimelineLayout.rowHeight(elapsed: event.elapsedSeconds),
-               alignment: .top)
+        .frame(minHeight: ContinuousTimelineLayout.rowHeight(elapsed: event.elapsedSeconds), alignment: .top)
     }
 
     private func ungroupActivity(_ row: TimelineEventRow, on date: Date) {
@@ -5445,7 +5744,6 @@ private struct TimelineView: View {
             defer { isUpdatingLifeEventGrouping = false }
             do {
                 try await LifeEventCorrectionStore.shared.updateGrouping(for: date, change: .ungroup(row.allMemberIDs))
-                if expandedLifeEventID == row.event.id { expandedLifeEventID = nil }
                 await onActivityGroupingChanged(date)
             } catch {
                 lifeEventGroupingError = error.localizedDescription
@@ -5462,8 +5760,12 @@ private struct TimelineView: View {
     }
 
     private func showLifeEventEditor(_ event: LifeEventReport.Event, on date: Date) {
+        lifeEventEditDraft = lifeEventEditSnapshot(event, on: date)
+    }
+
+    private func lifeEventEditSnapshot(_ event: LifeEventReport.Event, on date: Date) -> TimelineLifeEventEditDraft {
         let key = lifeEventEditKey(for: event)
-        lifeEventEditDraft = TimelineLifeEventEditDraft(
+        return TimelineLifeEventEditDraft(
             id: key,
             date: date,
             eventID: event.id,
@@ -5477,7 +5779,34 @@ private struct TimelineView: View {
         )
     }
 
-    private func openLifeEventPhoto(_ assetID: String, in event: LifeEventReport.Event) {
+    private func saveLifeEventCorrection(_ correction: LifeEventCorrection,
+                                         draft: TimelineLifeEventEditDraft) async throws -> TimelineLifeEventEditDraft {
+        let result = try await LifeEventCorrectionStore.shared.save(
+            correction, for: draft.id, on: draft.date, eventID: draft.eventID,
+            members: draft.memberIDs, wasManual: draft.wasManual
+        )
+        lifeEventCorrections = result.corrections
+        if result.groupID != nil {
+            await onActivityGroupingChanged(draft.date)
+        }
+        let updatedID = result.groupID ?? draft.id
+        return TimelineLifeEventEditDraft(
+            id: updatedID, date: draft.date, eventID: result.groupID ?? draft.eventID,
+            memberIDs: draft.memberIDs, wasManual: draft.wasManual || result.groupID != nil,
+            suggestedTitle: draft.suggestedTitle, correction: result.corrections[updatedID],
+            activityTypes: draft.activityTypes
+        )
+    }
+
+    private func photoViewerContexts(in items: [TimelineItem]) -> [PhotoViewerContext] {
+        items.compactMap { item in
+            guard case .footprint(let footprint) = item else { return nil }
+            return PhotoViewerContext(footprint: footprint, places: allPlaces, activities: activityTypes)
+        }
+    }
+
+    private func openLifeEventPhoto(_ assetID: String, in event: LifeEventReport.Event, items: [TimelineItem]) {
+        selectedMapPhotoContexts = photoViewerContexts(in: items)
         selectedMapPhotoAssetIDs = event.photoAssetIDs
         selectedMapPhotoAssetID = assetID
     }
@@ -5611,6 +5940,7 @@ private struct TimelineView: View {
             }
         }
 
+        let requestedAt = ContinuousClock.now
         returnToTodayTask = Task { @MainActor in
             defer {
                 if generation == scrollNavigationGeneration {
@@ -5620,17 +5950,17 @@ private struct TimelineView: View {
             }
             let today = Calendar.current.startOfDay(for: Date())
             layoutViewportState.anchor = ContinuousTimelineDateAnchor(date: today, bottomOffset: 0)
-            if !currentDates.contains(today) { _ = await loadDate(today, false) }
-            for (index, delay) in [0, 90_000_000, 220_000_000, 420_000_000].enumerated() {
-                if delay > 0 {
-                    try? await Task.sleep(nanoseconds: UInt64(delay))
-                }
-                guard !Task.isCancelled, generation == scrollNavigationGeneration else { return }
-                scrollToToday(using: proxy)
-                // Later passes only correct lazy-layout drift. The first pass
-                // is already the visible destination, so it can release the
-                // map immediately instead of holding it for all retries.
-                if index == 0 { isCalendarScrollLocked = false }
+            let wasLoaded = currentDates.contains(today)
+            if !wasLoaded {
+                guard await loadDate(today, false) else { return }
+                // Let the newly inserted date become a scroll target.
+                await Task.yield()
+            }
+            guard !Task.isCancelled, generation == scrollNavigationGeneration else { return }
+            // A status-bar scroll isn't a pan. Delayed corrections can interrupt
+            // UIKit's scroll-to-top even when no drag was recorded.
+            if wasLoaded || scrollRestorer.canRestore(since: requestedAt) {
+                positionTimeline(at: today, using: proxy, animated: true)
             }
             hasCompletedInitialTimelinePositioning = true
         }
@@ -5638,6 +5968,7 @@ private struct TimelineView: View {
 
     private func scheduleInitialScrollToToday(using proxy: ScrollViewProxy) {
         initialTodayScrollTask?.cancel()
+        let requestedAt = ContinuousClock.now
         initialTodayScrollTask = Task { @MainActor in
             // The date section is a stable lazy-list target. Align the selected
             // day's bottom to the viewport bottom so startup opens at the latest
@@ -5645,27 +5976,27 @@ private struct TimelineView: View {
             for delay in [0, 220_000_000, 420_000_000] {
                 try? await Task.sleep(nanoseconds: UInt64(delay))
                 guard !Task.isCancelled else { return }
-                await positionInitialTimelineAtSelectedDateBottom(using: proxy)
+                guard scrollRestorer.canRestore(since: requestedAt) else { break }
+                positionTimeline(at: activeTimelineDate, using: proxy, animated: false)
             }
             guard !Task.isCancelled else { return }
             hasCompletedInitialTimelinePositioning = true
         }
     }
 
-    private func positionInitialTimelineAtSelectedDateBottom(using proxy: ScrollViewProxy) async {
-        let targetDate = Calendar.current.startOfDay(for: activeTimelineDate)
+    private func positionTimeline(at date: Date, using proxy: ScrollViewProxy, animated: Bool) {
+        let targetDate = Calendar.current.startOfDay(for: date)
         guard currentDates.contains(targetDate) else { return }
-
-        // Mirrors scrollToToday's target/anchor choice: when there's an ongoing stay or
-        // transport, center that card in the timeline instead of pinning it to the bottom.
-        let hasCurrentStatus = locationManager.isTracking && Calendar.current.isDateInToday(targetDate)
-
-        var transaction = Transaction()
-        transaction.disablesAnimations = true
+        let isToday = Calendar.current.isDateInToday(targetDate)
+        var transaction = Transaction(animation: animated ? .easeInOut : nil)
+        transaction.disablesAnimations = !animated
         withTransaction(transaction) {
+            // The date section is available even when its lazy rows aren't mounted.
             proxy.scrollTo(ScrollTarget.date(targetDate), anchor: .bottom)
-            if hasCurrentStatus {
+            if isToday && locationManager.isTracking {
                 proxy.scrollTo(ScrollTarget.now, anchor: .center)
+            } else if isToday && animated {
+                proxy.scrollTo(ScrollTarget.todayBottom, anchor: .bottom)
             }
         }
         applySelectedCalendarDate(targetDate)
@@ -5810,6 +6141,7 @@ private struct TimelineView: View {
     }
 
     private func restoreDateAnchorAfterExternalReload(_ anchor: ContinuousTimelineDateAnchor, using proxy: ScrollViewProxy) {
+        guard scrollRestorer.canRestore(since: anchor.capturedAt) else { return }
         externalReloadDateRestoreTask?.cancel()
         let generation = scrollNavigationGeneration
         freezesViewportDrivenUpdatesUntil = Date().addingTimeInterval(0.8)
@@ -5821,7 +6153,7 @@ private struct TimelineView: View {
                 guard !Task.isCancelled,
                       generation == scrollNavigationGeneration,
                       calendarScrollLockTarget == nil,
-                      !scrollRestorer.isUserInteracting,
+                      scrollRestorer.canRestore(since: anchor.capturedAt),
                       rawDateFrames.dates.contains(anchor.date) else { return }
 
                 if let frame = rawDateFrames.frames[anchor.date], rawDateFrames.viewportHeight > 0 {
@@ -6084,25 +6416,6 @@ private struct TimelineView: View {
             applySelectedCalendarDate(settledTarget)
             visibleDatesChanged([settledTarget])
         }
-    }
-
-    private func scrollToToday(using proxy: ScrollViewProxy, animated: Bool = true) {
-        let today = Calendar.current.startOfDay(for: Date())
-        guard currentDates.contains(today) else { return }
-        applySelectedCalendarDate(today)
-        let hasCurrentStatus = locationManager.isTracking
-        let target: ScrollTarget = hasCurrentStatus ? .now : .todayBottom
-        let anchor: UnitPoint = hasCurrentStatus ? .center : .bottom
-        if animated {
-            withAnimation(.easeInOut) {
-                proxy.scrollTo(ScrollTarget.date(today), anchor: .bottom)
-                proxy.scrollTo(target, anchor: anchor)
-            }
-        } else {
-            proxy.scrollTo(ScrollTarget.date(today), anchor: .bottom)
-            proxy.scrollTo(target, anchor: anchor)
-        }
-        applySelectedCalendarDate(today)
     }
 
     private func requestLoadEarlierDates() {
@@ -6822,6 +7135,7 @@ private struct ContinuousTimelineItemFramePreferenceKey: PreferenceKey {
 
 @MainActor
 private struct ContinuousTimelineDateAnchor {
+    let capturedAt = ContinuousClock.now
     let date: Date
     /// Row bottom relative to the viewport bottom (positive = below it).
     let bottomOffset: CGFloat
@@ -6926,6 +7240,7 @@ private struct ContinuousTimelineScrollMetrics: Equatable {
 }
 
 private struct ContinuousTimelineScrollAnchor {
+    let capturedAt = ContinuousClock.now
     let contentOffsetY: CGFloat
     let contentHeight: CGFloat
     let viewportHeight: CGFloat
@@ -6938,6 +7253,7 @@ private struct ContinuousTimelineScrollAnchor {
 
 private struct ScrollOffsetObserver: UIViewRepresentable {
     let restorer: ContinuousTimelineScrollRestorer
+    let scrollsToTop: Bool
 
     func makeCoordinator() -> Coordinator {
         Coordinator()
@@ -6952,7 +7268,7 @@ private struct ScrollOffsetObserver: UIViewRepresentable {
     func updateUIView(_ uiView: UIView, context: Context) {
         context.coordinator.restorer = restorer
         DispatchQueue.main.async {
-            context.coordinator.attachIfNeeded(from: uiView)
+            context.coordinator.attachIfNeeded(from: uiView, scrollsToTop: scrollsToTop)
         }
     }
 
@@ -6963,9 +7279,12 @@ private struct ScrollOffsetObserver: UIViewRepresentable {
         private var contentSizeObservation: NSKeyValueObservation?
         private var boundsObservation: NSKeyValueObservation?
 
-        func attachIfNeeded(from view: UIView) {
-            guard scrollView == nil else { return }
+        func attachIfNeeded(from view: UIView, scrollsToTop: Bool) {
             guard let scrollView = view.enclosingScrollView() else { return }
+            if scrollView.scrollsToTop != scrollsToTop {
+                scrollView.scrollsToTop = scrollsToTop
+            }
+            guard self.scrollView !== scrollView else { return }
 
             self.scrollView = scrollView
             restorer.attach(scrollView)
@@ -6988,7 +7307,7 @@ private final class ContinuousTimelineScrollRestorer {
     private var pendingAnchor: ContinuousTimelineScrollAnchor?
     private var pendingFallbackBottomDistance: CGFloat?
     private(set) var isRestoring = false
-    private(set) var lastUserInteractionTime = Date.distantPast
+    private var lastUserInteractionTime: ContinuousClock.Instant?
 
     var currentMetrics: ContinuousTimelineScrollMetrics? {
         guard let scrollView else { return nil }
@@ -7008,9 +7327,18 @@ private final class ContinuousTimelineScrollRestorer {
         return scrollView.isDragging || scrollView.isDecelerating || scrollView.isTracking
     }
 
+    // A drag may have already ended by the time a load or layout retry
+    // completes. Its old viewport must stay invalid even after deceleration.
+    func canRestore(since capture: ContinuousClock.Instant?) -> Bool {
+        guard !isUserInteracting else { return false }
+        guard let capture, let lastUserInteractionTime else { return true }
+        return lastUserInteractionTime <= capture
+    }
+
     func recordUserInteractionIfNeeded() {
         if isUserInteracting {
-            lastUserInteractionTime = Date()
+            lastUserInteractionTime = ContinuousClock.now
+            if isRestoring { cancelRestoration() }
         }
     }
 
@@ -7039,21 +7367,20 @@ private final class ContinuousTimelineScrollRestorer {
     /// Keep compensating for every content-size change until the caller
     /// explicitly replaces or cancels this restoration. This is used while an
     /// async prepend may publish cached and fetched rows at different times.
-    func beginContinuousRestoration(_ anchor: ContinuousTimelineScrollAnchor?, fallbackBottomDistance: CGFloat) {
+    @discardableResult
+    func beginContinuousRestoration(_ anchor: ContinuousTimelineScrollAnchor?, fallbackBottomDistance: CGFloat) -> Bool {
+        guard canRestore(since: anchor?.capturedAt) else { return false }
         restoreTask?.cancel()
         restoreTask = nil
         pendingAnchor = anchor
         pendingFallbackBottomDistance = fallbackBottomDistance
         isRestoring = true
         applyPendingBottomDistanceIfNeeded()
+        return isRestoring
     }
 
     func restore(_ anchor: ContinuousTimelineScrollAnchor?, fallbackBottomDistance: CGFloat) {
-        restoreTask?.cancel()
-        pendingAnchor = anchor
-        pendingFallbackBottomDistance = fallbackBottomDistance
-        isRestoring = true
-        applyPendingBottomDistanceIfNeeded()
+        guard beginContinuousRestoration(anchor, fallbackBottomDistance: fallbackBottomDistance) else { return }
         restoreTask = Task { @MainActor [weak self] in
             for step in 0..<18 {
                 if step > 0 {
@@ -7073,7 +7400,7 @@ private final class ContinuousTimelineScrollRestorer {
         // Scrolling changes `bounds`, which re-enters here. A restoration left
         // running (e.g. one begun on leaving the foreground) must never pin the
         // viewport against the user's finger; their scroll supersedes it.
-        if isUserInteracting {
+        guard canRestore(since: pendingAnchor?.capturedAt) else {
             cancelRestoration()
             return
         }
@@ -7153,7 +7480,6 @@ enum ContinuousTimelineLayout {
     static let footprintTitleFont: Font = .body.weight(.bold)
     static let detailFont: Font = .caption
     static let minimumRowHeight: CGFloat = 52
-    static let eventEndCapWidth: CGFloat = 10
 
     static func rowHeight(elapsed: TimeInterval) -> CGFloat {
         let minutes = max(1, elapsed / 60)
@@ -7199,6 +7525,7 @@ private struct ContinuousTimelineRail: View {
 struct TimelineFootprintMarker: View {
     let icon: String
     let tint: Color
+    var size: CGFloat = ContinuousTimelineLayout.markerSize
 
     var body: some View {
         ZStack {
@@ -7207,12 +7534,12 @@ struct TimelineFootprintMarker: View {
                 .shadow(color: .black.opacity(0.15), radius: 2, x: 0, y: 2)
             Circle()
                 .fill(LinearGradient(colors: [tint.lighter(by: 0.25), tint], startPoint: .top, endPoint: .bottom))
-                .padding(2.5)
+                .padding(2.5 * size / ContinuousTimelineLayout.markerSize)
             Image(systemName: icon)
-                .font(.system(size: 10, weight: .bold))
+                .font(.system(size: 10 * size / ContinuousTimelineLayout.markerSize, weight: .bold))
                 .foregroundStyle(.white)
         }
-        .frame(width: ContinuousTimelineLayout.markerSize, height: ContinuousTimelineLayout.markerSize)
+        .frame(width: size, height: size)
     }
 }
 
@@ -7342,45 +7669,47 @@ private struct TimelineVerticalDashedLine: View {
     }
 }
 
-private struct TimelineEventPreviewStrip: View {
+private struct TimelineEventPreviewStrip<MemberMenu: View>: View {
     let items: [TimelineEventPreviewItem]
     let onMemberTap: (String) -> Void
+    @ViewBuilder let memberMenu: (String) -> MemberMenu
     @ScaledMetric(relativeTo: .caption) private var maximumPlaceWidth: CGFloat = 168
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            LazyHStack(spacing: 6) {
-                ForEach(items) { item in
-                    Button {
-                        onMemberTap(item.id)
-                    } label: {
-                        HStack(spacing: 5) {
-                            Image(systemName: item.icon)
-                                .foregroundStyle(item.placeName == nil
-                                    ? Color.dfkAccent
-                                    : (item.activityColorHex.flatMap { Color(hex: $0) } ?? .secondary))
-                            if let placeName = item.placeName {
-                                Text(verbatim: AppLanguage.placeLabel(placeName))
-                                    .foregroundStyle(.primary)
-                                    .lineLimit(1)
-                                    .frame(maxWidth: maximumPlaceWidth)
-                            }
+        FlowLayout(spacing: 6, verticalSpacing: 0) {
+            ForEach(items) { item in
+                Button {
+                    onMemberTap(item.id)
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: item.icon)
+                            .foregroundStyle(item.placeName == nil
+                                ? Color.dfkAccent
+                                : (item.activityColorHex.flatMap { Color(hex: $0) } ?? .secondary))
+                        if let placeName = item.placeName {
+                            Text(verbatim: AppLanguage.placeLabel(placeName))
+                                .foregroundStyle(.primary)
+                                .lineLimit(1)
+                                .frame(maxWidth: maximumPlaceWidth)
                         }
-                        .font(.caption.weight(.medium))
-                        .fixedSize(horizontal: true, vertical: false)
-                        .padding(.horizontal, item.placeName == nil ? 8 : 9)
-                        .padding(.vertical, 5)
-                        .frame(minWidth: 30, minHeight: 28)
-                        .background(Color(uiColor: .tertiarySystemFill), in: Capsule())
-                        .frame(minWidth: 44, minHeight: 44)
-                        .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(Text(verbatim: item.accessibilityName))
-                    .accessibilityIdentifier("life-event-member-\(item.id)")
+                    .font(.caption.weight(.medium))
+                    .fixedSize(horizontal: true, vertical: false)
+                    .padding(.horizontal, item.placeName == nil ? 8 : 9)
+                    .padding(.vertical, 5)
+                    .frame(minWidth: 30, minHeight: 28)
+                    .background(Color(uiColor: .tertiarySystemFill), in: Capsule())
+                    .frame(minWidth: 44)
+                    .padding(.vertical, 3)
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(verbatim: item.accessibilityName))
+                .accessibilityIdentifier("life-event-member-\(item.id)")
+                .contextMenu { memberMenu(item.id) }
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityIdentifier("life-event-preview")
     }
 }
@@ -7421,25 +7750,25 @@ private struct TimelineLifeEventSelectionSheet: View {
                     } footer: {
                         if draft.splitEvent != nil {
                             if selection.isEmpty {
-                                Text("勾选从哪条记录另起一个活动，可以选多处。")
+                                Text("勾选从哪条记录开始新的出行，可以选多处。")
                             } else {
-                                Text(String(localized: "将拆成 \(String(describing: selection.count + 1)) 个活动。"))
+                                Text(String(localized: "将拆成 \(String(describing: selection.count + 1)) 次出行。"))
                             }
                         } else {
-                            Text("选择同一天的连续足迹。中间的交通会一并纳入，也可选上首尾的交通。")
+                            Text("选择同一天的连续记录。起止之间的足迹需要全部选中，中间的交通会自动纳入。")
                         }
                     }
                 }
                 .onAppear { proxy.scrollTo(draft.initialID, anchor: .center) }
             }
-            .navigationTitle(draft.splitEvent == nil ? String(localized: "合为活动") : String(localized: "拆成多个活动"))
+            .navigationTitle(draft.splitEvent == nil ? String(localized: "出行组合") : String(localized: "拆成多次出行"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("取消") { dismiss() }.disabled(isSaving)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(draft.splitEvent == nil ? String(localized: "合为活动") : String(localized: "拆分")) {
+                    Button(draft.splitEvent == nil ? String(localized: "出行组合") : String(localized: "拆分")) {
                         isSaving = true
                         Task { @MainActor in
                             defer { isSaving = false }
@@ -7456,7 +7785,7 @@ private struct TimelineLifeEventSelectionSheet: View {
             }
             .disabled(isSaving)
             .interactiveDismissDisabled(isSaving)
-            .alert("无法更新活动", isPresented: Binding(
+            .alert("无法更新出行组合", isPresented: Binding(
                 get: { errorText != nil }, set: { if !$0 { errorText = nil } }
             )) {
                 Button("好", role: .cancel) { errorText = nil }
@@ -7481,7 +7810,7 @@ private struct TimelineLifeEventSelectionSheet: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Label(title, systemImage: icon).foregroundStyle(.primary)
                     if isSplit && (isFirst || isSelected) {
-                        Text(isFirst ? String(localized: "第一个活动从这里开始") : String(localized: "从这里另起活动"))
+                        Text(isFirst ? String(localized: "第一次出行从这里开始") : String(localized: "从这里开始新的出行"))
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 }
@@ -7512,6 +7841,7 @@ private struct TimelineLifeEventEditSheet: View {
     let onSave: (LifeEventCorrection) async throws -> Void
     @State private var title: String
     @State private var activityID: UUID?
+    @FocusState private var titleFocused: Bool
     @State private var saving = false
     @State private var failed = false
 
@@ -7534,6 +7864,7 @@ private struct TimelineLifeEventEditSheet: View {
                     TextField(selectedActivity.map {
                         LifeEventEngine.outingTitle($0.displayName, chinese: AppLanguage.identifier.hasPrefix("zh"))
                     } ?? draft.suggestedTitle, text: $title)
+                        .focused($titleFocused)
                         .accessibilityLabel("标题")
                 } header: {
                     Text("标题")
@@ -7578,7 +7909,11 @@ private struct TimelineLifeEventEditSheet: View {
                 }
             }
             .disabled(saving)
-            .navigationTitle("编辑活动")
+            .background {
+                OneShotAppearanceObserver { titleFocused = true }
+                    .frame(width: 0, height: 0)
+            }
+            .navigationTitle("编辑出行")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -7601,13 +7936,111 @@ private struct TimelineLifeEventEditSheet: View {
                     .disabled(saving)
                 }
             }
-            .alert("无法保存活动修改", isPresented: $failed) {
+            .alert("无法保存出行修改", isPresented: $failed) {
                 Button("好", role: .cancel) {}
             } message: {
                 Text("现有修改没有被覆盖。")
             }
         }
         .interactiveDismissDisabled(saving)
+    }
+}
+
+private struct TimelineItemMenuActions {
+    let onTap: () -> Void
+    let onSelectActivityMembers: (() -> Void)?
+    let onMerge: () -> Void
+    let onSplit: () -> Void
+    let onToggleFavorite: () -> Void
+    let onSetImportantPlace: () -> Void
+    let onIgnore: () -> Void
+    let onDelete: () -> Void
+}
+
+@ViewBuilder
+private func timelineItemContextMenu(item: TimelineItem, allPlaces: [Place], canMergeItem: Bool,
+                                     actions: TimelineItemMenuActions) -> some View {
+    if case .footprint(let footprint) = item {
+        Button {
+            actions.onToggleFavorite()
+        } label: {
+            Label(footprint.isHighlight == true ? String(localized: "取消收藏") : String(localized: "收藏"), systemImage: footprint.isHighlight == true ? "star.slash" : "star.fill")
+        }
+
+        if !allPlaces.contains(where: { place in
+            guard place.isUserDefined else { return false }
+            if place.placeID == footprint.placeID { return true }
+            let address = (footprint.address ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            return !address.isEmpty && (
+                place.name.trimmingCharacters(in: .whitespacesAndNewlines) == address ||
+                place.address?.trimmingCharacters(in: .whitespacesAndNewlines) == address
+            )
+        }) {
+            Button(action: actions.onSetImportantPlace) {
+                Label("设为重要地点", systemImage: "mappin.and.ellipse")
+            }
+        }
+
+        Divider()
+    }
+
+    if let onSelectActivityMembers = actions.onSelectActivityMembers {
+        Button(action: onSelectActivityMembers) {
+            Label("多选并组合出行", systemImage: "checkmark.circle")
+        }
+        Divider()
+    }
+    if case .footprint = item {
+        if canMergeItem {
+            Button {
+                actions.onMerge()
+            } label: {
+                Label("合并相邻足迹", systemImage: "arrow.triangle.merge")
+            }
+            Divider()
+        }
+
+        Button {
+            actions.onSplit()
+        } label: {
+            Label("拆分足迹", systemImage: "slider.horizontal.below.square.filled.and.square")
+        }
+    } else if case .transport = item, canMergeItem {
+        Button {
+            actions.onMerge()
+        } label: {
+            Label("合并相邻交通", systemImage: "arrow.triangle.merge")
+        }
+    }
+
+    if case .transport = item {
+        Button {
+            actions.onSplit()
+        } label: {
+            Label("拆分交通", systemImage: "slider.horizontal.below.square.filled.and.square")
+        }
+    }
+
+    Button {
+        actions.onTap()
+    } label: {
+        Label("编辑", systemImage: "pencil")
+    }
+
+    Divider()
+
+    if case .footprint = item {
+        Button {
+            actions.onIgnore()
+        } label: {
+            Label("忽略地点", systemImage: "mappin.slash")
+        }
+    }
+
+    Button(role: .destructive) {
+        actions.onDelete()
+    } label: {
+        Label("删除", systemImage: "trash")
     }
 }
 
@@ -7623,17 +8056,10 @@ private struct ContinuousTimelineRow: View {
     let allPlaces: [Place]
     let showsContinuation: Bool
     let canMergeItem: Bool
-    let onTap: () -> Void
-    let onSelectActivityMembers: (() -> Void)?
+    let menuActions: TimelineItemMenuActions
     let onPhotoTap: (String) -> Void
     let onShowAllPhotos: () -> Void
     let onSetTransportType: (Transport, TransportType) -> Void
-    let onMerge: () -> Void
-    let onSplit: () -> Void
-    let onToggleFavorite: () -> Void
-    let onSetImportantPlace: () -> Void
-    let onIgnore: () -> Void
-    let onDelete: () -> Void
     @State private var isResolvingUnknownPlace = false
     @State private var isPlaceTitleBreathing = false
     @State private var activityPickerPresentation: ActivityPickerPresentation?
@@ -7698,7 +8124,7 @@ private struct ContinuousTimelineRow: View {
                             .lineLimit(1)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .contentShape(Rectangle())
-                            .onTapGesture(perform: onTap)
+                            .onTapGesture(perform: menuActions.onTap)
                         DashboardSummaryInfo(transport: transport)
                     }
                     .frame(height: markerSize, alignment: .center)
@@ -7725,7 +8151,7 @@ private struct ContinuousTimelineRow: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
-                    .onTapGesture(perform: onTap)
+                    .onTapGesture(perform: menuActions.onTap)
                 }
 
                 if !timelinePhotoAssetIDs.isEmpty {
@@ -7775,88 +8201,7 @@ private struct ContinuousTimelineRow: View {
             }
         }
         .contextMenu {
-            if case .footprint(let footprint) = item {
-                Button {
-                    onToggleFavorite()
-                } label: {
-                    Label(footprint.isHighlight == true ? String(localized: "取消收藏") : String(localized: "收藏"), systemImage: footprint.isHighlight == true ? "star.slash" : "star.fill")
-                }
-
-                if !allPlaces.contains(where: { place in
-                    guard place.isUserDefined else { return false }
-                    if place.placeID == footprint.placeID { return true }
-                    let address = (footprint.address ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-                    return !address.isEmpty && (
-                        place.name.trimmingCharacters(in: .whitespacesAndNewlines) == address ||
-                        place.address?.trimmingCharacters(in: .whitespacesAndNewlines) == address
-                    )
-                }) {
-                    Button(action: onSetImportantPlace) {
-                        Label("设为重要地点", systemImage: "mappin.and.ellipse")
-                    }
-                }
-
-                Divider()
-            }
-
-            if case .footprint = item {
-                if let onSelectActivityMembers {
-                    Button(action: onSelectActivityMembers) {
-                        Label("多选并合为活动", systemImage: "checkmark.circle")
-                    }
-                    Divider()
-                }
-                if canMergeItem {
-                    Button {
-                        onMerge()
-                    } label: {
-                        Label("合并相邻足迹", systemImage: "arrow.triangle.merge")
-                    }
-                    Divider()
-                }
-
-                Button {
-                    onSplit()
-                } label: {
-                    Label("拆分足迹", systemImage: "slider.horizontal.below.square.filled.and.square")
-                }
-            } else if case .transport = item, canMergeItem {
-                Button {
-                    onMerge()
-                } label: {
-                    Label("合并相邻交通", systemImage: "arrow.triangle.merge")
-                }
-            }
-
-            if case .transport = item {
-                Button {
-                    onSplit()
-                } label: {
-                    Label("拆分交通", systemImage: "slider.horizontal.below.square.filled.and.square")
-                }
-            }
-
-            Button {
-                onTap()
-            } label: {
-                Label("编辑", systemImage: "pencil")
-            }
-
-            Divider()
-
-            if case .footprint = item {
-                Button {
-                    onIgnore()
-                } label: {
-                    Label("忽略地点", systemImage: "mappin.slash")
-                }
-            }
-
-            Button(role: .destructive) {
-                onDelete()
-            } label: {
-                Label("删除", systemImage: "trash")
-            }
+            timelineItemContextMenu(item: item, allPlaces: allPlaces, canMergeItem: canMergeItem, actions: menuActions)
         }
     }
 
@@ -8061,6 +8406,11 @@ struct ContinuousTimelinePhotoThumbnail: View {
                         contentMode: .fit
                     )
                     .clipped()
+            }
+        }
+        .background {
+            if assetIDs.count == 1, let id = assetIDs.first {
+                PhotoThumbnailAnchor(assetID: id, image: image)
             }
         }
         .task(id: assetIDs) {

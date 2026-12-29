@@ -29,7 +29,7 @@ struct LifeEventSegment: Codable, Equatable {
     var placeName: String? = nil
     // Explicit boundaries supplied by callers that already know them.
     var anchor: Anchor? = nil
-    // A saved or marked place is a candidate, not a boundary by itself.
+    // Optional source metadata. Matching a return only requires the stable ID.
     var confirmedPlace: Bool? = nil
     var activityName: String? = nil
     // Only true when the caller can establish that the activity is user-confirmed.
@@ -122,7 +122,7 @@ struct LifeEventGroupingEdits: Codable, Equatable, Sendable {
 
     struct InvalidSelection: LocalizedError {
         let errorDescription: String?
-        init(_ message: String) { errorDescription = message }
+        init(_ message: String) { errorDescription = Bundle.main.localizedString(forKey: message, value: message, table: nil) }
     }
 
     var groups: [Group] = []
@@ -147,7 +147,7 @@ struct LifeEventGroupingEdits: Codable, Equatable, Sendable {
             guard members.count >= 2, memberSet.count == members.count,
                   !startingAt.isEmpty, startingAt.isSubset(of: Set(members.dropFirst())),
                   currentMembers == members else {
-                throw InvalidSelection("活动的记录有变化，请重新打开后选择拆分位置。")
+                throw InvalidSelection("出行的记录有变化，请重新打开后选择拆分位置。")
             }
             var pieces: [[String]] = []
             var current: [String] = []
@@ -183,17 +183,17 @@ struct LifeEventGroupingEdits: Codable, Equatable, Sendable {
     mutating func preserveEditedEvent(id: String, members: [String], wasManual: Bool) throws -> String {
         let ids = Set(members)
         guard !members.isEmpty, ids.count == members.count, ungroupedIDs.isDisjoint(with: ids) else {
-            throw InvalidSelection("这个活动已变更，请重新打开后编辑。")
+            throw InvalidSelection("这次出行已变更，请重新打开后编辑。")
         }
         let groupID = wasManual ? id : "edited:" + id
         if let index = groups.firstIndex(where: { $0.id == groupID }) {
             guard ids.isSubset(of: Set(groups[index].memberIDs)) else {
-                throw InvalidSelection("这个活动已变更，请重新打开后编辑。")
+                throw InvalidSelection("这次出行已变更，请重新打开后编辑。")
             }
             groups[index].keepsAvailableMembers = true
         } else {
             guard !wasManual, !groups.contains(where: { !ids.isDisjoint(with: $0.memberIDs) }) else {
-                throw InvalidSelection("这个活动已变更，请重新打开后编辑。")
+                throw InvalidSelection("这次出行已变更，请重新打开后编辑。")
             }
             groups.append(Group(id: groupID, memberIDs: members, keepsAvailableMembers: true))
         }
@@ -359,7 +359,6 @@ struct LifeEventEngine {
         // trim only a verified handoff in its derived snapshot.
         let manualSourceRows = grouping.groups.isEmpty ? nil : rows
         var projectedIDs = Set<String>()
-        var verifiedArrival = [String: String]()
         for i in rows.indices.dropFirst() {
             let left = rows[i - 1], right = rows[i]
             let overlap = left.end - right.start
@@ -370,7 +369,6 @@ struct LifeEventEngine {
                 // Proven empty tail: the last actual sample and stored
                 // handoff both precede the stay. Keep the intervening time unknown.
                 rows[i - 1].end = observedEnd
-                verifiedArrival[left.id] = right.id
                 projectedIDs.insert(left.id)
             } else if overlap > policy.observedGap {
                 continue
@@ -401,42 +399,6 @@ struct LifeEventEngine {
             if row.end > (furthest?.end ?? -.infinity) { furthest = row }
         }
 
-        // A user-confirmed place becomes a round-trip boundary only if
-        // its stable ID recurs with a usable transport record in between.
-        // A one-off important destination remains a normal member.
-        var lastVisit: [String: (index: Int, leg: Int)] = [:]
-        var returns: [(from: Int, to: Int)] = []
-        var leg = 0
-        for (index, row) in rows.enumerated() where excluded[row.id] == nil {
-            if row.kind == .transport {
-                leg += 1
-            } else if row.confirmedPlace == true, let placeID = row.placeID?.nonEmpty {
-                if let previous = lastVisit[placeID], previous.leg < leg {
-                    returns.append((previous.index, index))
-                }
-                lastVisit[placeID] = (index, leg)
-            }
-        }
-        // In A → B → A → B, treating both recurring places as boundaries
-        // splits every leg. Resolve competing returns before changing any rows.
-        let candidates = Set(returns.flatMap { [$0.from, $0.to] })
-        var boundaries = Set<Int>()
-        for (from, to) in returns {
-            let endpointDuration = max(rows[from].duration, rows[to].duration)
-            let crossesBoundary = ((from + 1)..<to).contains { index in
-                guard excluded[rows[index].id] == nil else { return false }
-                return rows[index].isAnchor ||
-                    (candidates.contains(index) && rows[index].duration > endpointDuration)
-            }
-            if !crossesBoundary {
-                boundaries.insert(from)
-                boundaries.insert(to)
-            }
-        }
-        for index in boundaries where rows[index].anchor == nil {
-            rows[index].anchor = .custom
-        }
-
         var manualGroups: [Int: (indices: [Int], groupID: String)] = [:]
         var manualIndices = Set<Int>()
         var indexByID: [String: Int] = [:]
@@ -456,12 +418,49 @@ struct LifeEventEngine {
             manualIndices.formUnion(indices)
         }
 
+        // Match repeated place IDs, never display names. A return needs movement.
+        var lastVisit: [String: (index: Int, leg: Int)] = [:]
+        var returns: [(from: Int, to: Int)] = []
+        var leg = 0
+        for (index, row) in rows.enumerated() {
+            guard excluded[row.id] == nil, !manualIndices.contains(index),
+                  !grouping.ungroupedIDs.contains(row.id) else {
+                lastVisit.removeAll(keepingCapacity: true)
+                continue
+            }
+            if row.kind == .transport {
+                leg += 1
+            } else if let placeID = row.placeID?.nonEmpty {
+                if let previous = lastVisit[placeID], previous.leg < leg {
+                    returns.append((previous.index, index))
+                }
+                lastVisit[placeID] = (index, leg)
+            }
+        }
+        // A → B → B → A is one outing. For crossing returns (A → B → A → B)
+        // prefer the longer endpoint stay. Consecutive outings can share an endpoint.
+        var outer: [(from: Int, to: Int)] = []
+        for pair in returns.sorted(by: { $0.from < $1.from }) {
+            if ((pair.from + 1)..<pair.to).contains(where: { rows[$0].isAnchor }) { continue }
+            if let prior = outer.last, pair.from < prior.to {
+                guard pair.to > prior.to,
+                      max(rows[pair.from].duration, rows[pair.to].duration) >
+                      max(rows[prior.from].duration, rows[prior.to].duration) else { continue }
+                outer.removeLast()
+            }
+            outer.append(pair)
+        }
+        for (from, to) in outer {
+            if rows[from].anchor == nil { rows[from].anchor = .custom }
+            if rows[to].anchor == nil { rows[to].anchor = .custom }
+        }
+
         var events: [Event] = []
         var origin: LifeEventSegment?
         var previous: LifeEventSegment?
         var members: [LifeEventSegment] = []
         var hasLocationLinkedGap = false
-        var needsConfirmedReturn = false
+        var tentativeLink: (start: Int, hadLinkedGap: Bool)?
 
         func isLinkedAnchorEdge(_ previous: LifeEventSegment, _ next: LifeEventSegment) -> Bool {
             ((previous.isAnchor && next.kind == .transport) ||
@@ -490,33 +489,33 @@ struct LifeEventEngine {
             defer {
                 members.removeAll(keepingCapacity: true)
                 hasLocationLinkedGap = false
-                needsConfirmedReturn = false
+                tentativeLink = nil
             }
             guard !members.isEmpty else { return }
+            // Only the suffix after a weak link depends on a confirmed return.
+            var destination = destination
+            var rightBreak = rightBreak
+            if let link = tentativeLink, destination == nil || origin?.placeID != destination?.placeID {
+                rightBreak = rightBreak ?? "unconfirmedRoundTrip"
+                for row in members[link.start...] { excluded[row.id] = rightBreak }
+                members.removeSubrange(link.start...)
+                hasLocationLinkedGap = link.hadLinkedGap
+                destination = nil
+            }
             let closed = origin != nil && destination != nil
             let originID = origin?.placeID
             let destinationID = destination?.placeID
-            if let rightBreak {
-                // Don't claim the observed fragment before an unexplained gap is a complete event.
+            // A break ends the run, but cannot undo a stay between two observed legs.
+            let outbound = members.firstIndex { $0.kind == .transport }
+            let lastLeg = members.lastIndex { $0.kind == .transport }
+            if let rightBreak, outbound == lastLeg {
                 for row in members { excluded[row.id] = rightBreak }
                 return
             }
-            if needsConfirmedReturn && (!closed || originID != destinationID) {
-                for row in members { excluded[row.id] = "unconfirmedRoundTrip" }
-                return
-            }
-            // A day boundary can leave an overnight stay next to just one leg.
-            // Keep only stays bracketed by transport, before ranking or counting.
-            if manualGroupID == nil,
-               let outbound = members.firstIndex(where: { $0.kind == .transport }),
-               let lastLeg = members.lastIndex(where: { $0.kind == .transport }) {
-                // Trimming an empty GPS tail preserves its verified arrival
-                // stay when the loop closes at the same confirmed place.
-                var inbound = lastLeg
-                if closed, originID == destinationID, lastLeg + 1 < members.count,
-                   verifiedArrival[members[lastLeg].id] == members[lastLeg + 1].id {
-                    inbound += 1
-                }
+            // A complete return also owns stops before the first or after the last
+            // recorded leg. Open fragments still need transport on both sides.
+            if manualGroupID == nil, !(closed && originID == destinationID),
+               let outbound, let inbound = lastLeg {
                 for index in members.indices where index < outbound || index > inbound {
                     excluded[members[index].id] = "unbracketedStay"
                 }
@@ -530,7 +529,7 @@ struct LifeEventEngine {
                 $0.auxiliary != true && ($0.safeActivity != nil || $0.safeCategory != nil ||
                   ($0.duration >= policy.minimumUnlabeledStay && ($0.placeID?.isEmpty == false || $0.safePlace != nil)))
             }
-            let active = atEnd && destination == nil && last.active == true
+            let active = atEnd && rightBreak == nil && destination == nil && last.active == true
 
             let stayIdentity: (LifeEventSegment) -> String = { row in
                 if let id = row.placeID?.nonEmpty {
@@ -551,7 +550,7 @@ struct LifeEventEngine {
             if active { reasons.append("liveSourceMarkedActive") }
             if !activities.isEmpty { reasons.append("userConfirmedActivity") }
             if hasLocationLinkedGap { reasons.append("linkedEndpointsAcrossGap") }
-            if needsConfirmedReturn { reasons.append("shortMissingConnectionInConfirmedRoundTrip") }
+            if tentativeLink != nil && closed { reasons.append("shortMissingConnectionInConfirmedRoundTrip") }
             let normalizedHandoff = members.contains { projectedIDs.contains($0.id) }
             if normalizedHandoff { reasons.append("alignedTransportHandoff") }
             if multi { reasons.append("multiplePrimaryStopsOrActivities") }
@@ -664,14 +663,14 @@ struct LifeEventEngine {
                     hasLocationLinkedGap = true
                 } else if gap <= policy.locationLinkedGap && endpointsMeet(previous, row) {
                     hasLocationLinkedGap = true
-                } else if let origin, !members.isEmpty, gap <= policy.locationLinkedGap,
-                          previous.kind != row.kind || row.placeID == origin.placeID,
+                } else if origin != nil, !members.isEmpty, gap <= policy.locationLinkedGap,
+                          previous.kind == .stay || row.kind == .stay,
                           endpointsMeet(previous, row, within: min(policy.gapFillingDistance + policy.gapFillingDistance,
                                                                    gap * policy.walkingSpeedLimit)) {
                     // Wider proximity is only indirect evidence. Each end
                     // gets the existing gap-distance budget, and the
                     // activity must actually close at the original saved place.
-                    needsConfirmedReturn = true
+                    tentativeLink = tentativeLink ?? (members.count, hasLocationLinkedGap)
                     hasLocationLinkedGap = true
                 } else {
                     close(at: nil, rightBreak: "observationGap")

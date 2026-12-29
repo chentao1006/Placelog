@@ -2,7 +2,9 @@
 
 package com.ct106.placelog.ui.screens.detail
 
+import com.ct106.placelog.ui.shared.matchedPlaceByAddress
 import com.ct106.placelog.ui.screens.map.clearPlacelogOverlays
+import com.ct106.placelog.ui.components.photoZoomSource
 import com.ct106.placelog.ui.screens.map.createPlacelogMapView
 import android.Manifest
 import android.content.ContentValues
@@ -499,7 +501,7 @@ fun FootprintDetailContent(
         }
         viewerIndex?.let { index ->
             val ordered = rememberPhotosByDate(footprintPhotoUris(fp)).map { it.first }
-            PhotoPagerViewer(ordered, index) { viewerIndex = null }
+            PhotoPagerViewer(ordered, index, listOf(fp), allPlaces, activityTypes) { viewerIndex = null }
         }
         shareRequest?.let { ShareCardPreviewDialog(it, onDismiss = { shareRequest = null }) }
         if (showFullMap) {
@@ -516,14 +518,6 @@ fun FootprintDetailContent(
             }
         }
     }
-}
-
-/** iOS matchedPlaceByAddress: user-defined place linked by id, or whose name/address equals the footprint address. */
-private fun matchedPlaceByAddress(fp: FootprintEntity, places: List<PlaceEntity>): PlaceEntity? = places.firstOrNull { place ->
-    if (place.placeID == fp.placeID && place.isUserDefined) return@firstOrNull true
-    if (!place.isUserDefined) return@firstOrNull false
-    val addr = fp.address?.trim().orEmpty()
-    addr.isNotEmpty() && (place.name.trim() == addr || place.address?.trim() == addr)
 }
 
 /** iOS timeRangeString with 昨日/次日 prefixes for cross-midnight stays (C8). */
@@ -642,7 +636,7 @@ fun AsyncPhotoThumb(uri: String, modifier: Modifier = Modifier, sizePx: Int = 36
                 }.getOrNull()
         }
     }
-    Box(modifier.background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)), contentAlignment = Alignment.Center) {
+    Box(modifier.photoZoomSource(uri, bitmap).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)), contentAlignment = Alignment.Center) {
         val b = bitmap
         if (b != null) Image(b.asImageBitmap(), contentDescription = tr("照片"), contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         else Icon(Icons.Default.Photo, null, tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f))

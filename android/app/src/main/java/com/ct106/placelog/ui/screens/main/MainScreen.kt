@@ -669,13 +669,7 @@ private fun ContinuousTimelineScreen(
 
     // ── Selected item detail (iOS FootprintModalView / TransportModalView) ──
     selection?.takeIf { isActive && inlineDetail == null }?.let { current ->
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
-        ModalBottomSheet(
-            onDismissRequest = { selection = null },
-            sheetState = sheetState,
-            scrimColor = Color.Transparent,
-            dragHandle = { BottomSheetDefaults.DragHandle() }
-        ) {
+        TimelineDetailSheet(onDismiss = { selection = null }) { sheetState ->
             SelectedTimelineDetail(current, sheetState) { selection = null }
         }
     }
@@ -823,6 +817,25 @@ private fun PendingActionDialog(action: PendingAction, viewModel: MainViewModel,
         },
         dismissButton = { TextButton(onClick = onDone) { Text(tr("取消")) } }
     )
+}
+
+@Composable
+@OptIn(ExperimentalMaterial3Api::class)
+internal fun TimelineDetailSheet(
+    onDismiss: () -> Unit,
+    containsMap: Boolean = false,
+    content: @Composable (SheetState) -> Unit
+) {
+    // When the map lives in the sheet, its controls must stay above the bottom edge.
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = containsMap)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        scrimColor = Color.Transparent,
+        dragHandle = { BottomSheetDefaults.DragHandle() }
+    ) {
+        content(sheetState)
+    }
 }
 
 @Composable
@@ -1142,7 +1155,8 @@ private fun TimelineDaySection(
 ) {
     val items by remember(date.time) { viewModel.getTimelineItems(date) }.collectAsState(initial = emptyList())
     val points by remember(date.time) { viewModel.getPointsCount(date) }.collectAsState(initial = 0)
-    val sortedItems = remember(items) { items.sortedBy { it.startTime } }
+    val day = rememberActivityDay(date, items, allPlaces, activityTypes)
+    val sortedItems = day.items
     val isToday = isSameDay(date, Date())
 
     // Past days with raw points but no timeline yet are built on demand.
@@ -1172,7 +1186,7 @@ private fun TimelineDaySection(
 
     DayTimelineContent(
         date = date,
-        items = sortedItems,
+        snapshot = day,
         viewModel = viewModel,
         activityTypes = activityTypes,
         allPlaces = allPlaces,
@@ -1255,7 +1269,7 @@ private fun canMergeAdjacent(items: List<TimelineItem>, index: Int): Boolean {
 @Composable
 private fun DayTimelineContent(
     date: Date,
-    items: List<TimelineItem>,
+    snapshot: ActivityDay,
     viewModel: MainViewModel,
     activityTypes: List<ActivityTypeEntity>,
     allPlaces: List<PlaceEntity>,
@@ -1264,21 +1278,43 @@ private fun DayTimelineContent(
     insertAt: Int = -1,
     inserted: @Composable () -> Unit = {}
 ) {
+    var menuDay by remember(date.time) { mutableStateOf<ActivityDay?>(null) }
+    var request by remember(date.time) { mutableStateOf<ActivityRequest?>(null) }
+    val day = request?.day ?: menuDay ?: snapshot
+    val items = day.items
+    request?.let { ActivityPresentation(it, date, viewModel) { request = null } }
     Column(Modifier.fillMaxWidth()) {
         TimelineDateHeader(date)
         Spacer(Modifier.height(1.dp))
         items.forEachIndexed { index, item ->
             if (index == insertAt) inserted()
-            ContinuousTimelineRow(
-                item = item,
-                nextStartTime = items.getOrNull(index + 1)?.startTime,
-                activityTypes = activityTypes,
-                allPlaces = allPlaces,
-                usesMinimumBottomSpacing = lastItemUsesMinimumSpacing && index == items.lastIndex,
-                canMergeItem = canMergeAdjacent(items, index),
-                viewModel = viewModel,
-                actions = rowActions(item)
-            )
+            val group = day.groups[item.id]
+            if (group != null && group.members.first().id != item.id) return@forEachIndexed
+            key(item.id) {
+                ContinuousTimelineRow(
+                    group = group,
+                    onMenuChange = { menuDay = if (it) day else null },
+                    onActivity = if (!day.isReady) null else { action ->
+                        request = ActivityRequest(day, item, group, action)
+                    },
+                    memberActions = rowActions,
+                    canMergeMember = { member ->
+                        val memberIndex = items.indexOfFirst { it.id == member.id }
+                        memberIndex >= 0 && canMergeAdjacent(items, memberIndex)
+                    },
+                    onMemberActivity = if (!day.isReady) null else { member, action ->
+                        request = ActivityRequest(day, member, null, action)
+                    },
+                    item = item,
+                    nextStartTime = items.getOrNull(index + 1)?.startTime,
+                    activityTypes = activityTypes,
+                    allPlaces = allPlaces,
+                    usesMinimumBottomSpacing = lastItemUsesMinimumSpacing && index == items.lastIndex,
+                    canMergeItem = canMergeAdjacent(items, index),
+                    viewModel = viewModel,
+                    actions = rowActions(item)
+                )
+            }
         }
         if (insertAt >= items.size) inserted()
     }
@@ -1472,7 +1508,8 @@ fun TimelinePage(
     onItemClick: (String) -> Unit
 ) {
     val items by remember(date.time) { viewModel.getTimelineItems(date) }.collectAsState(initial = emptyList())
-    val sortedItems = remember(items) { items.sortedBy { it.startTime } }
+    val day = rememberActivityDay(date, items, allPlaces, activityTypes)
+    val sortedItems = day.items
     if (sortedItems.isEmpty()) {
         Column(
             Modifier.fillMaxSize().padding(24.dp),
@@ -1487,7 +1524,7 @@ fun TimelinePage(
         item {
             DayTimelineContent(
                 date = date,
-                items = sortedItems,
+                snapshot = day,
                 viewModel = viewModel,
                 activityTypes = activityTypes,
                 allPlaces = allPlaces,

@@ -335,9 +335,11 @@ struct FootprintModalView: View {
                                     isDraft: isDraft,
                                     onSelectionApplied: markFootprintChanged)
             }
-            .fullScreenCover(item: Binding(get: { selectedPhotoID.map { IdentifiableString(value: $0) } }, set: { selectedPhotoID = $0?.value })) { item in
+            .photoViewerWindow(item: Binding(get: { selectedPhotoID.map { IdentifiableString(value: $0) } }, set: { selectedPhotoID = $0?.value })) { item in
                 let index = displayedPhotoAssetIDs.firstIndex(of: item.value) ?? 0
-                PhotoFullscreenView(assetIDs: displayedPhotoAssetIDs, currentIndex: index)
+                return PhotoFullscreenView(assetIDs: displayedPhotoAssetIDs, currentIndex: index,
+                                    contexts: [PhotoViewerContext(footprint: footprint, places: savedPlaces,
+                                                                  activities: allActivities, assetIDs: displayedPhotoAssetIDs)])
             }
             .sheet(isPresented: $showAddPlaceModal, onDismiss: loadReferenceDataIfNeeded) {
                 AddToFavoriteModal(footprint: footprint)
@@ -856,16 +858,7 @@ extension FootprintModalView {
     }
 
     private var matchedPlaceByAddress: Place? {
-        // Trim the footprint address once, not once per saved place.
-        let fpAddr = (footprint.address ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        let placeID = footprint.placeID
-        return savedPlaces.first(where: { place in
-            if place.placeID == placeID && place.isUserDefined { return true }
-            guard place.isUserDefined else { return false }
-            guard !fpAddr.isEmpty else { return false }
-            return place.name.trimmingCharacters(in: .whitespacesAndNewlines) == fpAddr ||
-            place.address?.trimmingCharacters(in: .whitespacesAndNewlines) == fpAddr
-        })
+        matchedFootprintPlace(footprint, places: savedPlaces)
     }
 
     private var displayPlaceText: String {
@@ -3116,6 +3109,7 @@ struct AssetThumbnailView: View {
                     .padding(4)
             }
         }
+        .background(PhotoThumbnailAnchor(assetID: assetID, image: image))
         .onAppear {
             loadImage()
         }
@@ -3187,13 +3181,215 @@ struct IdentifiableString: Identifiable {
     let value: String
 }
 
+/// Value-only snapshot of the photo's associated timeline record.
+struct PhotoViewerContext: Sendable {
+    let assetIDs: [String]
+    let place: String?
+    let activity: String?
+    let interval: DateInterval?
+
+    init(assetIDs: [String], place: String?, activity: String?, interval: DateInterval? = nil) {
+        self.assetIDs = assetIDs
+        self.place = place
+        self.activity = activity
+        self.interval = interval
+    }
+
+    init(footprint: Footprint, places: [Place], activities: [ActivityType], assetIDs: [String]? = nil) {
+        let name = (matchedFootprintPlace(footprint, places: places)?.name ?? footprint.address)?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        self.init(
+            assetIDs: assetIDs ?? footprint.photoAssetIDs,
+            place: name.isEmpty ? nil : AppLanguage.placeLabel(name),
+            activity: footprint.getActivityType(from: activities)?.displayName,
+            interval: DateInterval(start: footprint.startTime, end: max(footprint.startTime, footprint.endTime))
+        )
+    }
+
+    var title: String {
+        [place, activity].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+}
+
+struct PhotoViewerZoomSource {
+    let assetID: String
+    let frame: CGRect
+    let image: UIImage?
+}
+
+@MainActor
+private final class PhotoThumbnailMarkerView: UIView {
+    var assetID = ""
+    var preview: UIImage?
+}
+
+@MainActor
+private final class PhotoThumbnailRegistry {
+    static let shared = PhotoThumbnailRegistry()
+    let markers = NSHashTable<PhotoThumbnailMarkerView>.weakObjects()
+
+    func source(assetID: String, in window: UIWindow) -> PhotoViewerZoomSource? {
+        guard let scene = window.windowScene else { return nil }
+        let candidates = markers.allObjects.compactMap { marker -> (PhotoViewerZoomSource, Bool)? in
+            guard let owner = marker.window, owner.windowScene === scene, !owner.isHidden,
+                  !marker.bounds.isEmpty,
+                  PhotoService.shared.resolvedAssetIdentifier(for: marker.assetID) ==
+                  PhotoService.shared.resolvedAssetIdentifier(for: assetID) else { return nil }
+            let frameInWindow = marker.convert(marker.bounds, to: owner)
+            var visible = frameInWindow.intersection(owner.bounds)
+            var ancestor: UIView? = marker
+            while let view = ancestor {
+                guard !view.isHidden, view.alpha > 0.01 else { return nil }
+                if view.clipsToBounds { visible = visible.intersection(view.convert(view.bounds, to: owner)) }
+                ancestor = view.superview
+            }
+            guard !visible.isNull, visible.width > 1, visible.height > 1 else { return nil }
+            let rect = owner.convert(frameInWindow, to: scene.coordinateSpace)
+            return (PhotoViewerZoomSource(assetID: assetID, frame: rect, image: marker.preview), owner === window)
+        }
+        return candidates.max { lhs, rhs in
+            if lhs.1 != rhs.1 { return !lhs.1 && rhs.1 }
+            return lhs.0.frame.width * lhs.0.frame.height < rhs.0.frame.width * rhs.0.frame.height
+        }?.0
+    }
+}
+
+struct PhotoThumbnailAnchor: UIViewRepresentable {
+    let assetID: String
+    let image: UIImage?
+
+    func makeUIView(context: Context) -> UIView {
+        let marker = PhotoThumbnailMarkerView()
+        marker.isUserInteractionEnabled = false
+        marker.backgroundColor = .clear
+        PhotoThumbnailRegistry.shared.markers.add(marker)
+        return marker
+    }
+
+    func updateUIView(_ view: UIView, context: Context) {
+        guard let marker = view as? PhotoThumbnailMarkerView else { return }
+        marker.assetID = assetID
+        marker.preview = image
+    }
+}
+
+/// A separate scene window puts the viewer above the original navigation and
+/// record sheet without resizing or presenting a modal on the Records window.
+private struct PhotoViewerWindowPresenter: UIViewRepresentable {
+    @Binding var item: IdentifiableString?
+    // Pass the value as well as the Binding. A binding alone remains equal
+    // when its wrapped value changes, so a background representable can
+    // miss the update on pages that do not otherwise read selectedPhotoID.
+    let selectedItem: IdentifiableString?
+    let content: (IdentifiableString) -> PhotoFullscreenView
+
+    final class Anchor: UIView {
+        var onWindowChange: (() -> Void)?
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            onWindowChange?()
+        }
+    }
+
+    @MainActor
+    final class Coordinator {
+        var selection: Binding<IdentifiableString?>?
+        var requestedItem: IdentifiableString?
+        var content: ((IdentifiableString) -> PhotoFullscreenView)?
+        var window: UIWindow?
+        var presentedID: String?
+
+        func sync(anchor: UIView) {
+            guard let selection, let item = requestedItem,
+                  selection.wrappedValue?.id == item.id else {
+                removeWindow()
+                return
+            }
+            guard let sourceWindow = anchor.window, let scene = sourceWindow.windowScene, let content else { return }
+            if presentedID == item.id, window != nil { return }
+            removeWindow()
+            var viewer = content(item)
+            viewer.zoomSource = PhotoThumbnailRegistry.shared.source(assetID: item.id, in: sourceWindow)
+            viewer.onClose = { [weak self] in
+                self?.selection?.wrappedValue = nil
+                self?.removeWindow()
+            }
+            let host = UIHostingController(rootView: viewer.environment(\.locale, AppLanguage.locale))
+            host.view.backgroundColor = .clear
+            host.view.accessibilityViewIsModal = true
+            let overlay = UIWindow(windowScene: scene)
+            overlay.frame = scene.coordinateSpace.bounds
+            overlay.backgroundColor = .clear
+            overlay.windowLevel = sourceWindow.windowLevel + 1
+            overlay.rootViewController = host
+            // Do not make this window key: navigation and sheets remain intact.
+            window = overlay
+            presentedID = item.id
+            overlay.isHidden = false
+        }
+
+        func removeWindow() {
+            window?.isHidden = true
+            window?.rootViewController = nil
+            window = nil
+            presentedID = nil
+        }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeUIView(context: Context) -> Anchor {
+        let anchor = Anchor()
+        anchor.isUserInteractionEnabled = false
+        anchor.onWindowChange = { [weak anchor, weak coordinator = context.coordinator] in
+            guard let anchor else { return }
+            DispatchQueue.main.async { coordinator?.sync(anchor: anchor) }
+        }
+        return anchor
+    }
+
+    func updateUIView(_ view: Anchor, context: Context) {
+        context.coordinator.selection = $item
+        context.coordinator.requestedItem = selectedItem
+        context.coordinator.content = content
+        DispatchQueue.main.async { [weak view, weak coordinator = context.coordinator] in
+            guard let view else { return }
+            coordinator?.sync(anchor: view)
+        }
+    }
+
+    static func dismantleUIView(_ view: Anchor, coordinator: Coordinator) {
+        coordinator.removeWindow()
+    }
+}
+
+extension View {
+    func photoViewerWindow(item: Binding<IdentifiableString?>,
+                           content: @escaping (IdentifiableString) -> PhotoFullscreenView) -> some View {
+        let selection = item.wrappedValue
+        return background {
+            PhotoViewerWindowPresenter(item: item, selectedItem: selection, content: content)
+                .frame(width: 1, height: 1)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
 struct PhotoFullscreenView: View {
     let assetIDs: [String]
     @State var currentIndex: Int
+    var contexts: [PhotoViewerContext] = []
+    var zoomSource: PhotoViewerZoomSource?
+    var onClose: (() -> Void)?
+    @State private var openingProgress: CGFloat = 0
+    @State private var openingFinished = false
     @Environment(\.dismiss) private var dismiss
-    @State private var currentCreationDate: Date?
+    @State private var header: (assetID: String, title: String, date: Date?)?
     @State private var verticalDismissOffset: CGFloat = 0
     @State private var dismissActive: Bool = false
+    @State private var isFinishingDismiss = false
+    @State private var hasExited = false
     @State private var dragStartTranslation: CGFloat = 0
     @State private var edgeStates: [Int: (isTop: Bool, isBottom: Bool)] = [:]
     
@@ -3209,72 +3405,120 @@ struct PhotoFullscreenView: View {
     }
     
     var body: some View {
-        ZStack(alignment: .top) {
-            Color.black
-                .opacity(max(0, 1 - abs(verticalDismissOffset) / 500))
-                .ignoresSafeArea()
-            
-            TabView(selection: $currentIndex) {
-                ForEach(0..<assetIDs.count, id: \.self) { index in
-                    FullscreenImageItem(assetID: assetIDs[index], dismissActive: $dismissActive) { isTop, isBottom in
-                        updateEdgeState(index: index, isTop: isTop, isBottom: isBottom)
+        GeometryReader { geometry in
+            let height = max(1, geometry.size.height)
+            let width = max(1, geometry.size.width)
+            let viewport = geometry.frame(in: .global)
+            let source = zoomSource?.frame
+            let ratio = zoomSource?.image.map { $0.size.width / max(1, $0.size.height) }
+            let fitWidth = ratio.map { min(width, height * $0) } ?? width
+            let fitHeight = ratio.map { min(height, width / max(0.01, $0)) } ?? height
+            let startScale = source.map { min(1, max(0.01, max($0.width / fitWidth, $0.height / fitHeight))) } ?? 0.94
+            let initialScale = startScale + (1 - startScale) * openingProgress
+            let initialX = ((source?.midX ?? viewport.midX) - viewport.midX) * (1 - openingProgress)
+            let initialY = ((source?.midY ?? viewport.midY) - viewport.midY) * (1 - openingProgress)
+            // Keep the dimming layer stationary; only the photo and controls move.
+            ZStack(alignment: .top) {
+                Color.black
+                    .opacity(openingProgress * max(0, 1 - abs(verticalDismissOffset) / (height * 0.55)))
+                    .ignoresSafeArea()
+                ZStack(alignment: .top) {
+                    TabView(selection: $currentIndex) {
+                        ForEach(0..<assetIDs.count, id: \.self) { index in
+                            FullscreenImageItem(assetID: assetIDs[index], dismissActive: $dismissActive,
+                                                previewImage: zoomSource?.assetID == assetIDs[index] ? zoomSource?.image : nil) { isTop, isBottom in
+                                updateEdgeState(index: index, isTop: isTop, isBottom: isBottom)
+                            }
+                            .tag(index)
+                        }
                     }
-                    .tag(index)
-                }
-            }
-            .tabViewStyle(.page(indexDisplayMode: .always))
-            .ignoresSafeArea()
-            
-            // Custom Title Bar
-            HStack {
-                Spacer()
-                
-                if let date = currentCreationDate {
-                    Text(date, format: .dateTime.year().month().day().hour().minute().second())
-                        .font(.system(size: 14, weight: .medium, design: .monospaced))
-                        .foregroundColor(.white)
+                    .tabViewStyle(.page(indexDisplayMode: .always))
+                    .ignoresSafeArea()
+                    .scaleEffect(initialScale)
+                    .offset(x: initialX, y: initialY)
+                    .opacity(zoomSource == nil ? openingProgress : 1)
+
+                    // Keep the location/activity primary and the actual photo timestamp secondary.
+                    HStack(spacing: 8) {
+                        Color.clear.frame(width: 36, height: 36)
+                            .accessibilityHidden(true)
+                        let currentHeader = assetIDs.indices.contains(currentIndex) && header?.assetID == assetIDs[currentIndex] ? header : nil
+                        VStack(spacing: 3) {
+                            Text(currentHeader.flatMap { $0.title.isEmpty ? nil : $0.title } ?? String(localized: "照片"))
+                                .font(.subheadline.weight(.semibold))
+                                .lineLimit(1)
+                            if let date = currentHeader?.date {
+                                Text(date, format: .dateTime.year().month().day().hour().minute().second())
+                                    .font(.caption2.monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
+                        }
+                        .foregroundStyle(.white)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 6)
-                        .background(.regularMaterial)
-                        .clipShape(Capsule())
+                        .background(.regularMaterial, in: Capsule())
+                        .frame(maxWidth: .infinity)
+
+                        Button {
+                            guard !isFinishingDismiss else { return }
+                            isFinishingDismiss = true
+                            withAnimation(.easeOut(duration: 0.18), completionCriteria: .removed) {
+                                hasExited = true
+                            } completion: {
+                                closeViewer()
+                            }
+                        } label: {
+                            Image(systemName: "xmark")
+                                .font(.system(size: 16, weight: .bold))
+                                .foregroundColor(.white)
+                                .padding(10)
+                                .background(.regularMaterial)
+                                .clipShape(Circle())
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.top, 16)
+                    .environment(\.colorScheme, .dark)
+                    .opacity(openingProgress * max(0, 1 - abs(verticalDismissOffset) / 100))
                 }
-                
-                Spacer()
-                
-                Button {
-                    dismiss()
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 16, weight: .bold))
-                        .foregroundColor(.white)
-                        .padding(10)
-                        .background(.regularMaterial)
-                        .clipShape(Circle())
+                .offset(y: verticalDismissOffset)
+            }
+            .contentShape(Rectangle())
+            .simultaneousGesture(verticalDismissGesture(height: height))
+        }
+        .opacity(hasExited ? 0 : 1)
+        .onAppear {
+            DispatchQueue.main.async {
+                guard !openingFinished else { return }
+                withAnimation(.easeInOut(duration: 0.28), completionCriteria: .removed) {
+                    openingProgress = 1
+                } completion: {
+                    openingFinished = true
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 16)
-            .environment(\.colorScheme, .dark)
-            .opacity(max(0, 1 - abs(verticalDismissOffset) / 100))
         }
-        .offset(y: verticalDismissOffset)
-        .simultaneousGesture(verticalDismissGesture)
-        .onAppear {
-            fetchCurrentDate()
-        }
-        .onChange(of: currentIndex) { _, _ in
-            fetchCurrentDate()
+        .task(id: currentIndex) {
+            await loadCurrentHeader()
         }
     }
 
-    private var verticalDismissGesture: some Gesture {
-        DragGesture(minimumDistance: 16)
+    private func closeViewer() {
+        if let onClose { onClose() } else { dismiss() }
+    }
+
+    private func verticalDismissGesture(height: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 16, coordinateSpace: .global)
             .onChanged { value in
-                guard abs(value.translation.height) > abs(value.translation.width) else { return }
+                guard !isFinishingDismiss, openingFinished else { return }
+                // Once captured, keep updating even while the finger reverses direction.
+                guard dismissActive || abs(value.translation.height) > abs(value.translation.width) else { return }
                 
                 if !dismissActive {
-                    let isDraggingDown = value.predictedEndTranslation.height > value.translation.height
-                    let isDraggingUp = value.predictedEndTranslation.height < value.translation.height
+                    let projectedDelta = value.predictedEndTranslation.height - value.translation.height
+                    let direction = projectedDelta == 0 ? value.translation.height : projectedDelta
+                    let isDraggingDown = direction > 0
+                    let isDraggingUp = direction < 0
                     let edges = currentEdgeState
                     
                     if (isDraggingDown && edges.isTop) || (isDraggingUp && edges.isBottom) || (edges.isTop && edges.isBottom) {
@@ -3300,42 +3544,65 @@ struct PhotoFullscreenView: View {
                 }
             }
             .onEnded { value in
+                guard !isFinishingDismiss else { return }
                 let active = dismissActive
+                let projectedOffset = value.predictedEndTranslation.height - dragStartTranslation
                 dismissActive = false
                 dragStartTranslation = 0
-                
-                guard active else { return }
-                
-                guard abs(value.translation.height) > abs(value.translation.width),
-                      abs(value.predictedEndTranslation.height) > 120 else {
-                    withAnimation(.spring) {
-                        verticalDismissOffset = 0
-                    }
+
+                guard active, abs(projectedOffset) > 120,
+                      projectedOffset * verticalDismissOffset > 0 else {
+                    withAnimation(.spring) { verticalDismissOffset = 0 }
                     return
                 }
-                
-                withAnimation(.easeOut(duration: 0.25)) {
-                    verticalDismissOffset = value.translation.height + (value.predictedEndTranslation.height > 0 ? 500 : -500)
+
+                isFinishingDismiss = true
+                let direction: CGFloat = verticalDismissOffset > 0 ? 1 : -1
+                withAnimation(.easeOut(duration: 0.25), completionCriteria: .removed) {
+                    verticalDismissOffset = direction * max(height * 1.25, abs(verticalDismissOffset))
+                } completion: {
+                    // The custom slide already completed. Hide the entire cover
+                    // before removing it so UIKit cannot carry the offscreen
+                    // image back through the viewport during dismissal.
+                    var transaction = Transaction(animation: nil)
+                    transaction.disablesAnimations = true
+                    withTransaction(transaction) { hasExited = true }
+                    DispatchQueue.main.async {
+                        withTransaction(transaction) { closeViewer() }
+                    }
                 }
-                dismiss()
             }
     }
     
-    private func fetchCurrentDate() {
-        guard currentIndex < assetIDs.count else { return }
+    private func loadCurrentHeader() async {
+        guard assetIDs.indices.contains(currentIndex) else { return }
         let index = currentIndex
         let assetID = assetIDs[index]
-        Task { @MainActor in
-            let date = await photoAssetCreationDate(for: assetID)
-            guard index == currentIndex else { return }
-            currentCreationDate = date
-        }
+        let sources = contexts
+        let date = await photoAssetCreationDate(for: assetID)
+        let title = await Task.detached(priority: .userInitiated) {
+            let resolved = PhotoService.shared.resolvedAssetIdentifier(for: assetID)
+            let matches = sources.filter { source in
+                source.assetIDs.contains { PhotoService.shared.resolvedAssetIdentifier(for: $0) == resolved }
+            }
+            if matches.count == 1 { return matches[0].title }
+            if let date {
+                let timed = matches.filter { $0.interval?.contains(date) == true }
+                if timed.count == 1 { return timed[0].title }
+            }
+            let titles = Set(matches.map(\.title))
+            return titles.count == 1 ? (titles.first ?? "") : ""
+        }.value
+        guard !Task.isCancelled, index == currentIndex else { return }
+        header = (assetID, title, date)
     }
+
 }
 
 struct FullscreenImageItem: View {
     let assetID: String
     @Binding var dismissActive: Bool
+    var previewImage: UIImage? = nil
     var onEdgeStateChanged: ((Bool, Bool) -> Void)? = nil
     
     @State private var image: UIImage?
@@ -3348,7 +3615,7 @@ struct FullscreenImageItem: View {
     
     var body: some View {
         ZStack(alignment: .top) {
-            if let image = image {
+            if let image = image ?? previewImage {
                 ZoomableImageView(image: image, dismissActive: dismissActive, onEdgeStateChanged: onEdgeStateChanged)
                     .overlay {
                         if isDownloading && isDegraded {

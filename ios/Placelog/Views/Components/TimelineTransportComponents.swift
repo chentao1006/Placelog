@@ -480,7 +480,7 @@ struct DayRoutePlayback: @unchecked Sendable {
         endPause: 0
     )
 
-    nonisolated static func make(inputs: [DayRoutePlaybackInput]) -> DayRoutePlayback {
+    nonisolated static func make(inputs: [DayRoutePlaybackInput], allowsStopsOnly: Bool = false) -> DayRoutePlayback {
         let config = AppConfig.shared
         let renderIdentity = UUID().uuidString
         let frameInterval = 1.0 / max(config.mapRoutePlaybackFrameRate, 1)
@@ -612,7 +612,7 @@ struct DayRoutePlayback: @unchecked Sendable {
             }
         }
 
-        guard !routes.isEmpty, frames.count >= 2 else { return .empty }
+        guard allowsStopsOnly || !routes.isEmpty, frames.count >= 2 else { return .empty }
         var contextBreakpoints: [TimelinePlaybackSnapPoint] = []
         var previousContextLabel: String?
         for (index, frame) in frames.enumerated() {
@@ -850,6 +850,11 @@ enum TimelinePlaybackMotionPolicy {
     /// or overrides an explicit request to continue playback.
     static func startsPaused(reduceMotionEnabled: Bool) -> Bool {
         reduceMotionEnabled
+    }
+
+    /// Detail sheets show the completed route when implicit playback is off.
+    static func initialDetailFrameIndex(frameCount: Int, reduceMotionEnabled: Bool) -> Int {
+        startsPaused(reduceMotionEnabled: reduceMotionEnabled) ? max(frameCount - 1, 0) : 0
     }
 }
 
@@ -1546,13 +1551,51 @@ struct TimelinePlaybackScrubber: View {
     }
 }
 
+extension View {
+    func timelineRouteControlsStyle() -> some View {
+        self
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .dfkDetailMaterial(in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .shadow(color: .black.opacity(0.08), radius: 6, y: 2)
+    }
+
+    func timelineRouteSummaryStyle() -> some View {
+        self
+            .padding(20)
+            .dfkDetailMaterial(in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .shadow(color: .black.opacity(0.1), radius: 10, x: 0, y: -2)
+            .padding(.horizontal, 16)
+            .padding(.bottom, 16)
+    }
+}
+
+struct TimelineRouteDetailToolbar: ViewModifier {
+    let title: LocalizedStringKey
+    @Environment(\.dismiss) private var dismiss
+
+    func body(content: Content) -> some View {
+        content
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        dismiss()
+                    } label: {
+                        Image(systemName: "xmark").dfkToolbarDismissIcon()
+                    }
+                }
+            }
+    }
+}
+
 // MARK: - TransportModalView
 struct TransportModalView: View {
     let transport: Transport
     var onUpdate: ((TransportType) -> Void)? = nil
     var onLocationUpdate: (() -> Void)? = nil
     
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
     @Environment(\.accessibilityReduceMotion) private var accessibilityReduceMotion
     
@@ -1928,10 +1971,7 @@ struct TransportModalView: View {
                     }
                 )
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
-            .dfkDetailMaterial(in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .shadow(color: .black.opacity(0.08), radius: 6, y: 2)
+            .timelineRouteControlsStyle()
             .padding(.horizontal, 24)
         }
     }
@@ -2104,18 +2144,7 @@ struct TransportModalView: View {
                     }
                 }
             }
-            .navigationTitle("交通详情")
-            .navigationBarTitleDisplayMode(.inline)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        dismiss()
-                    } label: {
-                        Image(systemName: "xmark").dfkToolbarDismissIcon()
-                    }
-                }
-            }
+            .modifier(TimelineRouteDetailToolbar(title: "交通详情"))
             .safeAreaInset(edge: .bottom) {
                 // Bottom Info Summary
                 VStack(spacing: 10) {
@@ -2209,11 +2238,7 @@ struct TransportModalView: View {
                             }
                         }
                     }
-                    .padding(20)
-                    .dfkDetailMaterial(in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-                    .shadow(color: .black.opacity(0.1), radius: 10, x: 0, y: -2)
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 16)
+                    .timelineRouteSummaryStyle()
                 }
             }
             .sheet(item: $showingSearchSheet) { type in
@@ -2273,14 +2298,27 @@ struct TransportModalView: View {
                     )
                 }.value
                 guard !Task.isCancelled else { return }
+                // Start at departure normally; Reduce Motion shows the full
+                // completed route instead. Cache refreshes preserve progress
+                // and the user's explicit play/pause choice.
+                let isInitialPlayback = routeAnimation.frames.count < 2
+                let previousProgress = routeAnimationProgress.wrappedValue
                 displayedRouteSegments = prepared.segments
                 routeAnimation = prepared.animation
-                routeAnimationFrameIndex = accessibilityReduceMotion
-                    ? prepared.animation.frames.count / 2
-                    : 0
-                isRouteAnimationPaused = TimelinePlaybackMotionPolicy.startsPaused(
-                    reduceMotionEnabled: accessibilityReduceMotion
-                )
+                let lastFrameIndex = max(prepared.animation.frames.count - 1, 0)
+                if isInitialPlayback {
+                    isRouteAnimationPaused = TimelinePlaybackMotionPolicy.startsPaused(
+                        reduceMotionEnabled: accessibilityReduceMotion
+                    )
+                    routeAnimationFrameIndex = TimelinePlaybackMotionPolicy.initialDetailFrameIndex(
+                        frameCount: prepared.animation.frames.count,
+                        reduceMotionEnabled: accessibilityReduceMotion
+                    )
+                } else {
+                    routeAnimationFrameIndex = Int(
+                        (previousProgress * Double(lastFrameIndex)).rounded()
+                    )
+                }
                 routeAnimationRevision &+= 1
                 editableRouteGaps = prepared.gaps
                 routeTapTargets = prepared.tapTargets
@@ -2303,7 +2341,7 @@ struct TransportModalView: View {
                     routeMapNeedsRecenterAfterInteraction = false
                 }
             }
-            .task(id: "\(routeAnimationRevision)-\(followsRouteAnimation)-\(accessibilityReduceMotion)-\(isRouteAnimationPaused)-\(isRouteAnimationScrubbing)") {
+            .task(id: "\(routeAnimationRevision)-\(followsRouteAnimation)-\(isRouteAnimationPaused)-\(isRouteAnimationScrubbing)") {
                 guard !isRouteAnimationPaused,
                       !isRouteAnimationScrubbing,
                       routeAnimation.frames.count >= 2,
@@ -2332,7 +2370,17 @@ struct TransportModalView: View {
             .onChange(of: accessibilityReduceMotion) { _, reducesMotion in
                 guard reducesMotion else { return }
                 isRouteAnimationPaused = true
-                routeAnimationFrameIndex = routeAnimation.frames.count / 2
+                routeAnimationWasPlayingBeforeMapTouch = false
+                routeAnimationWasPlayingBeforeVideoExport = false
+                routeAnimationFrameIndex = TimelinePlaybackMotionPolicy.initialDetailFrameIndex(
+                    frameCount: routeAnimation.frames.count,
+                    reduceMotionEnabled: reducesMotion
+                )
+                if followsRouteAnimation {
+                    withAnimation(.linear) {
+                        centerCameraOnAnimationFrame()
+                    }
+                }
             }
             // Cache revisions redraw the map without starting another request.
             // Opening or rebuilding the detail view is automatic loading, not a

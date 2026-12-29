@@ -663,7 +663,7 @@ struct LocationSearchSheet: View {
                 }
             }
             .background {
-                LocationSearchAppearanceObserver {
+                OneShotAppearanceObserver {
                     isFocused = true
                 }
                 .frame(width: 0, height: 0)
@@ -727,7 +727,7 @@ struct LocationSearchSheet: View {
 /// after UIKit completes appearance, rather than racing the popover/sheet
 /// transition with a fixed delay. Updates never request focus again, so typing
 /// and input-method composition keep their existing responder and view identity.
-private struct LocationSearchAppearanceObserver: UIViewControllerRepresentable {
+struct OneShotAppearanceObserver: UIViewControllerRepresentable {
     let onAppear: () -> Void
 
     func makeUIViewController(context: Context) -> AppearanceController {

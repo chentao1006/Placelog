@@ -2,11 +2,26 @@
 
 package com.ct106.placelog.ui.screens.detail
 
+import com.ct106.placelog.ui.shared.matchedPlaceByAddress
 import com.ct106.placelog.ui.screens.map.clearPlacelogOverlays
 import com.ct106.placelog.ui.screens.map.createPlacelogMapView
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.drawable.ColorDrawable
+import android.view.WindowManager
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.DialogWindowProvider
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlin.math.abs
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -35,9 +50,17 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.ct106.placelog.AppLanguage
 import com.ct106.placelog.data.db.entity.ActivityTypeEntity
+import com.ct106.placelog.data.db.entity.FootprintEntity
+import com.ct106.placelog.data.db.entity.PlaceEntity
+import androidx.compose.ui.text.style.TextOverflow
 import com.ct106.placelog.tr
 import com.ct106.placelog.ui.components.decodeSampledPhotoBitmap
+import com.ct106.placelog.ui.components.PhotoZoomSources
+import com.ct106.placelog.ui.components.photoBoundsOnScreen
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.onGloballyPositioned
 import com.ct106.placelog.ui.components.getIconForName
 import com.tencent.tencentmap.mapsdk.maps.CameraUpdateFactory
 import com.tencent.tencentmap.mapsdk.maps.TencentMap
@@ -370,42 +393,202 @@ internal fun ActivityChipSelector(
 /** iOS PhotoFullscreenView: swipeable full-screen viewer. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun PhotoPagerViewer(uris: List<String>, initialIndex: Int, onDismiss: () -> Unit) {
-    if (uris.isEmpty()) return
-    val pager = rememberPagerState(initialPage = initialIndex.coerceIn(0, uris.lastIndex)) { uris.size }
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(Modifier.fillMaxSize().background(Color.Black)) {
-            HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
-                val uri = uris[page]
-                val context = LocalContext.current
-                // Decode a screen-sized bitmap on IO instead of a full-resolution setImageURI on main.
-                val bitmap by produceState<Bitmap?>(null, uri) {
-                    val metrics = context.resources.displayMetrics
-                    val targetPixels = maxOf(metrics.widthPixels, metrics.heightPixels)
-                    value = withContext(Dispatchers.IO) { decodeSampledPhotoBitmap(context, uri, targetPixels) }
-                }
-                AndroidView(
-                    factory = { ctx ->
-                        android.widget.ImageView(ctx).apply { scaleType = android.widget.ImageView.ScaleType.FIT_CENTER }
-                    },
-                    update = { iv ->
-                        if (iv.tag !== bitmap) {
-                            iv.tag = bitmap
-                            iv.setImageBitmap(bitmap)
-                        }
-                    },
-                    modifier = Modifier.fillMaxSize()
-                )
+fun PhotoPagerViewer(
+    uris: List<String>, initialIndex: Int,
+    footprints: List<FootprintEntity> = emptyList(),
+    places: List<PlaceEntity> = emptyList(),
+    activityTypes: List<ActivityTypeEntity> = emptyList(),
+    onDismiss: () -> Unit
+) {
+    val photoUris = remember { uris.toList() }
+    val sourceFootprints = remember { footprints.toList() }
+    val sourcePlaces = remember { places.toList() }
+    val sourceTypes = remember { activityTypes.toList() }
+    if (photoUris.isEmpty()) return
+    val openingUri = remember { photoUris[initialIndex.coerceIn(0, photoUris.lastIndex)] }
+    val openingSource = remember { PhotoZoomSources.source(openingUri) }
+    val pager = rememberPagerState(initialPage = initialIndex.coerceIn(0, photoUris.lastIndex)) { photoUris.size }
+    // Resolve by actual photo URI, not the activity's first footprint. Do
+    // all metadata IO and matching outside composition.
+    val context = LocalContext.current
+    val currentUri = photoUris.getOrNull(pager.currentPage)
+    val loadedHeader by produceState<Triple<String, String, String?>?>(null, currentUri) {
+        value = null
+        val uri = currentUri ?: return@produceState
+        value = withContext(Dispatchers.IO) {
+            val date = photoTakenDate(context, uri)
+            val matches = sourceFootprints.filter { uri in footprintPhotoUris(it) }
+            val footprint = matches.singleOrNull() ?: date?.let { taken ->
+                matches.filter { !taken.before(it.startTime) && !taken.after(it.endTime) }.singleOrNull()
             }
-            IconButton(
-                onClick = onDismiss,
-                modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(16.dp).background(Color.Black.copy(alpha = 0.45f), CircleShape)
-            ) { Icon(Icons.Default.Close, contentDescription = tr("关闭"), tint = Color.White) }
-            if (uris.size > 1) {
-                Text(
-                    "${pager.currentPage + 1} / ${uris.size}", color = Color.White, fontSize = 13.sp,
-                    modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(24.dp)
-                )
+            val place = footprint?.let {
+                matchedPlaceByAddress(it, sourcePlaces)?.name ?: it.address
+            }?.trim()?.takeIf { it.isNotEmpty() }?.let(AppLanguage::placeLabel)
+            val activity = footprint?.activityTypeValue?.let { id ->
+                sourceTypes.firstOrNull { it.id == id || it.name == id }?.displayName
+            }
+            val title = listOfNotNull(place, activity).filter { it.isNotBlank() }.joinToString(" · ")
+            Triple(uri, title, date?.let { AppLanguage.dateFormat("yMMMdHms").format(it) })
+        }
+    }
+    val header = loadedHeader?.takeIf { it.first == currentUri }
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+    ) {
+        // No second system dim layer: the underlying screen must show through
+        // the same stationary scrim whose alpha follows the actual drag.
+        val dialogView = LocalView.current
+        val window = (dialogView.parent as? DialogWindowProvider)?.window
+        DisposableEffect(window) {
+            window?.apply {
+                setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
+                clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                statusBarColor = android.graphics.Color.TRANSPARENT
+                navigationBarColor = android.graphics.Color.TRANSPARENT
+                if (android.os.Build.VERSION.SDK_INT >= 29) {
+                    isNavigationBarContrastEnforced = false
+                    isStatusBarContrastEnforced = false
+                }
+            }
+            onDispose { }
+        }
+        val scope = rememberCoroutineScope()
+        val dismissLatest by rememberUpdatedState(onDismiss)
+        var dragOffset by remember { mutableFloatStateOf(0f) }
+        var openingProgress by remember { mutableFloatStateOf(0f) }
+        var openingFinished by remember { mutableStateOf(false) }
+        var viewerBounds by remember { mutableStateOf<Rect?>(null) }
+        LaunchedEffect(viewerBounds != null) {
+            if (viewerBounds == null || openingFinished) return@LaunchedEffect
+            withFrameNanos { }
+            animate(0f, 1f, animationSpec = tween(280)) { value, _ -> openingProgress = value }
+            openingFinished = true
+        }
+        var finishing by remember { mutableStateOf(false) }
+        var hasExited by remember { mutableStateOf(false) }
+        var settleJob by remember { mutableStateOf<Job?>(null) }
+        fun restore() {
+            settleJob?.cancel()
+            settleJob = scope.launch {
+                animate(dragOffset, 0f, animationSpec = spring()) { value, _ -> dragOffset = value }
+            }
+        }
+        BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned {
+            viewerBounds = photoBoundsOnScreen(dialogView, it)
+        }) {
+            val height = with(LocalDensity.current) { maxHeight.toPx() }.coerceAtLeast(1f)
+            val alpha = openingProgress * (1f - abs(dragOffset) / (height * 0.55f)).coerceIn(0f, 1f)
+            val width = with(LocalDensity.current) { maxWidth.toPx() }.coerceAtLeast(1f)
+            val source = openingSource?.bounds
+            val bitmap = openingSource?.bitmap
+            val ratio = bitmap?.let { it.width.toFloat() / it.height.coerceAtLeast(1) }
+            val fitWidth = ratio?.let { minOf(width, height * it) } ?: width
+            val fitHeight = ratio?.let { minOf(height, width / it) } ?: height
+            val initialScale = source?.let { maxOf(it.width / fitWidth, it.height / fitHeight).coerceIn(0.01f, 1f) } ?: 0.94f
+            val scale = initialScale + (1f - initialScale) * openingProgress
+            val dx = (source?.center?.x?.let { x -> viewerBounds?.center?.x?.let { x - it } } ?: 0f) * (1f - openingProgress)
+            val dy = (source?.center?.y?.let { y -> viewerBounds?.center?.y?.let { y - it } } ?: 0f) * (1f - openingProgress)
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = alpha))
+                .pointerInput(height, openingFinished) {
+                    if (!openingFinished) return@pointerInput
+                    detectVerticalDragGestures(
+                        onDragStart = { if (!finishing) settleJob?.cancel() },
+                        onVerticalDrag = { change, amount ->
+                            if (!finishing) {
+                                change.consume()
+                                dragOffset += amount
+                            }
+                        },
+                        onDragCancel = { if (!finishing) restore() },
+                        onDragEnd = {
+                            if (!finishing) {
+                                if (abs(dragOffset) > 120.dp.toPx()) {
+                                    finishing = true
+                                    val target = (if (dragOffset > 0) 1 else -1) * maxOf(height * 1.25f, abs(dragOffset))
+                                    settleJob = scope.launch {
+                                        animate(dragOffset, target, animationSpec = tween(250)) { value, _ -> dragOffset = value }
+                                        // The custom exit was the only transition. Suppress the
+                                        // dialog window's second exit animation and hide its content.
+                                        hasExited = true
+                                        window?.setWindowAnimations(0)
+                                        withFrameNanos { }
+                                        dismissLatest()
+                                    }
+                                } else restore()
+                            }
+                        }
+                    )
+                }) {
+                Box(Modifier.fillMaxSize().graphicsLayer {
+                    translationY = dragOffset
+                    this.alpha = if (hasExited) 0f else 1f
+                }) {
+                    HorizontalPager(state = pager, modifier = Modifier.fillMaxSize().graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                        translationX = dx
+                        translationY = dy
+                        this.alpha = if (viewerBounds == null) 0f else if (openingSource == null) openingProgress else 1f
+                    }) { page ->
+                        val uri = photoUris[page]
+                        val context = LocalContext.current
+                        // Decode a screen-sized bitmap on IO instead of a full-resolution setImageURI on main.
+                        val bitmap by produceState<Bitmap?>(null, uri) {
+                            val metrics = context.resources.displayMetrics
+                            val targetPixels = maxOf(metrics.widthPixels, metrics.heightPixels)
+                            value = withContext(Dispatchers.IO) { decodeSampledPhotoBitmap(context, uri, targetPixels) }
+                        }
+                        AndroidView(
+                            factory = { ctx ->
+                                android.widget.ImageView(ctx).apply { scaleType = android.widget.ImageView.ScaleType.FIT_CENTER }
+                            },
+                            update = { iv ->
+                                val displayed = bitmap ?: openingSource?.bitmap?.takeIf { uri == openingUri }
+                                if (iv.tag !== displayed) {
+                                    iv.tag = displayed
+                                    iv.setImageBitmap(displayed)
+                                }
+                            },
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                    Row(
+                        Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding().padding(16.dp)
+                            .graphicsLayer { this.alpha = openingProgress },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Spacer(Modifier.size(48.dp))
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                            Column(
+                                Modifier.background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(24.dp))
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Text(header?.second?.takeIf { it.isNotBlank() } ?: tr("照片"),
+                                    color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                header?.third?.let { date ->
+                                    Text(date, color = Color.White.copy(alpha = 0.72f), fontSize = 11.sp,
+                                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                        IconButton(
+                            onClick = onDismiss,
+                            modifier = Modifier.background(Color.Black.copy(alpha = 0.45f), CircleShape)
+                        ) { Icon(Icons.Default.Close, contentDescription = tr("关闭"), tint = Color.White) }
+                    }
+                    if (photoUris.size > 1) {
+                        Text(
+                            "${pager.currentPage + 1} / ${photoUris.size}", color = Color.White, fontSize = 13.sp,
+                            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(24.dp)
+                                .graphicsLayer { this.alpha = openingProgress }
+                        )
+                    }
+                }
             }
         }
     }

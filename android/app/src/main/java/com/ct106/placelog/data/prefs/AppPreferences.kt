@@ -229,6 +229,17 @@ class AppPreferences(private val context: Context) {
     suspend fun getCustomAiModel(): String =
         context.dataStore.data.map { it[KEY_CUSTOM_AI_MODEL] ?: "gpt-4o-mini" }.first()
 
+    private fun activityKey(day: Long) = stringPreferencesKey("timelineActivities.v1.$day")
+    fun activityEdits(day: Long) = context.dataStore.data.map { it[activityKey(day)] ?: "{}" }
+
+    suspend fun updateActivityEdits(day: Long, expected: String, value: String) {
+        context.dataStore.edit {
+            val key = activityKey(day)
+            check((it[key] ?: "{}") == expected)
+            it[key] = value
+        }
+    }
+
     // ── 实时通知（对应 iOS isCurrentLiveActivityEnabled）──
     val isLiveNotificationEnabled: Flow<Boolean> = context.dataStore.data.map {
         it[KEY_IS_LIVE_NOTIFICATION_ENABLED] ?: true

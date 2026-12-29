@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ct106.placelog.data.db.entity.ActivityTypeEntity
@@ -76,6 +77,16 @@ internal data class RowActions(
     val onDelete: () -> Unit
 )
 
+/** Keep the selected item and its menu inputs fixed until dismissal. */
+private data class RowMenuPresentation(
+    val group: ActivityGroup?,
+    val footprint: FootprintEntity?,
+    val allPlaces: List<PlaceEntity>,
+    val canMerge: Boolean,
+    val actions: RowActions,
+    val onActivity: ((ActivityAction) -> Unit)?
+)
+
 /**
  * iOS ContinuousTimelineRow: time column, marker with connecting line,
  * title/detail/note and photo thumbnail; long-press menu; tapping the marker
@@ -91,13 +102,23 @@ internal fun ContinuousTimelineRow(
     usesMinimumBottomSpacing: Boolean,
     canMergeItem: Boolean,
     viewModel: MainViewModel,
-    actions: RowActions
+    actions: RowActions,
+    group: ActivityGroup? = null,
+    onActivity: ((ActivityAction) -> Unit)? = null,
+    onMenuChange: (Boolean) -> Unit = {},
+    memberActions: (TimelineItem) -> RowActions,
+    canMergeMember: (TimelineItem) -> Boolean,
+    onMemberActivity: ((TimelineItem, ActivityAction) -> Unit)? = null
 ) {
     val footprint = (item as? TimelineItem.FootprintItem)?.footprint
     val transport = (item as? TimelineItem.TransportItem)?.transport
     if (footprint == null && transport == null) return
-    val isTransport = transport != null
-    var showMenu by remember { mutableStateOf(false) }
+    val isTransport = transport != null && group == null
+    var menu by remember { mutableStateOf<RowMenuPresentation?>(null) }
+    fun showMenu(presentation: RowMenuPresentation) {
+        onMenuChange(true)
+        menu = presentation
+    }
     val timeFormat = remember { SimpleDateFormat("HH:mm", Locale.CHINA) }
 
     // A4: retry placeholder addresses once, pulsing the title meanwhile.
@@ -112,9 +133,9 @@ internal fun ContinuousTimelineRow(
         }
     }
 
-    val bottomSpacing = remember(item, nextStartTime, usesMinimumBottomSpacing) {
+    val bottomSpacing = remember(item, nextStartTime, usesMinimumBottomSpacing, group) {
         if (usesMinimumBottomSpacing) TimelineLayout.minItemSpacing else {
-            val reference = nextStartTime ?: item.endTime
+            val reference = group?.members?.last()?.endTime ?: nextStartTime ?: item.endTime
             val minutes = maxOf(1.0, (reference.time - item.startTime.time) / 60_000.0)
             val progress = minOf(1.0, minutes / 60.0 / 14.0).toFloat()
             TimelineLayout.minItemSpacing + (TimelineLayout.maxItemSpacing - TimelineLayout.minItemSpacing) * progress
@@ -130,8 +151,10 @@ internal fun ContinuousTimelineRow(
                 .combinedClickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
-                    onClick = actions.onTap,
-                    onLongClick = { showMenu = true }
+                    onClick = { if (group == null) actions.onTap() else onActivity?.invoke(ActivityAction.DETAIL) },
+                    onLongClick = {
+                        showMenu(RowMenuPresentation(group, footprint, allPlaces.toList(), canMergeItem, actions, onActivity))
+                    }
                 )
                 .padding(horizontal = 16.dp)
         ) {
@@ -146,7 +169,9 @@ internal fun ContinuousTimelineRow(
             Spacer(Modifier.width(TimelineLayout.markerSpacing))
             Box(Modifier.width(TimelineLayout.markerSize).fillMaxHeight()) {
                 Column(Modifier.fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (footprint != null) {
+                    if (group != null) {
+                        TimelineFootprintMarker(group.type?.icon ?: "place", group.type?.let { parseActivityColor(it.colorHex) } ?: DfkAccent)
+                    } else if (footprint != null) {
                         FootprintMarkerWithPicker(footprint, activityTypes, allPlaces, viewModel)
                     } else if (transport != null) {
                         TransportMarkerWithMenu(transport.recordID, transport.manualTypeRaw ?: transport.typeRaw, viewModel)
@@ -158,7 +183,7 @@ internal fun ContinuousTimelineRow(
                             .background(timelineLineColor())
                     )
                 }
-                if (footprint?.isHighlight == true) {
+                if (group == null && footprint?.isHighlight == true) {
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
@@ -176,7 +201,25 @@ internal fun ContinuousTimelineRow(
                 modifier = Modifier.weight(1f).padding(bottom = bottomSpacing),
                 verticalAlignment = Alignment.Top
             ) {
-                if (transport != null) {
+                if (group != null) {
+                    ActivitySummary(
+                        group = group,
+                        onMember = { memberActions(it).onTap() },
+                        onMemberLongPress = { member ->
+                            showMenu(RowMenuPresentation(
+                                group = null,
+                                footprint = (member as? TimelineItem.FootprintItem)?.footprint,
+                                allPlaces = allPlaces.toList(),
+                                canMerge = canMergeMember(member),
+                                actions = memberActions(member),
+                                onActivity = onMemberActivity?.let { callback -> { action -> callback(member, action) } }
+                            ))
+                        },
+                        allPlaces = allPlaces,
+                        activityTypes = activityTypes,
+                        modifier = Modifier.weight(1f)
+                    )
+                } else if (transport != null) {
                     val duration = (transport.endTime.time - transport.startTime.time) / 1000
                     Text(
                         "${formattedTimelineDistance(transport.distance)} · ${formattedTimelineDuration(duration)}",
@@ -225,14 +268,18 @@ internal fun ContinuousTimelineRow(
             }
         }
 
-        RowContextMenu(
-            expanded = showMenu,
-            onDismiss = { showMenu = false },
-            footprint = footprint,
-            allPlaces = allPlaces,
-            canMerge = canMergeItem,
-            actions = actions
-        )
+        menu?.let { presentation ->
+            RowContextMenu(
+                group = presentation.group,
+                onActivity = presentation.onActivity,
+                expanded = true,
+                onDismiss = { menu = null; onMenuChange(false) },
+                footprint = presentation.footprint,
+                allPlaces = presentation.allPlaces,
+                canMerge = presentation.canMerge,
+                actions = presentation.actions
+            )
+        }
     }
 }
 
@@ -278,7 +325,7 @@ private fun FootprintRowText(
     }
 }
 
-private fun footprintPhotos(footprint: FootprintEntity): List<String> = runCatching {
+internal fun footprintPhotos(footprint: FootprintEntity): List<String> = runCatching {
     val array = org.json.JSONArray(footprint.photoAssetIDsJson)
     List(array.length()) { array.getString(it) }.filter { it.isNotBlank() }
 }.getOrDefault(emptyList())
@@ -322,16 +369,17 @@ private fun FootprintMarkerWithPicker(
 
 /** iOS StableActivityPickerPopover: 无 / 推荐活动 / 所有活动. */
 @Composable
-private fun ActivityPickerMenu(
+internal fun ActivityPickerMenu(
     expanded: Boolean,
     suggested: List<ActivityTypeEntity>,
     all: List<ActivityTypeEntity>,
     onDismiss: () -> Unit,
+    clearTitle: String = tr("无"),
     onSelect: (String?) -> Unit
 ) {
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, modifier = Modifier.heightIn(max = 480.dp)) {
         DropdownMenuItem(
-            text = { Text(tr("无")) },
+            text = { Text(clearTitle) },
             leadingIcon = { Icon(Icons.Default.Block, null) },
             onClick = { onSelect(null) }
         )
@@ -356,7 +404,7 @@ private fun ActivityPickerMenu(
             )
         } else {
             PickerSectionTitle(tr("所有活动"))
-            all.sortedBy { it.sortOrder }.forEach { activity ->
+            all.forEach { activity ->
                 DropdownMenuItem(
                     text = { Text(activity.displayName) },
                     leadingIcon = { Icon(getIconForName(activity.icon), null, tint = parseActivityColor(activity.colorHex)) },
@@ -403,18 +451,19 @@ private fun TransportMarkerWithMenu(recordID: String, typeRaw: String, viewModel
 }
 
 @Composable
-internal fun TimelineFootprintMarker(icon: String, tint: Color, modifier: Modifier = Modifier) {
+internal fun TimelineFootprintMarker(icon: String, tint: Color, modifier: Modifier = Modifier, markerSize: Dp = TimelineLayout.markerSize) {
     Box(
-        modifier = modifier.size(TimelineLayout.markerSize).shadow(2.dp, CircleShape).clip(CircleShape)
+        modifier = modifier.size(markerSize).shadow(2.dp, CircleShape).clip(CircleShape)
             .background(MaterialTheme.colorScheme.surface),
         contentAlignment = Alignment.Center
     ) {
         Box(
-            Modifier.size(TimelineLayout.markerSize - 5.dp).clip(CircleShape)
+            Modifier.size(markerSize - 5.dp * (markerSize / TimelineLayout.markerSize)).clip(CircleShape)
                 .background(Brush.verticalGradient(listOf(lerp(tint, Color.White, 0.25f), tint))),
             contentAlignment = Alignment.Center
         ) {
-            Icon(getIconForName(icon), null, tint = Color.White, modifier = Modifier.size(12.dp))
+            Icon(getIconForName(icon), null, tint = Color.White,
+                modifier = Modifier.size(12.dp * (markerSize / TimelineLayout.markerSize)))
         }
     }
 }
@@ -435,6 +484,8 @@ internal fun TimelineTransportMarker(typeRaw: String, modifier: Modifier = Modif
 /** iOS ContinuousTimelineRow.contextMenu (A1). */
 @Composable
 private fun RowContextMenu(
+    group: ActivityGroup?,
+    onActivity: ((ActivityAction) -> Unit)?,
     expanded: Boolean,
     onDismiss: () -> Unit,
     footprint: FootprintEntity?,
@@ -444,6 +495,17 @@ private fun RowContextMenu(
 ) {
     fun run(action: () -> Unit): () -> Unit = { onDismiss(); action() }
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        if (group != null && onActivity != null) {
+            DropdownMenuItem(text = { Text(tr("编辑出行")) }, onClick = run { onActivity(ActivityAction.EDIT) })
+            if (group.members.size > 1) {
+                DropdownMenuItem(text = { Text(tr("拆成多次出行")) }, onClick = run { onActivity(ActivityAction.SPLIT) })
+            }
+            DropdownMenuItem(text = { Text(tr("取消出行组合")) }, onClick = run { onActivity(ActivityAction.UNGROUP) })
+            return@DropdownMenu
+        }
+        if (onActivity != null) {
+            DropdownMenuItem(text = { Text(tr("多选并组合出行")) }, onClick = run { onActivity(ActivityAction.GROUP) })
+        }
         if (footprint != null) {
             val isFavorite = footprint.isHighlight == true
             DropdownMenuItem(

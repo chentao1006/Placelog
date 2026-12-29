@@ -105,6 +105,7 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
             with: InitOptions(host: AppConfig.shared.aptabaseHost)
         )
         Aptabase.shared.trackEvent("app_started")
+        Aptabase.shared.flush()
         
         // 注册远程通知是激活 iCloud 实时同步的关键，它能让设备及时收到云端的变更推送
         application.registerForRemoteNotifications()
@@ -388,6 +389,12 @@ struct PlacelogApp: App {
             }
             .onChange(of: colorScheme) { _, _ in
                 locationManager.checkLiveActivity(forceContentUpdate: true)
+            }
+            // An app can be reopened without a new process launch. While active,
+            // report the first use on each civil day (including crossing midnight).
+            .task(id: scenePhase) {
+                guard scenePhase == .active else { return }
+                await DailyForegroundAnalytics.run()
             }
             .onChange(of: scenePhase) { _, newPhase in
                 if newPhase == .active {

@@ -1,10 +1,8 @@
 package com.ct106.placelog.ui.screens.settings
 
 import androidx.compose.foundation.layout.*
-import com.ct106.placelog.AppLanguage
+import com.ct106.placelog.ui.screens.history.HistoryFootprintList
 import com.ct106.placelog.tr
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.DeleteForever
@@ -16,10 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.ct106.placelog.PlacelogApp
-import com.ct106.placelog.data.db.entity.FootprintEntity
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
-import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -28,7 +23,9 @@ fun RecycleBinScreen(onBack: () -> Unit) {
     val footprints by dao.observeIgnored().collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     var clearAll by remember { mutableStateOf(false) }
-    val dateFormat = remember { AppLanguage.dateFormat("MMMdHHmm") }
+    val db = PlacelogApp.instance.database
+    val activities by remember(db) { db.activityTypeDao().observeAll() }.collectAsState(initial = emptyList())
+    val places by remember(db) { db.placeDao().observeAll() }.collectAsState(initial = emptyList())
 
     Scaffold(
         topBar = {
@@ -48,19 +45,27 @@ fun RecycleBinScreen(onBack: () -> Unit) {
                 Text(tr("回收站空空如也"), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(padding),
-                contentPadding = PaddingValues(vertical = 8.dp)
-            ) {
-                item { Text(tr("已删除的足迹 (%@)", footprints.size), modifier = Modifier.padding(16.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary) }
-                items(footprints, key = { it.footprintID }) { footprint ->
-                    RecycleFootprintRow(
-                        footprint = footprint,
-                        dateFormat = dateFormat,
-                        onRestore = { scope.launch { dao.update(footprint.copy(statusValue = "confirmed")) } },
-                        onDelete = { scope.launch { dao.delete(footprint) } }
-                    )
-                }
+            Box(Modifier.fillMaxSize().padding(padding)) {
+                HistoryFootprintList(
+                    footprints = footprints,
+                    opensFootprintDetail = false,
+                    activityTypes = activities,
+                    allPlaces = places,
+                    header = {
+                        Text(tr("已删除的足迹 (%@)", footprints.size), modifier = Modifier.padding(16.dp),
+                            style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    },
+                    recordActions = { footprint ->
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.End) {
+                            IconButton(onClick = { scope.launch { dao.update(footprint.copy(statusValue = "confirmed")) } }) {
+                                Icon(Icons.Default.Restore, tr("恢复"))
+                            }
+                            IconButton(onClick = { scope.launch { dao.delete(footprint) } }) {
+                                Icon(Icons.Default.DeleteForever, tr("永久删除"), tint = MaterialTheme.colorScheme.error)
+                            }
+                        }
+                    }
+                )
             }
         }
     }
@@ -73,23 +78,4 @@ fun RecycleBinScreen(onBack: () -> Unit) {
             dismissButton = { TextButton(onClick = { clearAll = false }) { Text(tr("取消")) } }
         )
     }
-}
-
-@Composable
-private fun RecycleFootprintRow(
-    footprint: FootprintEntity,
-    dateFormat: SimpleDateFormat,
-    onRestore: () -> Unit,
-    onDelete: () -> Unit
-) {
-    ListItem(
-        headlineContent = { Text(footprint.address?.takeIf { it.isNotBlank() } ?: footprint.cityName?.takeIf { it.isNotBlank() } ?: tr("未知地点")) },
-        supportingContent = { Text("${dateFormat.format(footprint.startTime)} - ${SimpleDateFormat("HH:mm", Locale.CHINA).format(footprint.endTime)}") },
-        trailingContent = {
-            Row {
-                IconButton(onClick = onRestore) { Icon(Icons.Default.Restore, tr("恢复")) }
-                IconButton(onClick = onDelete) { Icon(Icons.Default.DeleteForever, tr("永久删除"), tint = MaterialTheme.colorScheme.error) }
-            }
-        }
-    )
 }

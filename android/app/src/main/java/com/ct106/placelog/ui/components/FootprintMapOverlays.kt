@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.vector.VectorPath
 import com.tencent.tencentmap.mapsdk.maps.TencentMap
 import com.tencent.tencentmap.mapsdk.maps.model.BitmapDescriptorFactory
 import com.tencent.tencentmap.mapsdk.maps.model.LatLng
+import com.tencent.tencentmap.mapsdk.maps.model.Marker
 import com.tencent.tencentmap.mapsdk.maps.model.MarkerOptions
 import com.ct106.placelog.data.db.entity.ActivityTypeEntity
 import com.ct106.placelog.data.db.entity.FootprintEntity
@@ -82,16 +83,17 @@ fun TencentMap.addPreparedFootprintMarkers(
         if (id != null) onMarkerClick?.invoke(id)
         id != null
     }
-    prepared.forEach { item ->
-        addMarker(
-            MarkerOptions()
-                .position(LatLng(item.marker.latitude, item.marker.longitude))
-                .anchor(0.5f, item.anchorV)
-                .icon(BitmapDescriptorFactory.fromBitmap(item.bitmap))
-                .zIndex(if (item.marker.scale > 1f) 150f else 100f)
-        ).setTag(item.marker.id)
-    }
+    prepared.forEach { addPreparedFootprintMarker(it) }
 }
+
+internal fun TencentMap.addPreparedFootprintMarker(item: PreparedFootprintMarker): Marker =
+    addMarker(
+        MarkerOptions()
+            .position(LatLng(item.marker.latitude, item.marker.longitude))
+            .anchor(0.5f, item.anchorV)
+            .icon(BitmapDescriptorFactory.fromBitmap(item.bitmap))
+            .zIndex(if (item.marker.scale > 1f) 150f else 100f)
+    ).also { it.setTag(item.marker.id) }
 
 fun TencentMap.addFootprintMarkers(
     markers: List<FootprintMapMarker>,

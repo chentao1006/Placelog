@@ -51,7 +51,6 @@
 "定位精度" = "Location accuracy";
 "开启 iCloud 同步" = "Sync with iCloud";
 "自动关联照片到足迹" = "Link photos automatically";
-"按活动组合足迹与交通" = "Group visits and transport by activity";
 "Apple 健康" = "Apple Health";
 "实时活动" = "Live Activities";
 "地点管理" = "Manage places";
@@ -476,6 +475,7 @@
 "路线动画进度" = "Route playback progress";
 "继续路线动画" = "Resume route playback";
 "暂停路线动画" = "Pause route playback";
+"活动详情" = "Activity details";
 "交通详情" = "Transport details";
 "%.1f 千米/小时" = "%.1f km/h";
 "速度未知" = "Speed unavailable";
@@ -1945,3 +1945,23 @@
 "国家和地区" = "Countries and Regions";
 "%@出行" = "%@ Outing";
 "出行中" = "Outing in Progress";
+
+"出行详情" = "Outing details";
+"编辑出行" = "Edit outing";
+"拆成多次出行" = "Split into outings";
+"取消出行组合" = "Ungroup outing";
+"多选并组合出行" = "Select records to group into an outing";
+"出行组合" = "Group outing";
+"无法更新出行组合" = "Couldn’t update outing group";
+"勾选从哪条记录开始新的出行，可以选多处。" = "Select records where new outings should begin. You can select multiple.";
+"将拆成 %@ 次出行。" = "Will split into %@ outings.";
+"第一次出行从这里开始" = "First outing starts here";
+"从这里开始新的出行" = "Start a new outing here";
+"无法保存出行修改" = "Couldn’t save outing changes";
+"出行名称" = "Outing name";
+"选择同一天的连续记录。起止之间的足迹需要全部选中，中间的交通会自动纳入。" = "Select consecutive records on the same day. Include all visits between the start and end; transport in between is added automatically.";
+"出行的记录有变化，请重新打开后选择拆分位置。" = "The outing records have changed. Reopen to select split points.";
+"这次出行已变更，请重新打开后编辑。" = "This outing has changed. Reopen to edit it.";
+"请至少选择两条当天的记录。" = "Select at least two records from the same day.";
+"请选上起止之间的所有足迹。中间的交通会自动纳入。" = "Select every visit between the start and end. Transport in between is added automatically.";
+"所选记录中有无效的起止时间。" = "Selected records include invalid start or end times.";

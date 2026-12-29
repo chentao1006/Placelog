@@ -41,11 +41,11 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.ct106.placelog.AppLanguage
+import com.ct106.placelog.data.db.entity.ActivityTypeEntity
 import com.ct106.placelog.data.db.entity.FootprintEntity
 import com.ct106.placelog.data.model.FootprintStatus
 import com.ct106.placelog.tr
 import com.ct106.placelog.ui.components.FootprintPhotoThumbnail
-import com.ct106.placelog.ui.screens.detail.FootprintDetailSheet
 import com.ct106.placelog.ui.screens.detail.PhotoPagerViewer
 import com.ct106.placelog.ui.screens.detail.photoTakenDate
 import com.ct106.placelog.ui.screens.history.HistoryFootprintList
@@ -336,7 +336,6 @@ private fun ReviewBarCanvas(values: List<Double>, modifier: Modifier, denseThres
 /** iOS reviewBentoDetailView. */
 @Composable
 internal fun ReviewBentoDetailDialog(detail: ReviewBentoDetail, snapshot: ReviewSnapshot, mapData: ReviewSnapshot.MapData?, onDismiss: () -> Unit) {
-    var selectedID by remember { mutableStateOf<String?>(null) }
     var showMap by remember { mutableStateOf(false) }
     var selectedPlace by remember { mutableStateOf<ReviewPlaceSelection?>(null) }
     var selectedPlaceList by remember { mutableStateOf<ReviewPlaceListSelection?>(null) }
@@ -347,7 +346,6 @@ internal fun ReviewBentoDetailDialog(detail: ReviewBentoDetail, snapshot: Review
             footprints = snapshot.footprints,
             activityTypes = snapshot.activityTypes,
             allPlaces = snapshot.places,
-            onNavigateToDetail = { selectedID = it },
             header = {
                 Column(
                     Modifier.fillMaxWidth().padding(20.dp),
@@ -376,7 +374,6 @@ internal fun ReviewBentoDetailDialog(detail: ReviewBentoDetail, snapshot: Review
             }
         )
     }
-    selectedID?.let { id -> FootprintDetailSheet(id) { selectedID = null } }
     if (showMap) {
         FullReviewMapDialog("${snapshot.rangeText} · ${snapshot.geographyMetric.value}${snapshot.geographyMetric.label}",
             snapshot, mapData) { showMap = false }
@@ -743,7 +740,6 @@ private fun placeDurationText(duration: Double): String {
 @Composable
 internal fun ReviewPlaceDialog(selection: ReviewPlaceSelection, onDismiss: () -> Unit) {
     val memory = selection.memory
-    var selectedVisit by remember { mutableStateOf<String?>(null) }
     val focus = memory?.focus
     val photoDates = rememberPhotoDates(selection.photoUris)
     val heroPhoto = if (memory == null) selection.photoUris.maxByOrNull { photoDates[it]?.time ?: Long.MIN_VALUE } else null
@@ -761,7 +757,6 @@ internal fun ReviewPlaceDialog(selection: ReviewPlaceSelection, onDismiss: () ->
             },
             activityTypes = selection.activityTypes,
             allPlaces = selection.places,
-            onNavigateToDetail = { selectedVisit = it },
             header = {
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(22.dp)) {
                     if (heroPhoto != null) {
@@ -851,8 +846,7 @@ internal fun ReviewPlaceDialog(selection: ReviewPlaceSelection, onDismiss: () ->
         )
     }
 
-    selectedVisit?.let { id -> FootprintDetailSheet(id) { selectedVisit = null } }
-    viewerIndex?.let { index -> PhotoPagerViewer(selection.photoUris, index) { viewerIndex = null } }
+    viewerIndex?.let { index -> PhotoPagerViewer(selection.photoUris, index, selection.visits, selection.places, selection.activityTypes) { viewerIndex = null } }
 }
 
 @Composable
@@ -904,7 +898,7 @@ private fun ReviewPlaceCharts(selection: ReviewPlaceSelection) {
 @Composable
 private fun ReviewPlaceMap(selection: ReviewPlaceSelection) {
     selection.mapBounds?.let { bounds ->
-        ReviewMiniMap(selection.id, selection.visits, bounds, modifier = Modifier.padding(horizontal = 18.dp))
+        ReviewMiniMap(selection.id, selection.visits, bounds, activityTypes = selection.activityTypes, modifier = Modifier.padding(horizontal = 18.dp))
     }
 }
 
@@ -914,10 +908,12 @@ internal fun ReviewMiniMap(
     visits: List<FootprintEntity>,
     bounds: ReviewMapBounds,
     data: ReviewSnapshot.MapData? = null,
+    activityTypes: List<ActivityTypeEntity> = data?.activityTypes.orEmpty(),
     compact: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     ReviewMapView(
+        activityTypes = activityTypes,
         footprints = visits,
         places = emptyList(),
         routes = data?.routes.orEmpty(),
@@ -931,52 +927,48 @@ internal fun ReviewMiniMap(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ReviewDaySheet(memory: ReviewMemory, onDismiss: () -> Unit) {
+internal fun ReviewDaySheet(snapshot: ReviewSnapshot, memory: ReviewMemory, onDismiss: () -> Unit) {
     val detail = memory.detail ?: return
-    var selectedID by remember(memory.id) { mutableStateOf<String?>(null) }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ) {
-        Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
-        ) {
-            Text(memory.reason, style = MaterialTheme.typography.titleMedium)
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(detail.date, color = reviewSecondaryText(), fontSize = 15.sp)
-                Text(detail.headline, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                detail.summary?.let { Text(it, color = DfkAccent, fontWeight = FontWeight.SemiBold) }
-            }
-            if (detail.rows.isNotEmpty()) {
-                ReviewDetailList {
-                    detail.rows.forEach { row ->
-                        ReviewDetailRow(row.icon, row.color, row.name, row.value, row.subtitle)
-                        if (detail.rows.size > 1 && detail.maximum > 0.0) {
-                            ReviewMagnitudeBar(row.color, row.magnitude / detail.maximum)
-                            Spacer(Modifier.height(12.dp))
+        HistoryFootprintList(
+            footprints = detail.visits,
+            activityTypes = snapshot.activityTypes,
+            allPlaces = snapshot.places,
+            oldestFirst = true,
+            header = {
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(20.dp)
+                ) {
+                    Text(memory.reason, style = MaterialTheme.typography.titleMedium)
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(detail.date, color = reviewSecondaryText(), fontSize = 15.sp)
+                        Text(detail.headline, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                        detail.summary?.let { Text(it, color = DfkAccent, fontWeight = FontWeight.SemiBold) }
+                    }
+                    if (detail.rows.isNotEmpty()) {
+                        ReviewDetailList {
+                            detail.rows.forEach { row ->
+                                ReviewDetailRow(row.icon, row.color, row.name, row.value, row.subtitle)
+                                if (detail.rows.size > 1 && detail.maximum > 0.0) {
+                                    ReviewMagnitudeBar(row.color, row.magnitude / detail.maximum)
+                                    Spacer(Modifier.height(12.dp))
+                                }
+                            }
                         }
+                    }
+                    memory.dayMap?.let { map ->
+                        map.bounds?.let { bounds -> ReviewMiniMap(memory.id, memory.mapVisits, bounds, map) }
+                    }
+                    if (detail.visits.isNotEmpty()) {
+                        Text(tr("足迹"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     }
                 }
             }
-            memory.dayMap?.let { map ->
-                map.bounds?.let { bounds -> ReviewMiniMap(memory.id, memory.mapVisits, bounds, map) }
-            }
-            if (detail.visits.isNotEmpty()) {
-                Text(tr("足迹"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                ReviewDetailList {
-                    detail.visits.forEach { visit ->
-                        Box(Modifier.fillMaxWidth().clickable { selectedID = visit.id }) {
-                            val row = visit.row
-                            ReviewDetailRow(row.icon, row.color, row.name, row.value, row.subtitle)
-                        }
-                    }
-                }
-            }
-        }
-    }
-    selectedID?.let { id ->
-        FootprintDetailSheet(id) { selectedID = null }
+        )
     }
 }
 
@@ -1050,6 +1042,7 @@ internal fun FullReviewMapDialog(
     val selectionScope = rememberCoroutineScope()
     ReviewDialogScaffold(title, onDismiss) {
         ReviewMapView(
+            activityTypes = snapshot.activityTypes,
             footprints = snapshot.footprints,
             places = snapshot.places,
             routes = mapData?.routes.orEmpty(),
@@ -1086,8 +1079,7 @@ internal fun FullReviewMapDialog(
 internal fun ReviewFavoritesDialog(
     snapshot: ReviewSnapshot,
     memory: ReviewMemory,
-    onDismiss: () -> Unit,
-    onFootprintSelected: (FootprintEntity) -> Unit
+    onDismiss: () -> Unit
 ) {
     val favorites = remember(memory) { memory.mapVisits.asReversed() }
     ReviewDialogScaffold(tr("%@ · 收藏足迹", snapshot.rangeText), onDismiss, background = MaterialTheme.colorScheme.background) {
@@ -1102,7 +1094,6 @@ internal fun ReviewFavoritesDialog(
             },
             activityTypes = snapshot.activityTypes,
             allPlaces = snapshot.places,
-            onNavigateToDetail = { id -> favorites.firstOrNull { it.footprintID == id }?.let(onFootprintSelected) }
         )
     }
 }

@@ -13803,9 +13803,12 @@ private struct TripTimelineRow: View {
             .padding(.bottom, bottomSpacing)
         }
         .frame(minHeight: 52, alignment: .top)
-        .fullScreenCover(item: $selectedPhotoID) { selectedPhoto in
+        .photoViewerWindow(item: $selectedPhotoID) { selectedPhoto in
             let index = photoAssetIDs.firstIndex(of: selectedPhoto.value) ?? 0
-            PhotoFullscreenView(assetIDs: photoAssetIDs, currentIndex: index)
+            return PhotoFullscreenView(assetIDs: photoAssetIDs, currentIndex: index,
+                                contexts: [PhotoViewerContext(assetIDs: photoAssetIDs,
+                                                              place: item.placeName ?? item.address ?? item.cityName,
+                                                              activity: activityStyle?.displayName)])
         }
     }
 
