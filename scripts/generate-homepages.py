@@ -19,6 +19,25 @@ ROUTES = {
     "es": ("es", "Guías", "es_ES"),
     "pt": ("pt", "Guias", "pt_BR"),
 }
+SHARE_COPY = {'zh-Hans': ('地方客 – 自动记录生活足迹', '自动记录每日去过的地点和出行轨迹，地图与时间线回顾，照片补记与旅行规划。'),
+ 'zh-Hant': ('地方客 – 自動記錄生活足跡', '自動記錄每日到訪地點與移動軌跡，地圖與時間軸回顧、照片補記與旅行規劃。'),
+ 'en': ('Placelog – Your days on a map',
+        'Automatically log places, routes and stop durations. Revisit days on a map, import old visits from photos and '
+        'plan trips.'),
+ 'ja': ('Placelog – 毎日の足あとを自動記録', '訪れた場所や移動ルート、滞在時間を自動記録。地図で振り返り、写真から訪問を追加し、旅行を計画。'),
+ 'ko': ('Placelog – 일상의 발자취 자동 기록', '방문 장소, 이동 경로와 체류 시간을 자동 기록하고 지도에서 돌아보세요. 사진에서 방문을 추가하고 여행을 계획하세요.'),
+ 'de': ('Placelog – Dein Standorttagebuch',
+        'Orte, Wege und Aufenthaltszeiten automatisch erfassen, Tage auf einer Karte ansehen, frühere Besuche aus '
+        'Fotos ergänzen und Reisen planen.'),
+ 'fr': ('Placelog – Vos journées sur une carte',
+        'Enregistrez automatiquement lieux, trajets et durées de visite. Retrouvez vos journées, complétez vos visites '
+        'à partir de photos et planifiez vos voyages.'),
+ 'es': ('Placelog – Tus días en un mapa',
+        'Registra lugares, rutas y tiempos de estancia automáticamente. Revive tus días, recupera visitas de fotos y '
+        'planifica viajes.'),
+ 'pt': ('Placelog – Seus dias no mapa',
+        'Registre lugares, trajetos e tempos de permanência automaticamente. Reveja dias, adicione visitas a partir de '
+        'fotos e planeje viagens.')}
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--check", action="store_true", help="check that generated files are current")
 args = parser.parse_args()
@@ -127,6 +146,7 @@ def render(code, path):
     values = {key: esc(value) for key, value in t.items() if isinstance(value, str)}
     values.update(
         lang=code, canonical=canonical, alternates="\n".join(alternates),
+        shareTitle=esc(SHARE_COPY[code][0]), shareDescription=esc(SHARE_COPY[code][1]),
         ogLocale=og_locale, ogAlternates="\n".join(og_alternates),
         structured=json.dumps(structured, ensure_ascii=False, indent=2).replace("<", "\\u003c"),
         home=path, guidePath=f"/{slug}/guides/", guideLabel=esc(guide), localeMenu=menu,
