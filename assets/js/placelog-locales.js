@@ -458,9 +458,11 @@ function placelogMountLocale(picker, display) {
       const button = event.target.closest('button[data-language]');
       if (button) { choose(button.dataset.language); picker.open = false; trigger.focus(); }
     });
-    document.addEventListener('click', event => {
-      if (!picker.contains(event.target)) picker.open = false;
-    });
+    const dismiss = event => {
+      if (picker.open && !picker.contains(event.target)) picker.open = false;
+    };
+    document.addEventListener('pointerdown', dismiss, true);
+    document.addEventListener('click', dismiss);
     document.addEventListener('keydown', event => {
       if (event.key === 'Escape' && picker.open) { picker.open = false; trigger.focus(); }
     });

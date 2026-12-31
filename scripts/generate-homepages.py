@@ -115,6 +115,10 @@ def render(code, path):
     (() => {{
         const key = 'placelogLanguage';
         const languageMenu = () => document.querySelector('details.locale');
+        document.addEventListener('pointerdown', event => {{
+            const menu = languageMenu();
+            if (menu?.open && !menu.contains(event.target)) menu.open = false;
+        }}, true);
         document.addEventListener('click', event => {{
             const menu = languageMenu();
             if (!menu) return;
