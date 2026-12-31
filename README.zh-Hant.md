@@ -6,7 +6,12 @@
 
 **還記得上次旅行時，湖邊那間咖啡店在哪裡嗎？** 翻到一張相片，就能找回當時去過的店，看看那天還走了哪些地方，再把喜歡的景點排進下次行程。
 
-[地方客](https://placelog.ct106.com/?lang=zh-Hant) · [App Store](https://apps.apple.com/app/id6848995583) · [Google Play](https://play.google.com/store/apps/details?id=com.ct106.placelog) · [Android APK](https://placelog.ct106.com/download/placelog.apk) · [隱私權政策](privacy.html) · [聯絡支援](https://github.com/chentao1006/Placelog/issues)
+[地方客](https://placelog.ct106.com/?lang=zh-Hant) · [Android APK](https://placelog.ct106.com/download/placelog.apk) · [隱私權政策](privacy.html) · [聯絡支援](https://github.com/chentao1006/Placelog/issues)
+
+<p align="center">
+  <a href="https://apps.apple.com/app/id6848995583"><img src="assets/badges/app-store-zh-tw.svg" height="40" alt="從 App Store 下載"></a>
+  <a href="https://play.google.com/store/apps/details?id=com.ct106.placelog"><img src="assets/badges/google-play-zh-tw.png" height="40" alt="Google Play 立即下載"></a>
+</p>
 
 <p align="center">
   <img src="assets/app-store/zh-Hans/iPhone/01-自动记录足迹.png" width="31%" alt="沿著時間軸回顧一天">

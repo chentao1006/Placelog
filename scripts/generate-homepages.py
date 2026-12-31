@@ -109,15 +109,23 @@ def render(code, path):
         if not heading:
             raise ValueError(f"Missing guide heading: {url}")
         guide_cards.append(f'<a class="guide-link" href="{url}">{esc(html.unescape(heading[1]))}<span aria-hidden="true">→</span></a>')
-    localized_badges = {'zh-Hans': ('zh-cn', '从 App Store 下载', '去 Google Play 商店下载'),
-                        'zh-Hant': ('zh-tw', '從 App Store 下載', 'Google Play 立即下載')}
+    localized_badges = {
+        'zh-Hans': ('zh-cn', 109, '从 App Store 下载', '去 Google Play 商店下载'),
+        'zh-Hant': ('zh-tw', 109, '從 App Store 下載', 'Google Play 立即下載'),
+        'de': ('de-de', 120, 'Im App Store laden', 'Jetzt bei Google Play'),
+        'es': ('es-es', 120, 'Descargar en el App Store', 'Disponible en Google Play'),
+        'fr': ('fr-fr', 127, 'Télécharger dans l’App Store', 'Disponible sur Google Play'),
+        'ja': ('ja-jp', 109, 'App Storeからダウンロード', 'Google Playで手に入れよう'),
+        'ko': ('ko-kr', 130, 'App Store에서 다운로드하기', 'Google Play에서 다운로드하기'),
+        'pt': ('pt-br', 120, 'Baixar na App Store', 'Disponível no Google Play'),
+    }
     if code in localized_badges:
-        badge_locale, apple_alt, play_alt = localized_badges[code]
-        apple_file, apple_w, apple_h = f'app-store-{badge_locale}.svg', 109, 40
+        badge_locale, apple_w, apple_alt, play_alt = localized_badges[code]
+        apple_file, apple_h = f'app-store-{badge_locale}.svg', 40
         play_file, play_w, play_h = f'google-play-{badge_locale}.png', 646, 192
     else:
-        apple_file, apple_w, apple_h, apple_alt = 'app-store.png', 600, 178, 'App Store'
-        play_file, play_w, play_h, play_alt = 'google-play.png', 817, 242, 'Google Play'
+        apple_file, apple_w, apple_h, apple_alt = 'app-store.png', 600, 178, 'Download on the App Store'
+        play_file, play_w, play_h, play_alt = 'google-play.png', 817, 242, 'Get it on Google Play'
     badges = f'<div class="badges"><a href="https://apps.apple.com/app/id6848995583"><img src="/assets/badges/{apple_file}" width="{apple_w}" height="{apple_h}" alt="{apple_alt}"></a><a href="https://play.google.com/store/apps/details?id=com.ct106.placelog"><img src="/assets/badges/{play_file}" width="{play_w}" height="{play_h}" alt="{play_alt}"></a></div>'
     mapping = {tag.lower(): "/"+parts[0]+"/" for tag, parts in ROUTES.items()}
     bridge = f"""    <script>

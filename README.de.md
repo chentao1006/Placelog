@@ -6,7 +6,12 @@
 
 **Wo war noch mal das kleine Café am See?** Ein Foto hilft dir, das Café vom letzten Urlaub wiederzufinden. Auf der Karte siehst du, wo du an dem Tag noch warst, und kannst den nächsten Besuch planen.
 
-[Placelog](https://placelog.ct106.com/?lang=de) · [App Store](https://apps.apple.com/app/id6848995583) · [Google Play](https://play.google.com/store/apps/details?id=com.ct106.placelog) · [Android APK](https://placelog.ct106.com/download/placelog.apk) · [Datenschutz](privacy.html) · [Support](https://github.com/chentao1006/Placelog/issues)
+[Placelog](https://placelog.ct106.com/?lang=de) · [Android APK](https://placelog.ct106.com/download/placelog.apk) · [Datenschutz](privacy.html) · [Support](https://github.com/chentao1006/Placelog/issues)
+
+<p align="center">
+  <a href="https://apps.apple.com/app/id6848995583"><img src="assets/badges/app-store-de-de.svg" height="40" alt="Im App Store laden"></a>
+  <a href="https://play.google.com/store/apps/details?id=com.ct106.placelog"><img src="assets/badges/google-play-de-de.png" height="40" alt="Jetzt bei Google Play"></a>
+</p>
 
 <p align="center">
   <img src="assets/app-store/en/iPhone/01.png" width="31%" alt="Dein Tag auf der Karte">
