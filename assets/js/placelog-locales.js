@@ -423,8 +423,9 @@ function placelogMountLocale(picker, display) {
 
   function language(code) {
     if (Object.hasOwn(placelogLocales, code)) return code;
-    if (/^zh/i.test(code)) return /Hant|TW|HK|MO/i.test(code) ? 'zh-Hant' : 'zh-Hans';
-    return code?.split('-')[0];
+    const parts = (code || '').toLowerCase().replace(/_/g, '-').split('-');
+    if (parts[0] === 'zh') return parts.includes('hans') ? 'zh-Hans' : parts.includes('hant') || parts.some(p => ['tw','hk','mo'].includes(p)) ? 'zh-Hant' : 'zh-Hans';
+    return parts[0];
   }
 
   function show(code) {
@@ -445,11 +446,14 @@ function placelogMountLocale(picker, display) {
   }
 
   const url = new URL(location.href);
-  const chosen = [url.searchParams.get('lang'), sessionStorage.getItem('placelogLanguage'),
-    ...navigator.languages, 'en'].map(language).find(code => Object.hasOwn(placelogLocales, code));
+  const key = 'placelog-manual-language-v2';
+  let manual = null;
+  try { manual = localStorage.getItem(key); } catch (_) {}
+  const chosen = [url.searchParams.get('lang'), manual,
+    ...(navigator.languages || []), navigator.language, 'en'].map(language).find(code => Object.hasOwn(placelogLocales, code));
   function choose(code) {
     show(code);
-    sessionStorage.setItem('placelogLanguage', code);
+    try { localStorage.setItem(key, code); } catch (_) {}
     url.searchParams.set('lang', code);
     history.replaceState(null, '', url);
   }

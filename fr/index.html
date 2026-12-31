@@ -81,7 +81,7 @@
 </style>
     <script>
     (() => {
-        const key = 'placelogLanguage';
+        const key = 'placelog-manual-language-v2';
         const languageMenu = () => document.querySelector('details.locale');
         document.addEventListener('pointerdown', event => {
             const menu = languageMenu();
@@ -108,9 +108,10 @@
         const paths = {"zh-hans": "/zh/", "zh-hant": "/zh-hant/", "en": "/en/", "ja": "/ja/", "ko": "/ko/", "de": "/de/", "fr": "/fr/", "es": "/es/", "pt": "/pt/"};
         function supported(value) {
             const input = (value || '').trim().toLowerCase().replace(/_/g, '-');
-            const code = /^zh(?:-|$)/.test(input)
-                ? (/(?:^|-)(hant|tw|hk|mo)(?:-|$)/.test(input) ? 'zh-hant' : 'zh-hans')
-                : input.split('-')[0];
+            const parts = input.split('-');
+            const code = parts[0] === 'zh'
+                ? (parts.includes('hans') ? 'zh-hans' : parts.includes('hant') || parts.some(p => ['tw', 'hk', 'mo'].includes(p)) ? 'zh-hant' : 'zh-hans')
+                : parts[0];
             return Object.prototype.hasOwnProperty.call(paths, code) ? code : '';
         }
         let selected = '';

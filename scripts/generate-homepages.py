@@ -109,11 +109,20 @@ def render(code, path):
         if not heading:
             raise ValueError(f"Missing guide heading: {url}")
         guide_cards.append(f'<a class="guide-link" href="{url}">{esc(html.unescape(heading[1]))}<span aria-hidden="true">→</span></a>')
-    badges = '<div class="badges"><a href="https://apps.apple.com/app/id6848995583"><img src="/assets/badges/app-store.png" width="600" height="178" alt="App Store"></a><a href="https://play.google.com/store/apps/details?id=com.ct106.placelog"><img src="/assets/badges/google-play.png" width="817" height="242" alt="Google Play"></a></div>'
+    localized_badges = {'zh-Hans': ('zh-cn', '从 App Store 下载', '去 Google Play 商店下载'),
+                        'zh-Hant': ('zh-tw', '從 App Store 下載', 'Google Play 立即下載')}
+    if code in localized_badges:
+        badge_locale, apple_alt, play_alt = localized_badges[code]
+        apple_file, apple_w, apple_h = f'app-store-{badge_locale}.svg', 109, 40
+        play_file, play_w, play_h = f'google-play-{badge_locale}.png', 646, 192
+    else:
+        apple_file, apple_w, apple_h, apple_alt = 'app-store.png', 600, 178, 'App Store'
+        play_file, play_w, play_h, play_alt = 'google-play.png', 817, 242, 'Google Play'
+    badges = f'<div class="badges"><a href="https://apps.apple.com/app/id6848995583"><img src="/assets/badges/{apple_file}" width="{apple_w}" height="{apple_h}" alt="{apple_alt}"></a><a href="https://play.google.com/store/apps/details?id=com.ct106.placelog"><img src="/assets/badges/{play_file}" width="{play_w}" height="{play_h}" alt="{play_alt}"></a></div>'
     mapping = {tag.lower(): "/"+parts[0]+"/" for tag, parts in ROUTES.items()}
     bridge = f"""    <script>
     (() => {{
-        const key = 'placelogLanguage';
+        const key = 'placelog-manual-language-v2';
         const languageMenu = () => document.querySelector('details.locale');
         document.addEventListener('pointerdown', event => {{
             const menu = languageMenu();
@@ -140,9 +149,10 @@ def render(code, path):
         const paths = {json.dumps(mapping, ensure_ascii=True)};
         function supported(value) {{
             const input = (value || '').trim().toLowerCase().replace(/_/g, '-');
-            const code = /^zh(?:-|$)/.test(input)
-                ? (/(?:^|-)(hant|tw|hk|mo)(?:-|$)/.test(input) ? 'zh-hant' : 'zh-hans')
-                : input.split('-')[0];
+            const parts = input.split('-');
+            const code = parts[0] === 'zh'
+                ? (parts.includes('hans') ? 'zh-hans' : parts.includes('hant') || parts.some(p => ['tw', 'hk', 'mo'].includes(p)) ? 'zh-hant' : 'zh-hans')
+                : parts[0];
             return Object.prototype.hasOwnProperty.call(paths, code) ? code : '';
         }}
         let selected = '';
