@@ -42,13 +42,13 @@
             gap: 16px;
             margin-bottom: 30px;
         }
-        #locale {
-            color: var(--text-color);
-            font: inherit;
-            background: transparent;
-            border: 0;
-            cursor: pointer;
-        }
+        #locale { position: relative; color: var(--text-color); flex: none; }
+        #locale summary { cursor: pointer; display: flex; gap: 7px; align-items: center; list-style: none; min-height: 40px; white-space: nowrap; }
+        #locale summary::-webkit-details-marker { display: none; }
+        #locale summary::marker { content: ""; }
+        #locale .language-options { position: absolute; top: 100%; right: 0; z-index: 5; min-width: 160px; max-height: 60vh; overflow: auto; padding: 6px; background: var(--card-bg); border-radius: 12px; box-shadow: 0 8px 28px #0002; }
+        #locale button { display: block; width: 100%; text-align: start; border: 0; border-radius: 6px; padding: 8px 12px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+        #locale button[aria-current="true"] { color: var(--primary-color); font-weight: 700; }
         .back-link {
             display: inline-block;
             color: var(--primary-color);
@@ -123,12 +123,12 @@
     <div class="container">
         <div class="top-bar">
             <a href="index.html" class="back-link" data-privacy="back">← 返回首页</a>
-            <select id="locale" aria-label="语言"></select>
+            <details id="locale"><summary aria-label="语言"><svg class="language-globe" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.5" ry="9.5"/><path d="M2.5 12h19"/></svg><span class="language-label">简体中文</span></summary><div class="language-options"></div></details>
         </div>
         <article id="policy"></article>
         <div class="footer"></div>
     </div>
-    <script src="assets/js/placelog-locales.js"></script>
+    <script src="assets/js/placelog-locales.js?v=20261231-language"></script>
     <script src="assets/js/placelog-privacy.js"></script>
 </body>
 </html>

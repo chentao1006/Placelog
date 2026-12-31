@@ -407,8 +407,18 @@ const placelogLocales = {
 };
 
 function placelogMountLocale(picker, display) {
+  const disclosure = picker.matches('details');
+  const trigger = disclosure ? picker.querySelector('summary') : null;
+  const options = disclosure ? picker.querySelector('.language-options') : null;
   for (const [code, entry] of Object.entries(placelogLocales)) {
-    picker.add(new Option(entry.label, code));
+    if (disclosure) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.language = code;
+      button.lang = code;
+      button.textContent = entry.label;
+      options.append(button);
+    } else picker.add(new Option(entry.label, code));
   }
 
   function language(code) {
@@ -419,8 +429,17 @@ function placelogMountLocale(picker, display) {
 
   function show(code) {
     const t = placelogLocales[code];
-    picker.value = code;
-    picker.setAttribute('aria-label', t.language);
+    if (disclosure) {
+      trigger.querySelector('.language-label').textContent = t.label;
+      trigger.setAttribute('aria-label', t.language + ': ' + t.label);
+      for (const button of options.children) {
+        if (button.dataset.language === code) button.setAttribute('aria-current', 'true');
+        else button.removeAttribute('aria-current');
+      }
+    } else {
+      picker.value = code;
+      picker.setAttribute('aria-label', t.language);
+    }
     document.documentElement.lang = code;
     display(code, t);
   }
@@ -428,11 +447,24 @@ function placelogMountLocale(picker, display) {
   const url = new URL(location.href);
   const chosen = [url.searchParams.get('lang'), sessionStorage.getItem('placelogLanguage'),
     ...navigator.languages, 'en'].map(language).find(code => Object.hasOwn(placelogLocales, code));
-  picker.addEventListener('change', () => {
-    show(picker.value);
-    sessionStorage.setItem('placelogLanguage', picker.value);
-    url.searchParams.set('lang', picker.value);
+  function choose(code) {
+    show(code);
+    sessionStorage.setItem('placelogLanguage', code);
+    url.searchParams.set('lang', code);
     history.replaceState(null, '', url);
-  });
+  }
+  if (disclosure) {
+    options.addEventListener('click', event => {
+      const button = event.target.closest('button[data-language]');
+      if (button) { choose(button.dataset.language); picker.open = false; trigger.focus(); }
+    });
+    document.addEventListener('click', event => {
+      if (!picker.contains(event.target)) picker.open = false;
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && picker.open) { picker.open = false; trigger.focus(); }
+    });
+    window.addEventListener('pageshow', () => { picker.open = false; });
+  } else picker.addEventListener('change', () => choose(picker.value));
   show(chosen);
 }

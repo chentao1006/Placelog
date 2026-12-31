@@ -97,7 +97,7 @@ def render(code, path):
     for tag, (locale_slug, _, _) in ROUTES.items():
         active = ' aria-current="page"' if tag == code else ''
         links.append(f'<li><a href="/{locale_slug}/" data-site-locale="{tag}" hreflang="{tag}" lang="{tag}"{active}>{esc(locales[tag]["label"])}</a></li>')
-    menu = f'<details class="locale"><summary aria-label="{esc(t["language"])}">{esc(t["label"])}</summary><ul>' + "".join(links) + '</ul></details>'
+    menu = f'<details class="locale"><summary aria-label="{esc(t["language"])}: {esc(t["label"])}"><svg class="language-globe" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.5" ry="9.5"/><path d="M2.5 12h19"/></svg><span>{esc(t["label"])}</span></summary><ul>' + "".join(links) + '</ul></details>'
     cards = []
     for i, ((title, body), number) in enumerate(zip(t["f"], ("01", "06", "05", "03")), 1):
         cards.append(f'<article class="feature"><div><div class="number" aria-hidden="true">{i:02d}</div><h3>{esc(title)}</h3><p>{esc(body)}</p></div><img src="{shot(number)}" alt="{esc(title)}" width="667" height="1450" loading="lazy" decoding="async"></article>')
@@ -114,12 +114,22 @@ def render(code, path):
     bridge = f"""    <script>
     (() => {{
         const key = 'placelogLanguage';
+        const languageMenu = () => document.querySelector('details.locale');
         document.addEventListener('click', event => {{
+            const menu = languageMenu();
+            if (!menu) return;
+            if (!menu.contains(event.target)) menu.open = false;
             const link = event.target.closest('.locale [data-site-locale]');
             if (link) {{
                 try {{ localStorage.setItem(key, link.dataset.siteLocale); }} catch {{}}
+                menu.open = false;
             }}
         }});
+        document.addEventListener('keydown', event => {{
+            const menu = languageMenu();
+            if (event.key === 'Escape' && menu?.open) {{ menu.open = false; menu.querySelector('summary').focus(); }}
+        }});
+        window.addEventListener('pageshow', () => {{ const menu = languageMenu(); if (menu) menu.open = false; }});
         // Redirect only the default entry. Explicit locale URLs are fixed.
         if (location.pathname !== '/' && location.pathname !== '/index.html') return;
         const url = new URL(location.href);
