@@ -3,6 +3,7 @@
 import argparse
 from html import escape
 import json
+import hashlib
 from pathlib import Path
 import re
 
@@ -10,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ORIGIN = "https://placelog.ct106.com"
 data = json.loads((ROOT / "_site-source/blog.json").read_text(encoding="utf-8"))
 locales = data["locales"]
+CSS_VERSION = hashlib.sha256((ROOT / "blog/blog.css").read_bytes()).hexdigest()[:12]
 articles = sorted(data["articles"], key=lambda a: (a["date"], a["slug"]), reverse=True)
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--check", action="store_true")
@@ -28,6 +30,42 @@ def write(path, content):
 
 def link(slug, article=None):
     return f"/blog/{slug}/" + (article["slug"] + "/" if article else "")
+
+def blog_nav(slug, article):
+    home_path = ROOT / ("index.html" if slug == "zh" else f"{slug}/index.html")
+    raw = home_path.read_text(encoding="utf-8")
+    header = re.search(r'<header class="header">.*?</nav></header>', raw, re.S)
+    if not header:
+        raise ValueError(f"Missing homepage navigation: {slug}")
+    home = "/" if slug == "zh" else f"/{slug}/"
+    output = header[0].replace('href="#features"', f'href="{home}#features"').replace('href="#download"', f'href="{home}#download"')
+    output = output.replace(f'href="{link(slug)}"', f'href="{link(slug)}" aria-current="{"location" if article else "page"}"')
+    locales_by_lang = {loc["lang"]: key for key,loc in locales.items()}
+    def language_item(match):
+        tag = match.group(2)
+        target = locales_by_lang[tag]
+        if article and target not in article["locales"]:
+            return ""
+        return f'<li><a href="{link(target,article)}" data-site-locale="{tag}"' + match.group(3) + '</li>'
+    output = re.sub(r'<li><a href="([^"]+)" data-site-locale="([^"]+)"(.*?)</li>', language_item, output)
+    return output
+
+NAV_SCRIPT = """<script>
+(() => {
+  const menu = document.querySelector('details.locale');
+  document.addEventListener('pointerdown', e => { if (menu.open && !menu.contains(e.target)) menu.open = false; }, true);
+  document.addEventListener('click', e => {
+    if (!menu.contains(e.target)) menu.open = false;
+    const link = e.target.closest('[data-site-locale]');
+    if (link) {
+      try { localStorage.setItem('placelog-manual-language-v2', link.dataset.siteLocale); } catch {}
+      menu.open = false;
+    }
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && menu.open) { menu.open = false; menu.querySelector('summary').focus(); } });
+  window.addEventListener('pageshow', () => { menu.open = false; });
+})();
+</script>"""
 
 def download_cta(slug, loc):
     # Reuse the actual homepage's official localized store badges and versioned direct APK link.
@@ -67,7 +105,6 @@ def render(slug, article=None):
     alternates = "\n".join(f'<link rel="alternate" hreflang="{locales[s]["lang"]}" href="{ORIGIN}{link(s,article)}">' for s in translated)
     fallback = "zh" if "zh" in translated else next(iter(translated))
     alternates += f'\n<link rel="alternate" hreflang="x-default" href="{ORIGIN}{link(fallback,article)}">'
-    language_links = " ".join(f'<a href="{link(s,article)}" hreflang="{locales[s]["lang"]}" lang="{locales[s]["lang"]}"' + (' aria-current="page"' if s == slug else '') + f'>{escape(locales[s]["language"])}</a>' for s in translated)
     guide_path = f"/{slug}/guides/"
     date = f'<time datetime="{article["date"]}">{article["date"]}</time>' if article else ""
     if article:
@@ -102,18 +139,16 @@ def render(slug, article=None):
 <meta name="twitter:description" content="{escape(desc)}">
 <meta name="twitter:image" content="{ORIGIN}/assets/brand/placelog-share-icon.jpg">
 <link rel="icon" href="/favicon.ico">
-<link rel="stylesheet" href="/guides.css">
-<link rel="stylesheet" href="/blog/blog.css">
+<link rel="stylesheet" href="/blog/blog.css?v={CSS_VERSION}">
 <script type="application/ld+json">{structured}</script>
 </head>
 <body>
-<header class="guide-top"><div class="guide-shell">
-<a class="guide-brand" href="{home}"><img src="/assets/brand/placelog-icon.png" width="40" height="40" alt=""><span>{escape(loc["brand"])}</span></a>
-<nav class="guide-nav"><a href="{home}">{escape(loc["home"])}</a><a href="{guide_path}">{escape(loc["guides"])}</a><a href="{link(slug)}" aria-current="{'page' if not article else 'location'}">{escape(loc["blog"])}</a><a class="guide-action" href="{home}#download">{escape(loc["download"])}</a></nav></div></header>
-<main>
-<div class="guide-hero"><div class="guide-inner"><p class="guide-kicker">{escape(loc["blog"])}{(' · '+date) if date else ''}</p><h1>{escape(current["title"] if current else loc["blog"])}</h1><p class="guide-lead">{escape(desc)}</p><nav class="guide-languages">{language_links}</nav></div></div>
-<div class="guide-inner guide-body">{body}</div>
-</main><footer class="guide-footer"><div class="guide-shell"><a href="{home}">{escape(loc["brand"])}</a><small>© 2027 Placelog</small></div></footer>
+{blog_nav(slug, article)}
+<main class="blog-main{' article-page' if article else ''}">
+<header class="blog-header">{f'<span class="blog-date">{date}</span>' if date else ''}<h1>{escape(current["title"] if current else loc["blog"])}</h1><p class="guide-lead">{escape(desc)}</p></header>
+{body}
+</main><footer class="footer"><div class="wrap"><a href="{home}">{escape(loc["brand"])}</a><small>© 2027 Placelog</small></div></footer>
+{NAV_SCRIPT}
 </body></html>
 """
 
