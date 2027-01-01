@@ -12,7 +12,8 @@
       "description": "关于日常足迹、旅行记忆和记录习惯的实用文章。",
       "related": "查看使用指南",
       "downloadHeading": "开始记录自己的足迹",
-      "downloadDescription": "用地方客把日常出行、停留地点和旅行回忆放在一张地图上。选择适合你的下载方式。"
+      "downloadDescription": "用地方客把日常出行、停留地点和旅行回忆放在一张地图上。选择适合你的下载方式。",
+      "seoTitle": "地方客博客：足迹记录、日常出行与旅行回忆"
     },
     "zh-hant": {
       "lang": "zh-Hant",
@@ -26,7 +27,8 @@
       "description": "關於日常足跡、旅行記憶與記錄習慣的實用文章。",
       "related": "查看使用指南",
       "downloadHeading": "開始記錄自己的足跡",
-      "downloadDescription": "用地方客把日常出行、停留地點與旅行回憶放在同一張地圖上。選擇適合你的下載方式。"
+      "downloadDescription": "用地方客把日常出行、停留地點與旅行回憶放在同一張地圖上。選擇適合你的下載方式。",
+      "seoTitle": "地方客部落格：足跡記錄、日常出行與旅行回憶"
     },
     "en": {
       "lang": "en",
@@ -40,7 +42,8 @@
       "description": "Practical articles on everyday footprints, travel memories and keeping a location journal.",
       "related": "Read the guides",
       "downloadHeading": "Start recording your own footprints",
-      "downloadDescription": "Use Placelog to bring everyday outings, stops and travel memories together on a map. Choose the download option that works for you."
+      "downloadDescription": "Use Placelog to bring everyday outings, stops and travel memories together on a map. Choose the download option that works for you.",
+      "seoTitle": "Placelog Blog: Location journaling and travel memories"
     },
     "ja": {
       "lang": "ja",
@@ -54,7 +57,8 @@
       "description": "日々の足あと、旅の思い出、記録の習慣に役立つ記事。",
       "related": "使い方を見る",
       "downloadHeading": "自分の足あとを記録しよう",
-      "downloadDescription": "Placelog で日々の外出、立ち寄った場所、旅の思い出を地図にまとめましょう。お使いの端末に合ったダウンロード方法をお選びください。"
+      "downloadDescription": "Placelog で日々の外出、立ち寄った場所、旅の思い出を地図にまとめましょう。お使いの端末に合ったダウンロード方法をお選びください。",
+      "seoTitle": "Placelog ブログ：足あと記録と旅の思い出"
     },
     "ko": {
       "lang": "ko",
@@ -68,7 +72,8 @@
       "description": "일상의 발자취, 여행의 기억, 기록 습관에 관한 실용적인 글입니다.",
       "related": "가이드 보기",
       "downloadHeading": "나만의 발자취를 기록하세요",
-      "downloadDescription": "Placelog로 일상 외출과 머문 장소, 여행의 추억을 지도에 모아 보세요. 기기에 맞는 다운로드 방법을 선택하세요."
+      "downloadDescription": "Placelog로 일상 외출과 머문 장소, 여행의 추억을 지도에 모아 보세요. 기기에 맞는 다운로드 방법을 선택하세요.",
+      "seoTitle": "Placelog 블로그: 발자취 기록과 여행의 기억"
     },
     "de": {
       "lang": "de",
@@ -82,7 +87,8 @@
       "description": "Praktische Artikel über Alltagswege, Reiseerinnerungen und das Führen eines Standorttagebuchs.",
       "related": "Anleitungen lesen",
       "downloadHeading": "Beginne, deine eigenen Wege festzuhalten",
-      "downloadDescription": "Halte Alltagswege, Aufenthalte und Reiseerinnerungen mit Placelog auf einer Karte fest. Wähle die passende Download-Option."
+      "downloadDescription": "Halte Alltagswege, Aufenthalte und Reiseerinnerungen mit Placelog auf einer Karte fest. Wähle die passende Download-Option.",
+      "seoTitle": "Placelog Blog: Standorttagebuch und Reiseerinnerungen"
     },
     "fr": {
       "lang": "fr",
@@ -96,7 +102,8 @@
       "description": "Des articles pratiques sur les traces du quotidien, les souvenirs de voyage et les habitudes de journalisation.",
       "related": "Lire les guides",
       "downloadHeading": "Commencez à conserver vos propres traces",
-      "downloadDescription": "Rassemblez vos sorties quotidiennes, vos arrêts et vos souvenirs de voyage sur une carte avec Placelog. Choisissez votre mode de téléchargement."
+      "downloadDescription": "Rassemblez vos sorties quotidiennes, vos arrêts et vos souvenirs de voyage sur une carte avec Placelog. Choisissez votre mode de téléchargement.",
+      "seoTitle": "Blog Placelog : journal de localisation et souvenirs de voyage"
     },
     "es": {
       "lang": "es",
@@ -110,7 +117,8 @@
       "description": "Artículos prácticos sobre las huellas cotidianas, los recuerdos de viaje y el hábito de llevar un diario de ubicación.",
       "related": "Leer las guías",
       "downloadHeading": "Empieza a registrar tus propias huellas",
-      "downloadDescription": "Reúne tus salidas diarias, paradas y recuerdos de viaje en un mapa con Placelog. Elige la opción de descarga adecuada para ti."
+      "downloadDescription": "Reúne tus salidas diarias, paradas y recuerdos de viaje en un mapa con Placelog. Elige la opción de descarga adecuada para ti.",
+      "seoTitle": "Blog de Placelog: diario de ubicación y recuerdos de viajes"
     },
     "pt": {
       "lang": "pt",
@@ -124,7 +132,8 @@
       "description": "Artigos práticos sobre passos do dia a dia, lembranças de viagens e o hábito de manter um diário de localização.",
       "related": "Ler os guias",
       "downloadHeading": "Comece a registrar suas próprias pegadas",
-      "downloadDescription": "Reúna seus passeios diários, paradas e lembranças de viagens em um mapa com o Placelog. Escolha a opção de download adequada para você."
+      "downloadDescription": "Reúna seus passeios diários, paradas e lembranças de viagens em um mapa com o Placelog. Escolha a opção de download adequada para você.",
+      "seoTitle": "Blog do Placelog: diário de localização e lembranças de viagens"
     }
   },
   "articles": [

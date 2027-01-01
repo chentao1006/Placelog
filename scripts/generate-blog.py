@@ -109,22 +109,67 @@ def render(slug, article=None):
     translated = article["locales"] if article else locales
     path = link(slug, article)
     home = "/" if slug == "zh" else f"/{slug}/"
-    title = (current["title"] if current else loc["blog"]) + " | " + loc["brand"]
+    title = current["title"] + " | " + loc["brand"] if current else loc["seoTitle"]
     desc = current["summary"] if current else loc["description"]
     alternates = "\n".join(f'<link rel="alternate" hreflang="{locales[s]["lang"]}" href="{ORIGIN}{link(s,article)}">' for s in translated)
     fallback = "zh" if "zh" in translated else next(iter(translated))
     alternates += f'\n<link rel="alternate" hreflang="x-default" href="{ORIGIN}{link(fallback,article)}">'
     guide_path = f"/{slug}/guides/"
+    canonical = ORIGIN + path
+    blog_url = ORIGIN + link(slug)
+    brand_url = ORIGIN + home
+    image_url = ORIGIN + "/assets/brand/placelog-share-icon.jpg"
+    organization = {
+        "@type": "Organization",
+        "name": loc["brand"],
+        "url": brand_url,
+        "logo": {"@type": "ImageObject", "url": image_url, "width": 512, "height": 512},
+    }
+    crumbs = [(loc["brand"], brand_url), (loc["blog"], blog_url)]
+    if article:
+        crumbs.append((current["title"], canonical))
+    breadcrumbs = {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+            {"@type": "ListItem", "position": position, "name": name, "item": url}
+            for position, (name, url) in enumerate(crumbs, 1)
+        ],
+    }
+    og_alternates = "\n".join(
+        f'<meta property="og:locale:alternate" content="{locales[s]["og"]}">'
+        for s in translated if s != slug
+    )
+    article_meta = f'<meta property="article:published_time" content="{article["date"]}">' if article else ""
+    if article and article.get("modified"):
+        article_meta += f'\n<meta property="article:modified_time" content="{article["modified"]}">'
     date = f'<time datetime="{article["date"]}">{article["date"]}</time>' if article else ""
     if article:
         body = '<article class="blog-article">' + "".join(f'<section><h2>{escape(section["heading"])}</h2><p>{escape(section["body"])}</p></section>' for section in current["sections"]) + "</article>"
         body += f'<p class="guide-related"><a href="{guide_path}">{escape(loc["related"])} →</a> · <a href="{link(slug)}">{escape(loc["blog"])}</a></p>'
         body += download_cta(slug, loc)
-        schema = {"@context":"https://schema.org","@type":"BlogPosting","headline":current["title"],"description":desc,"datePublished":article["date"],"inLanguage":loc["lang"],"mainEntityOfPage":ORIGIN+path,"author":{"@type":"Organization","name":loc["brand"]},"image":ORIGIN+"/assets/brand/placelog-share-icon.jpg"}
+        schema = {
+            "@type": "BlogPosting", "@id": canonical + "#article", "url": canonical,
+            "headline": current["title"], "description": desc, "datePublished": article["date"],
+            "inLanguage": loc["lang"], "mainEntityOfPage": {"@type": "WebPage", "@id": canonical},
+            "author": {"@type": "Organization", "name": loc["brand"], "url": brand_url},
+            "publisher": organization,
+            "isPartOf": {"@type": "Blog", "@id": blog_url + "#blog", "name": loc["blog"], "url": blog_url},
+            "image": {"@type": "ImageObject", "url": image_url, "width": 512, "height": 512},
+        }
+        if article.get("modified"):
+            schema["dateModified"] = article["modified"]
     else:
         body = '<div class="blog-list">' + "".join(f'<article><time datetime="{a["date"]}">{a["date"]}</time><h2><a href="{link(slug,a)}">{escape(a["locales"][slug]["title"])}</a></h2><p>{escape(validate_excerpt(slug,a["locales"][slug]))}</p></article>' for a in articles if slug in a["locales"]) + "</div>"
-        schema = {"@context":"https://schema.org","@type":"Blog","name":title,"description":desc,"url":ORIGIN+path,"inLanguage":loc["lang"]}
-    structured = json.dumps(schema, ensure_ascii=False).replace("<","\\u003c")
+        schema = {
+            "@type": "Blog", "@id": blog_url + "#blog", "name": title,
+            "description": desc, "url": canonical, "inLanguage": loc["lang"],
+            "publisher": organization,
+            "blogPost": [{"@type": "BlogPosting", "@id": ORIGIN + link(slug, a) + "#article",
+                          "url": ORIGIN + link(slug, a), "headline": a["locales"][slug]["title"],
+                          "datePublished": a["date"], "inLanguage": loc["lang"]}
+                         for a in articles if slug in a["locales"]],
+        }
+    structured = json.dumps({"@context": "https://schema.org", "@graph": [schema, breadcrumbs]}, ensure_ascii=False).replace("<","\\u003c")
     return f"""<!doctype html>
 <html lang="{loc["lang"]}">
 <head>
@@ -132,6 +177,7 @@ def render(slug, article=None):
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{escape(title)}</title>
 <meta name="description" content="{escape(desc)}">
+<meta name="robots" content="index, follow, max-image-preview:large">
 <link rel="canonical" href="{ORIGIN}{path}">
 {alternates}
 <meta property="og:type" content="{'article' if article else 'website'}">
@@ -139,6 +185,9 @@ def render(slug, article=None):
 <meta property="og:description" content="{escape(desc)}">
 <meta property="og:url" content="{ORIGIN}{path}">
 <meta property="og:locale" content="{loc["og"]}">
+{og_alternates}
+<meta property="og:site_name" content="{escape(loc["brand"])}">
+{article_meta}
 <meta property="og:image" content="{ORIGIN}/assets/brand/placelog-share-icon.jpg">
 <meta property="og:image:width" content="512">
 <meta property="og:image:height" content="512">
@@ -147,6 +196,7 @@ def render(slug, article=None):
 <meta name="twitter:title" content="{escape(title)}">
 <meta name="twitter:description" content="{escape(desc)}">
 <meta name="twitter:image" content="{ORIGIN}/assets/brand/placelog-share-icon.jpg">
+<meta name="twitter:image:alt" content="{escape(loc["brand"])}">
 <link rel="icon" href="/favicon.ico">
 <link rel="stylesheet" href="/blog/blog.css?v={CSS_VERSION}">
 <script type="application/ld+json">{structured}</script>
