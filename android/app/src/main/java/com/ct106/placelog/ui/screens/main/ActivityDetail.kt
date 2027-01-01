@@ -132,6 +132,7 @@ internal fun ActivityDetail(request: ActivityRequest, date: Date, viewModel: Mai
                                 Icon(Icons.Default.Edit, tr("编辑出行"), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
+                        Text(group.timeRange, style = MaterialTheme.typography.bodyMedium)
                         Text(group.summary, style = MaterialTheme.typography.bodySmall)
                     }
                 }

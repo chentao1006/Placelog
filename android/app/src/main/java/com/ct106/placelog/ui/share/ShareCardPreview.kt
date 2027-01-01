@@ -1,5 +1,6 @@
 package com.ct106.placelog.ui.share
 
+import com.aptabase.Aptabase
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -146,6 +147,7 @@ internal fun ShareCardPreviewScreen(request: ShareCardRequest, onDismiss: () -> 
 
     fun share() {
         val current = payload ?: return
+        Aptabase.instance.trackEvent("share_card_render_started")
         isRendering = true
         scope.launch {
             val uri = withContext(Dispatchers.IO) {
@@ -156,12 +158,15 @@ internal fun ShareCardPreviewScreen(request: ShareCardRequest, onDismiss: () -> 
             }
             isRendering = false
             if (uri != null) {
+                Aptabase.instance.trackEvent("share_card_render_completed")
                 val intent = Intent(Intent.ACTION_SEND).apply {
                     type = "image/jpeg"
                     putExtra(Intent.EXTRA_STREAM, uri)
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
                 context.startActivity(Intent.createChooser(intent, tr("分享给朋友")))
+            } else {
+                Aptabase.instance.trackEvent("share_card_render_failed")
             }
         }
     }

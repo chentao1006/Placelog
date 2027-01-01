@@ -147,7 +147,7 @@ object AppConfig {
     const val TRANSPORT_MIN_DISTANCE_THRESHOLD = 300.0
 
     /** 交通段最低时长（秒） */
-    const val TRANSPORT_MIN_DURATION_THRESHOLD = 300.0
+    const val TRANSPORT_MIN_DURATION_THRESHOLD = 200.0
 
     /** 缺口自动填充阈值（秒） */
     const val GAP_FILLING_THRESHOLD = 300.0

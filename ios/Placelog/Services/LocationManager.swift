@@ -1144,7 +1144,7 @@ struct TimelineDestination: Identifiable, Equatable {
     let id = UUID()
     let date: Date
     var footprintID: UUID?
-    var shareTitle: String?
+    var allowEmpty = false
 }
 
 @MainActor

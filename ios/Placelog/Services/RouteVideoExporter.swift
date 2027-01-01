@@ -1,3 +1,4 @@
+import Aptabase
 import AVFoundation
 import AVKit
 import CoreImage
@@ -1404,6 +1405,7 @@ struct RouteVideoExportOptionsView: View {
     }
 
     private func beginExport() {
+        Aptabase.shared.trackEvent("route_video_export_started")
         state.isExporting = true
         state.progress = 0
         state.status = String(localized: "正在准备路线…")
@@ -1424,11 +1426,13 @@ struct RouteVideoExportOptionsView: View {
                     try? FileManager.default.removeItem(at: url)
                     throw CancellationError()
                 }
+                Aptabase.shared.trackEvent("route_video_export_completed")
                 state.outputURL = url
                 state.isExporting = false
                 state.task = nil
             } catch {
                 guard !Task.isCancelled else { return }
+                Aptabase.shared.trackEvent("route_video_export_failed")
                 state.isExporting = false
                 state.task = nil
                 state.errorMessage = error.localizedDescription

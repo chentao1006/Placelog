@@ -65,7 +65,8 @@ internal class MercatorProjection(
             scale: Int,
             spanMultiplier: Double = 2.2,
             minimumSpan: Double = 0.012,
-            latitudeShift: Double = 0.0
+            latitudeShift: Double = 0.0,
+            longitudeMultiplier: Double = spanMultiplier
         ): MercatorProjection? {
             if (points.isEmpty()) return null
             val minLat = points.minOf { it.lat }
@@ -73,7 +74,7 @@ internal class MercatorProjection(
             val minLon = points.minOf { it.lon }
             val maxLon = points.maxOf { it.lon }
             val latDelta = max(minimumSpan, (maxLat - minLat) * spanMultiplier)
-            val lonDelta = max(minimumSpan, (maxLon - minLon) * spanMultiplier)
+            val lonDelta = max(minimumSpan, (maxLon - minLon) * longitudeMultiplier)
             // iOS makeWidgetMapSnapshot moves the camera north by a share of the span.
             val centerLat = (minLat + maxLat) / 2 + latDelta * latitudeShift
             val centerLon = (minLon + maxLon) / 2
@@ -106,7 +107,9 @@ internal object ShareMapSnapshotter {
     // iOS makeShareMapSnapshots default size (points) and minimum region span.
     private const val IOS_REVIEW_SNAPSHOT_W = 329f
     private const val IOS_REVIEW_SNAPSHOT_H = 119f
-    private const val REVIEW_MIN_SPAN = 0.005
+    private const val SHARE_MIN_SPAN = 0.005
+    private const val SHARE_WIDTH_FACTOR = 1.25
+    private const val SHARE_PIN_SCALE = 0.85f
 
     private val baseCache = object : android.util.LruCache<String, Bitmap>(6) {}
 
@@ -119,7 +122,15 @@ internal object ShareMapSnapshotter {
     ): ShareMapImages? = withContext(Dispatchers.Default) {
         val valid = coordinates.filter { it.isRenderable }
         if (valid.isEmpty()) return@withContext null
-        val projection = MercatorProjection.fitting(valid, LOGICAL_W, LOGICAL_H, SCALE) ?: return@withContext null
+        // Timeline cards crop the top and bottom of the bitmap to a 944 x 340 strip.
+        val projection = if (drawsPath || markers.isNotEmpty()) {
+            MercatorProjection.fitting(
+                valid, LOGICAL_W, LOGICAL_H, SCALE, minimumSpan = SHARE_MIN_SPAN,
+                longitudeMultiplier = SHARE_WIDTH_FACTOR, latitudeShift = 0.04
+            )
+        } else {
+            MercatorProjection.fitting(valid, LOGICAL_W, LOGICAL_H, SCALE)
+        } ?: return@withContext null
         val base = baseMap(projection)
 
         fun compose(dark: Boolean): Bitmap {
@@ -129,7 +140,7 @@ internal object ShareMapSnapshotter {
             if (markers.isEmpty()) {
                 if (routes.isEmpty()) drawEndpointMarkers(canvas, projection, valid)
             } else {
-                drawFootprintMarkers(canvas, projection, markers, markerScale, dark)
+                drawFootprintMarkers(canvas, projection, markers, markerScale * SHARE_PIN_SCALE, dark)
             }
             return bitmap
         }
@@ -176,18 +187,17 @@ internal object ShareMapSnapshotter {
         transports: List<ShareReviewMapTransport>,
         markerScale: Float = 1.5f
     ): ShareMapImages? = withContext(Dispatchers.Default) {
-        // iOS: the camera follows the footprints; transport-only ranges fall back to routes.
-        val camera = footprintCoordinates.filter { it.isRenderable }
-            .ifEmpty { transports.flatMap { it.points }.filter { it.isRenderable } }
+        val camera = (footprintCoordinates + transports.flatMap { it.points }).filter { it.isRenderable }
         if (camera.isEmpty()) return@withContext null
         val minLat = camera.minOf { it.lat }; val maxLat = camera.maxOf { it.lat }
         val minLon = camera.minOf { it.lon }; val maxLon = camera.maxOf { it.lon }
-        // iOS region span (before MapKit fits it to the 329 x 119 snapshot).
-        val spanLat = max(REVIEW_MIN_SPAN, (maxLat - minLat) * 2.0)
-        val spanLon = max(REVIEW_MIN_SPAN, (maxLon - minLon) * 2.8)
+        val heightFactor = 1.8
+        val spanLat = max(SHARE_MIN_SPAN, (maxLat - minLat) * heightFactor)
+        val spanLon = max(SHARE_MIN_SPAN, (maxLon - minLon) * SHARE_WIDTH_FACTOR)
         val projection = MercatorProjection.fitting(
             camera, REVIEW_LOGICAL_W, REVIEW_LOGICAL_H, SCALE,
-            spanMultiplier = 2.0, minimumSpan = REVIEW_MIN_SPAN, latitudeShift = 0.17
+            spanMultiplier = heightFactor, minimumSpan = SHARE_MIN_SPAN, latitudeShift = 0.12,
+            longitudeMultiplier = SHARE_WIDTH_FACTOR
         ) ?: return@withContext null
         val base = baseMap(projection)
         // One iOS snapshot point in output pixels: the iOS image is scaledToFill into the card block.
@@ -199,7 +209,7 @@ internal object ShareMapSnapshotter {
             val (bitmap, canvas) = baseCanvas(projection, base, dark)
             drawReviewTransportLines(canvas, projection, transports, pt)
             drawReviewTransportClusters(canvas, projection, transportClusters, pt, dark)
-            drawReviewPlaceClusters(canvas, projection, placeClusters, pt, markerScale, dark)
+            drawReviewPlaceClusters(canvas, projection, placeClusters, pt, markerScale * SHARE_PIN_SCALE, dark)
             return bitmap
         }
         ShareMapImages(light = compose(false), dark = compose(true))

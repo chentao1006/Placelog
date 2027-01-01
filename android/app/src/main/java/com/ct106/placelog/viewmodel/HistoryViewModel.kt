@@ -1,5 +1,6 @@
 package com.ct106.placelog.viewmodel
 
+import com.aptabase.Aptabase
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -258,7 +259,18 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
 
     fun importPhotoCandidates(candidates: List<FootprintEntity>) {
         viewModelScope.launch {
-            if (candidates.isNotEmpty()) db.footprintDao().insertAll(candidates)
+            if (candidates.isNotEmpty()) {
+                Aptabase.instance.trackEvent("photos_imported")
+                try {
+                    db.footprintDao().insertAll(candidates)
+                    Aptabase.instance.trackEvent("photo_import_completed")
+                } catch (error: Exception) {
+                    if (error !is kotlinx.coroutines.CancellationException) {
+                        Aptabase.instance.trackEvent("photo_import_failed")
+                    }
+                    throw error
+                }
+            }
             _photoCandidates.value = emptyList()
             refreshData()
         }

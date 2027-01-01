@@ -2446,18 +2446,18 @@ class PersistentTimelineBuilder {
             $0.startTime < endOfDay && $0.endTime > startOfDay && $0.statusRaw != "ignored"
         }, sortBy: [SortDescriptor(\.startTime)])
         let transports = (try? context.fetch(tpDesc)) ?? []
-        guard !transports.isEmpty else { return }
-
-        let minSegment: TimeInterval = 60 // 允许短暂的足迹被保留，只要它们是被交通切割的
+        let config = AppConfig.shared
+        let minSegment = max(config.stayDurationThreshold, config.minKeptSegmentDuration)
 
         for fp in fps {
-            // A manually chosen activity or time range must not be deleted or
-            // split by a stale automatic transport proposal.
             guard fp.status != .manual else { continue }
-            let hasUserEdits = fp.isAddressEditedByHand
-                || !(fp.reason ?? "").isEmpty
-                || !fp.photoAssetIDs.isEmpty
-                || (fp.isHighlight ?? false)
+            // Older splits may now only touch the transport at an endpoint.
+            if fp.locationHash == "SPLIT_BY_TRANSPORT", fp.duration < minSegment,
+               canRepairAutomaticStay(fp) {
+                context.delete(fp)
+                continue
+            }
+            guard !transports.isEmpty else { continue }
 
             let overlaps = transports.compactMap { t -> (start: Date, end: Date)? in
                 let s = max(fp.startTime, t.startTime)
@@ -2490,14 +2490,9 @@ class PersistentTimelineBuilder {
             }
 
             if segments.isEmpty {
-                let isFullyCovered = blocked.first.map { first in
-                    first.start <= fp.startTime.addingTimeInterval(60) &&
-                    blocked.last!.end >= fp.endTime.addingTimeInterval(-60)
-                } ?? false
-
-                if isFullyCovered && !hasUserEdits {
+                if canRepairAutomaticStay(fp) {
                     context.delete(fp)
-                        }
+                }
                 continue
             }
 

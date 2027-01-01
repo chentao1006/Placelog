@@ -34,7 +34,7 @@
     <real>300</real>
     <!-- 交通生成最低时长（秒）：防止短时信号跳变触发交通 -->
     <key>TRANSPORT_MIN_DURATION_THRESHOLD</key>
-    <real>300</real>
+    <real>200</real>
     <!-- 缺口自动填充阈值（秒）：当数据中断时间长于此值时尝试桥接 -->
     <key>GAP_FILLING_THRESHOLD</key>
     <real>300</real>

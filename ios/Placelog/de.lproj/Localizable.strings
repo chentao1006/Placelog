@@ -61,7 +61,6 @@
 "地图样式" = "Kartenstil";
 "推送通知" = "Push-Mitteilungen";
 "系统配置" = "Systemeinstellungen";
-"智能分析服务将根据您的地点历史自动建议标题。" = "KI schlägt anhand besuchter Orte Titel vor.";
 "AI 智能辅助" = "KI-Unterstützung";
 "AI 服务配置" = "KI-Diensteinstellungen";
 "自定义" = "Eigene";
@@ -187,7 +186,7 @@
 "在 iCloud 中发现了您之前的记录。是否要开启 iCloud 同步并恢复数据？" = "Frühere Einträge in iCloud gefunden. iCloud-Synchronisierung aktivieren und Daten wiederherstellen?";
 "开启通知，我们会在每天结束时为您推送今天的足迹汇总，绝不发送无用垃圾信息。" = "Aktiviere Mitteilungen für einen Rückblick am Abend. Kein Spam.";
 "开启 AI 助手为您自动总结地点特色，让足迹更有个性和温度。此功能可随时在设置中关闭。" = "Die KI fasst die Besonderheiten jedes Orts zusammen. In den Einstellungen jederzeit deaktivierbar.";
-"隐私受保护：AI 分析仅针对坐标和时长进行。我们将通过匿名处理进行概括，不涉及个人身份。" = "Die KI analysiert nur Koordinaten und Dauer. Zusammenfassungen sind anonym und enthalten keine Identitätsdaten.";
+"开启后，地点、日期时间、活动、交通、备注和聊天内容可能发送至所选 AI 服务；公共服务使用设备标识鉴权。可随时关闭。" = "Wenn aktiviert, können Orte, Datum und Uhrzeit, Aktivitäten, Verkehrsinformationen, Notizen und Chat-Inhalte an den gewählten KI-Dienst gesendet werden. Der öffentliche Dienst verwendet zur Autorisierung eine Gerätekennung. Du kannst die Funktion jederzeit deaktivieren.";
 "为了能在后台自动为您记录走过的足迹，Placelog需要位置权限。请先在系统弹窗中选择「使用 App 时允许」；完成初始设置后，Placelog会再询问您是否允许「始终」定位，以便离开 App 后仍能持续记录。" = "Placelog benötigt deinen Standort für die Aufzeichnung. Wähle zuerst „Beim Verwenden der App erlauben“. Nach der Einrichtung fragt Placelog nach „Immer“, um im Hintergrund weiter aufzuzeichnen.";
 "Placelog通过 HealthKit 读取「健康」App 中的步数、步行距离和已爬楼层，并结合运动状态（步行、骑行等）更准确地判断您何时停留或离开，同时在交通详情中显示步数。Placelog不会向「健康」写入任何数据。" = "Placelog liest über HealthKit Schritte, Gehstrecke und gestiegene Stockwerke aus Health. Zusammen mit Bewegungsdaten erkennt Placelog Aufenthalte und Aufbrüche und zeigt Schritte in den Fahrtdetails an. Placelog schreibt nichts in Health.";
 "通知总开关由系统管理，点此前往Placelog的系统设置。" = "Tippe hier, um Placelog-Mitteilungen in den Einstellungen zu verwalten.";

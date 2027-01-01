@@ -165,10 +165,6 @@ struct DFKShareTemplateStyle {
     /// The wide map is used dark, the tall one light.
     static let wideMapSize = CGSize(width: 360, height: 270)
     static let tallMapSize = CGSize(width: 360, height: 400)
-    /// The portrait map fills most of a card read at arm's length, so its
-    /// markers are drawn larger than on the in-card strip map.
-    static let portraitMapMarkerBoost: CGFloat = 1.8
-
     func u(_ value: CGFloat) -> CGFloat { value * 3 * displayScale }
 
     /// A map frame `width` artboard points wide with the snapshot's own

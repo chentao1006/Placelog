@@ -1,5 +1,6 @@
 package com.ct106.placelog.ui.share
 
+import com.aptabase.Aptabase
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
@@ -56,6 +57,7 @@ internal fun RouteVideoExportSheet(route: List<GeoPoint>, title: String, onDismi
             }
             Button(
                 onClick = {
+                    Aptabase.instance.trackEvent("route_video_export_started")
                     exporting = true
                     scope.launch {
                         val video = RouteVideoExporter.export(
@@ -65,8 +67,11 @@ internal fun RouteVideoExportSheet(route: List<GeoPoint>, title: String, onDismi
                             RouteVideoExportOptions(aspect, theme, cameraMode)
                         )
                         exporting = false
-                        if (video == null) Toast.makeText(context, tr("路线视频生成失败，请稍后重试"), Toast.LENGTH_SHORT).show()
-                        else {
+                        if (video == null) {
+                            Aptabase.instance.trackEvent("route_video_export_failed")
+                            Toast.makeText(context, tr("路线视频生成失败，请稍后重试"), Toast.LENGTH_SHORT).show()
+                        } else {
+                            Aptabase.instance.trackEvent("route_video_export_completed")
                             val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", video)
                             context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
                                 type = "video/mp4"

@@ -61,7 +61,6 @@
 "地图样式" = "Style de carte";
 "推送通知" = "Notifications push";
 "系统配置" = "Réglages système";
-"智能分析服务将根据您的地点历史自动建议标题。" = "L’IA suggère des titres selon vos lieux visités.";
 "AI 智能辅助" = "Assistance IA";
 "AI 服务配置" = "Réglages du service IA";
 "自定义" = "Personnalisé";
@@ -187,7 +186,7 @@
 "在 iCloud 中发现了您之前的记录。是否要开启 iCloud 同步并恢复数据？" = "Des données existent dans iCloud. Activer la synchronisation iCloud et les restaurer ?";
 "开启通知，我们会在每天结束时为您推送今天的足迹汇总，绝不发送无用垃圾信息。" = "Activez les notifications pour recevoir un résumé chaque soir, sans spam.";
 "开启 AI 助手为您自动总结地点特色，让足迹更有个性和温度。此功能可随时在设置中关闭。" = "L’IA résume les particularités de chaque lieu. Désactivez-la à tout moment dans Réglages.";
-"隐私受保护：AI 分析仅针对坐标和时长进行。我们将通过匿名处理进行概括，不涉及个人身份。" = "L’IA analyse uniquement les coordonnées et la durée. Les résumés sont anonymes et sans données identifiantes.";
+"开启后，地点、日期时间、活动、交通、备注和聊天内容可能发送至所选 AI 服务；公共服务使用设备标识鉴权。可随时关闭。" = "Si cette option est activée, les lieux, dates et horaires, activités, informations de transport, notes et conversations peuvent être envoyés au service IA choisi. Le service public utilise un identifiant d’appareil pour l’autorisation. Vous pouvez désactiver cette option à tout moment.";
 "为了能在后台自动为您记录走过的足迹，Placelog需要位置权限。请先在系统弹窗中选择「使用 App 时允许」；完成初始设置后，Placelog会再询问您是否允许「始终」定位，以便离开 App 后仍能持续记录。" = "Placelog a besoin d’accéder à votre position pour enregistrer vos déplacements en arrière-plan. Choisissez d’abord « Autoriser lorsque l’app est active ». Une fois la configuration terminée, Placelog vous demandera l’accès « Toujours » pour continuer l’enregistrement lorsque vous quittez l’app.";
 "Placelog通过 HealthKit 读取「健康」App 中的步数、步行距离和已爬楼层，并结合运动状态（步行、骑行等）更准确地判断您何时停留或离开，同时在交通详情中显示步数。Placelog不会向「健康」写入任何数据。" = "Placelog lit vos pas, votre distance à pied et vos étages montés dans Santé via HealthKit. Combinées à votre état de mouvement (marche, vélo…), ces données permettent de mieux détecter vos séjours et départs. Les pas sont affichés dans les détails des trajets. Placelog n’écrit aucune donnée dans Santé.";
 "通知总开关由系统管理，点此前往Placelog的系统设置。" = "Touchez pour gérer les notifications de Placelog dans Réglages.";

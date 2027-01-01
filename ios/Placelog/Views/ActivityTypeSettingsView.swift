@@ -1,3 +1,4 @@
+import Aptabase
 import SwiftUI
 import SwiftData
 
@@ -60,6 +61,7 @@ struct ActivityTypeSettingsView: View {
                 if let activity = activityToDelete {
                     modelContext.delete(activity)
                     try? modelContext.save()
+                    Aptabase.shared.trackEvent("activity_type_delete_requested")
                     CloudSettingsManager.shared.triggerDataSyncPulse()
                 }
                 activityToDelete = nil
@@ -89,6 +91,7 @@ struct ActivityTypeSettingsView: View {
     }
     
     private func moveActivities(from source: IndexSet, to destination: Int) {
+        Aptabase.shared.trackEvent("activity_type_reorder_requested")
         var revisedItems = activities
         revisedItems.move(fromOffsets: source, toOffset: destination)
         
@@ -416,6 +419,11 @@ struct ActivityTypeEditorView: View {
     }
     
     private func save() {
+        if activity == nil {
+            Aptabase.shared.trackEvent("activity_type_create_requested")
+        } else {
+            Aptabase.shared.trackEvent("activity_type_edit_requested")
+        }
         if let activity = activity {
             if name != activity.displayName { activity.name = name }
             activity.icon = icon

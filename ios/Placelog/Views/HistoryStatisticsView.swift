@@ -3422,7 +3422,7 @@ struct HistoryStatisticsView: View {
                 activities: shareActivities,
                 places: sharePlaces,
                 size: size,
-                markerScale: 1.5 * DFKShareTemplateStyle.portraitMapMarkerBoost
+                markerScale: 1.5
             ) { images in
                 if keepsWide {
                     loadedTemplateMapImages.wide = images.dark

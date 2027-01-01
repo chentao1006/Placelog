@@ -1,3 +1,4 @@
+import Aptabase
 import SwiftUI
 import UIKit
 import Photos
@@ -201,7 +202,6 @@ struct DFKShareCardPayload: Identifiable {
     /// Bumped each time a plan map finishes drawing in the background.
     var tripPlanMapRevision = 0
     var footprintTemplate: DFKFootprintShareTemplate = DFKFootprintShareTemplate.allCases[0]
-    var usesNotificationTitle = false
     var reviewTemplate: DFKReviewShareTemplate = DFKReviewShareTemplate.allCases[0]
     var tripSummary: DFKTripShareSummary?
     /// Draws a new random set of trip photos for every template.
@@ -427,7 +427,6 @@ struct DFKShareCardPreviewView: View {
     init(payload: DFKShareCardPayload) {
         self.payload = payload
         _editablePayload = State(initialValue: payload)
-        _timelineTitleWasEdited = State(initialValue: payload.usesNotificationTitle)
     }
 
     var body: some View {
@@ -593,7 +592,7 @@ struct DFKShareCardPreviewView: View {
             .onChange(of: payload.version) { _, _ in
                 editablePayload = payload
                 photoPayloadByTemplate = [:]
-                timelineTitleWasEdited = payload.usesNotificationTitle
+                timelineTitleWasEdited = false
                 requestAutomaticShareTitleIfNeeded()
             }
             .onAppear {
@@ -1112,7 +1111,6 @@ struct DFKShareCardPreviewView: View {
     private func requestAutomaticShareTitleIfNeeded() {
         guard isAiAssistantEnabled,
               !editablePayload.isLoading,
-              !editablePayload.usesNotificationTitle,
               !hasRequestedAutomaticShareTitle else { return }
         hasRequestedAutomaticShareTitle = true
         generateShareTitle(applyDirectlyToPreview: true)
@@ -1222,6 +1220,7 @@ struct DFKShareCardPreviewView: View {
     @MainActor
     private func renderAndShare() {
         guard !editablePayload.isLoading else { return }
+        Aptabase.shared.trackEvent("share_card_render_started")
         isRendering = true
         renderedImages = []
         defer { isRendering = false }
@@ -1244,6 +1243,11 @@ struct DFKShareCardPreviewView: View {
             renderedImages.append(UIImage(cgImage: renderedCGImage, scale: 1, orientation: .up))
         }
         showingShareSheet = !renderedImages.isEmpty
+        if showingShareSheet {
+            Aptabase.shared.trackEvent("share_card_render_completed")
+        } else {
+            Aptabase.shared.trackEvent("share_card_render_failed")
+        }
     }
 
     /// The images one export produces. A plan itinerary too tall for one
@@ -3059,14 +3063,14 @@ enum DFKShareImageLoader {
                     footprints: footprints,
                     transports: transports,
                     activities: activities,
-                    markerScale: markerScale * DFKShareTemplateStyle.portraitMapMarkerBoost,
+                    markerScale: markerScale,
                     size: DFKShareTemplateStyle.tallMapSize
                 )
                 let wide = await WidgetDataSyncManager.shared.makeShareMapSnapshots(
                     footprints: footprints,
                     transports: transports,
                     activities: activities,
-                    markerScale: markerScale * DFKShareTemplateStyle.portraitMapMarkerBoost,
+                    markerScale: markerScale,
                     size: DFKShareTemplateStyle.wideMapSize
                 )
                 accumulator.setTemplateMapImages(tall: tall.light, wide: wide.dark, wideLight: wide.light)

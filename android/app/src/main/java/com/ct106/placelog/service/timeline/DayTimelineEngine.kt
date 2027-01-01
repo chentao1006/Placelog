@@ -282,9 +282,7 @@ class DayTimelineEngine(
                 it.id !in removedFootprintIDs && !it.isIgnored && it.endTime > record.endTime &&
                     it.startTime <= record.endTime.plusSeconds(AppConfig.GAP_FILLING_THRESHOLD)
             } ?: continue
-            if (next.isManual || next.isAddressEditedByHand || next.isHighlight == true || next.photos.isNotEmpty() ||
-                !next.reason.isNullOrBlank() || next.allowsAutomaticDurationExtension
-            ) continue
+            if (!canRepairAutomaticStay(next)) continue
             if (!TransportRules.hasTransportSizedMovementAfterPrematureEnd(record.endTime, next.startTime, next.endTime, rawPoints)) continue
             ws.deleteTransport(record)
             removedTransportIDs.add(record.id)
@@ -920,15 +918,25 @@ class DayTimelineEngine(
 
     // ───────────────────────── footprint post-processing ─────────────────────────
 
+    private fun canRepairAutomaticStay(fp: WFootprint): Boolean =
+        !fp.isManual && !fp.isIgnored && !fp.isAddressEditedByHand && fp.isHighlight != true &&
+            fp.photos.isEmpty() && fp.reason.isNullOrBlank() && !fp.allowsAutomaticDurationExtension
+
     fun splitFootprintsByTransports() {
         val fps = ws.dayFootprints()
         if (fps.isEmpty()) return
         val transports = ws.dayTransports()
-        if (transports.isEmpty()) return
-        val minSegment = AppConfig.MIN_KEPT_SEGMENT_DURATION
+        val minSegment = maxOf(AppConfig.STAY_DURATION_THRESHOLD, AppConfig.MIN_KEPT_SEGMENT_DURATION)
         for (fp in fps) {
             if (fp.isManual) continue
-            val hasUserEdits = fp.isAddressEditedByHand || !fp.reason.isNullOrEmpty() || fp.photos.isNotEmpty() || fp.isHighlight == true
+            // Older splits may now only touch the transport at an endpoint.
+            if (fp.locationHash == "SPLIT_BY_TRANSPORT" && secs(fp.startTime, fp.endTime) < minSegment &&
+                canRepairAutomaticStay(fp)
+            ) {
+                ws.deleteFootprint(fp)
+                continue
+            }
+            if (transports.isEmpty()) continue
             val overlaps = transports.mapNotNull { t ->
                 val s = maxDate(fp.startTime, t.startTime)
                 val e = minDate(fp.endTime, t.endTime)
@@ -952,9 +960,7 @@ class DayTimelineEngine(
             if (secs(cursor, fp.endTime) >= minSegment) segments.add(cursor to fp.endTime)
 
             if (segments.isEmpty()) {
-                val fullyCovered = blocked.first().first <= fp.startTime.plusSeconds(60.0) &&
-                    blocked.last().second >= fp.endTime.plusSeconds(-60.0)
-                if (fullyCovered && !hasUserEdits) ws.deleteFootprint(fp)
+                if (canRepairAutomaticStay(fp)) ws.deleteFootprint(fp)
                 continue
             }
             val baseLats = if (fp.lats.isEmpty()) listOf(fp.latitude) else fp.lats.toList()

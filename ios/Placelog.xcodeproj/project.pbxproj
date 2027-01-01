@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		F19A27010000000000000002 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = F19A27010000000000000001 /* PrivacyInfo.xcprivacy */; };
+		F19A27010000000000000004 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = F19A27010000000000000003 /* PrivacyInfo.xcprivacy */; };
 		06A904412C0FBE70CFD67936 /* HistoryListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77C2C5158B30717A490546E3 /* HistoryListView.swift */; };
 		0F0E7F0D4BC068E35262D707 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = C0251A84BC2E9564C35228D4 /* InfoPlist.strings */; };
 		164877D0F7408E752C9F82C2 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = 9E67E6FC41E4FD3453A359BC /* Localizable.strings */; };
@@ -185,6 +187,8 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		F19A27010000000000000001 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		F19A27010000000000000003 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		0109B5C3A46C595F984A0148 /* Placelog.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Placelog.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		0DA88C94F7EAC66D28F00A84 /* FootprintDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FootprintDetailView.swift; sourceTree = "<group>"; };
 		0F466FD610098E71DB17C54D /* LocationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationManager.swift; sourceTree = "<group>"; };
@@ -418,6 +422,7 @@
 				326C76B5E17E8751B542D30F /* ViewModels */,
 				538DCFE6EA70DBBAA1239C2D /* Views */,
 				AA55D128BD63CB08D5888227 /* Secrets.plist */,
+				F19A27010000000000000001 /* PrivacyInfo.xcprivacy */,
 				E022A8CC3D9B5C3F524EC0E6 /* WatchSyncManager.swift */,
 			);
 			path = Placelog;
@@ -561,6 +566,7 @@
 				75C47077CF83E07E81527983 /* WatchStore.swift */,
 				C0251A84BC2E9564C35228D4 /* InfoPlist.strings */,
 				9F3945441A99914928D9C615 /* PlacelogWatch.entitlements */,
+				F19A27010000000000000003 /* PrivacyInfo.xcprivacy */,
 			);
 			path = PlacelogWatch;
 			sourceTree = "<group>";
@@ -741,6 +747,7 @@
 				2F81B29DA2E59718D772ABA1 /* InfoPlist.strings in Resources */,
 				C1A2B3C4D5E6F70123456789 /* trip_major_cities.json in Resources */,
 				4A0BE9B15A8560F2969D5C2D /* Secrets.plist in Resources */,
+				F19A27010000000000000002 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -770,6 +777,7 @@
 				164877D0F7408E752C9F82C2 /* Localizable.strings in Resources */,
 				A1D3F500AA001001AA001001 /* Assets.xcassets in Resources */,
 				A1D3F502AA001001AA001001 /* AppIcon.icon in Resources */,
+				F19A27010000000000000004 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

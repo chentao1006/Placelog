@@ -230,7 +230,7 @@ class GeocodeService private constructor() {
         val nationCode = adInfo?.optString("nation_code")?.trim().orEmpty()
         val cityIdentifier = adcode.takeIf(String::isNotEmpty)?.let {
             "tencent:${nationCode.lowercase()}:${it.lowercase()}"
-        } ?: globalCityIdentifier(lat, lon, cityName.orEmpty(), countryCode.orEmpty())
+        }
         ReverseGeocodeResult(address, countryCode, countryName, cityName, cityIdentifier)
     }
 
@@ -256,54 +256,14 @@ class GeocodeService private constructor() {
         val identifier = if (adcode.isNotEmpty()) {
             "tencent:${nationCode.lowercase()}:${adcode.lowercase()}"
         } else {
-            globalCityIdentifier(lat, lon, cityName, countryCode)
+            // Existing country/city-name fallback when no configured
+            // administrative ID exists; no historical-coordinate lookup
+            // against a current-location-only service.
+            null
         }
         identifier?.let { cityIdentityCache[cacheKey] = it }
         identifier
     }
-
-    private fun globalCityIdentifier(
-        lat: Double,
-        lon: Double,
-        cityName: String,
-        countryCode: String
-    ): String? = try {
-        val url = "https://api.bigdatacloud.net/data/reverse-geocode-client" +
-            "?latitude=${Uri.encode(lat.toString())}&longitude=${Uri.encode(lon.toString())}&localityLanguage=en"
-        httpClient.newCall(Request.Builder().url(url).build()).execute().use { response ->
-            if (!response.isSuccessful) return null
-            val payload = response.body?.string()?.let(::JSONObject) ?: return null
-            val targets = listOf(cityName, payload.optString("city"), payload.optString("locality"))
-                .map(::normalizedCityIdentityName)
-                .filter(String::isNotEmpty)
-            val localityInfo = payload.optJSONObject("localityInfo")
-            val areas = buildList<JSONObject> {
-                listOf("administrative", "informative").forEach { key ->
-                    val array = localityInfo?.optJSONArray(key) ?: return@forEach
-                    for (index in 0 until array.length()) array.optJSONObject(index)?.let(::add)
-                }
-            }
-            val area = areas.firstOrNull {
-                normalizedCityIdentityName(it.optString("name")) in targets
-            } ?: return null
-            val geonameID = area.optString("geonameId").trim()
-            if (geonameID.isNotEmpty()) return "geonames:${geonameID.lowercase()}"
-            val wikidataID = area.optString("wikidataId").trim()
-            if (wikidataID.isNotEmpty()) return "wikidata:${wikidataID.lowercase()}"
-            val isoCode = area.optString("isoCode").trim()
-            if (isoCode.isNotEmpty()) return "iso:${countryCode.lowercase()}:${isoCode.lowercase()}"
-            null
-        }
-    } catch (error: Exception) {
-        Log.w(TAG, "Global city identity request failed", error)
-        null
-    }
-
-    private fun normalizedCityIdentityName(value: String): String = simplifiedChinese(value)
-        .lowercase(Locale.getDefault())
-        .replace(" ", "")
-        .replace("市", "")
-        .replace("特别行政区", "")
 
     private fun normalizedTencentCityCode(adcode: String, cityCode: String, nationCode: String): String {
         if (cityCode.isNotEmpty()) return cityCode

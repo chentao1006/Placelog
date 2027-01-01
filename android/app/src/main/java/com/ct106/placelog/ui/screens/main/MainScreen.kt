@@ -1,5 +1,6 @@
 package com.ct106.placelog.ui.screens.main
 
+import com.aptabase.Aptabase
 import com.ct106.placelog.AppConfig
 import com.ct106.placelog.AppLanguage
 import com.ct106.placelog.tr
@@ -603,6 +604,7 @@ private fun ContinuousTimelineScreen(
                                         detentBeforePlayback = detent
                                         detent = SheetDetent.COLLAPSED
                                     }
+                                    Aptabase.instance.trackEvent("day_playback_requested")
                                     start()
                                 }
                             }

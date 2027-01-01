@@ -1,3 +1,4 @@
+import Aptabase
 import SwiftUI
 import SwiftData
 import MapKit
@@ -545,6 +546,7 @@ struct TripView: View {
 
     private func selectOrOpen(_ trip: Trip) {
         guard isSelecting else {
+            Aptabase.shared.trackEvent("trip_detail_opened")
             selectedTrip = trip
             return
         }
@@ -622,6 +624,7 @@ struct TripView: View {
     }
 
     private func deleteTrips(ids tripIDs: Set<UUID>) {
+        Aptabase.shared.trackEvent("trip_delete_requested")
         let selected = trips.filter { tripIDs.contains($0.id) }
         scanManager.suppressAutomaticRegeneration(for: selected)
         let selectedDays = fetchDays(tripIDs: tripIDs)
@@ -647,6 +650,7 @@ struct TripView: View {
         let secondDays = days.filter { calendar.startOfDay(for: $0.day) >= splitDay }
         guard !firstDays.isEmpty, !secondDays.isEmpty,
               let firstEndDay = calendar.date(byAdding: .day, value: -1, to: splitDay) else { return }
+        Aptabase.shared.trackEvent("trip_split_requested")
 
         scanManager.suppressAutomaticRegeneration(for: [trip])
         let tripDayIDs = Set(days.map(\.id))
@@ -725,6 +729,7 @@ struct TripView: View {
         let selected = trips.filter { selectedTripIDs.contains($0.id) }
             .sorted { $0.plannedStartDay < $1.plannedStartDay }
         guard let target = selected.first, selected.count > 1 else { return }
+        Aptabase.shared.trackEvent("trip_merge_requested")
         let sources = Array(selected.dropFirst())
         // Only the selected trips' rows are fetched; nothing else is touched.
         let allDays = fetchDays(tripIDs: Set(selected.map(\.id)))
@@ -2361,9 +2366,11 @@ struct PlanTripCreateView: View {
         }
         do {
             try context.save()
+            Aptabase.shared.trackEvent("trip_plan_created")
             onCreated(trip)
             dismiss()
         } catch {
+            Aptabase.shared.trackEvent("trip_plan_create_failed")
             insertedCities.forEach(context.delete)
             insertedDays.forEach(context.delete)
             context.delete(trip)
@@ -6536,9 +6543,9 @@ func tripRouteSummaryText(_ route: TripPlannedRoute, transportTypeRaw: String?) 
     return String(localized: "\(String(describing: type)) · \(String(describing: distance)) · 约\(String(describing: minutes))分钟")
 }
 
-/// Resolves a display city's stable administrative identity. Tencent's adcode
-/// is authoritative where available; BigDataCloud's GeoNames/Wikidata identity
-/// provides the same behavior for cities outside Tencent's administrative set.
+/// Resolves a display city's stable administrative identity when configured
+/// Tencent adcodes are available. Otherwise existing country/city matching
+/// remains usable without requesting third-party historical-coordinate IDs.
 actor TripCityIdentityResolver {
     static let shared = TripCityIdentityResolver()
 
@@ -6552,13 +6559,10 @@ actor TripCityIdentityResolver {
         let cacheKey = String(format: "%.4f,%.4f", coordinate.latitude, coordinate.longitude)
         if let cached = cache[cacheKey] { return cached }
 
-        let tencent = await tencentIdentifier(at: coordinate)
-        let resolved: String?
-        if let tencent {
-            resolved = tencent
-        } else {
-            resolved = await globalIdentifier(at: coordinate, cityName: cityName, countryCode: countryCode)
-        }
+        // When the configured provider cannot return an administrative ID,
+        // keep the existing country/city-name fallback instead of submitting
+        // recorded or planned coordinates to a current-location-only service.
+        let resolved = await tencentIdentifier(at: coordinate)
         cache[cacheKey] = resolved
         return resolved
     }
@@ -6598,56 +6602,6 @@ actor TripCityIdentityResolver {
         )
         guard !adcode.isEmpty else { return nil }
         return "tencent:\(nationCode.lowercased()):\(adcode.lowercased())"
-    }
-
-    private func globalIdentifier(
-        at coordinate: CLLocationCoordinate2D,
-        cityName: String,
-        countryCode: String
-    ) async -> String? {
-        var components = URLComponents(string: "https://api.bigdatacloud.net/data/reverse-geocode-client")
-        components?.queryItems = [
-            URLQueryItem(name: "latitude", value: String(coordinate.latitude)),
-            URLQueryItem(name: "longitude", value: String(coordinate.longitude)),
-            URLQueryItem(name: "localityLanguage", value: "en")
-        ]
-        guard let url = components?.url,
-              let (data, response) = try? await URLSession.shared.data(from: url),
-              (response as? HTTPURLResponse)?.statusCode == 200,
-              let payload = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
-        let targetNames = [cityName, payload["city"] as? String, payload["locality"] as? String]
-            .compactMap { $0 }
-            .map { normalizedCityIdentityName($0) }
-            .filter { !$0.isEmpty }
-        let localityInfo = payload["localityInfo"] as? [String: Any]
-        let areas = ((localityInfo?["administrative"] as? [[String: Any]]) ?? [])
-            + ((localityInfo?["informative"] as? [[String: Any]]) ?? [])
-        let matchingArea = areas.first { area in
-            guard let name = area["name"] as? String else { return false }
-            let normalized = normalizedCityIdentityName(name)
-            return targetNames.contains(normalized)
-        }
-        guard let area = matchingArea else { return nil }
-        if let geonameID = area["geonameId"] as? NSNumber {
-            return "geonames:\(geonameID.int64Value)"
-        }
-        if let geonameID = area["geonameId"] as? String, !geonameID.isEmpty {
-            return "geonames:\(geonameID.lowercased())"
-        }
-        if let wikidataID = area["wikidataId"] as? String, !wikidataID.isEmpty {
-            return "wikidata:\(wikidataID.lowercased())"
-        }
-        if let isoCode = area["isoCode"] as? String, !isoCode.isEmpty {
-            return "iso:\(countryCode.lowercased()):\(isoCode.lowercased())"
-        }
-        return nil
-    }
-
-    private func normalizedCityIdentityName(_ value: String) -> String {
-        value.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: .current)
-            .replacingOccurrences(of: " ", with: "")
-            .replacingOccurrences(of: "市", with: "")
-            .replacingOccurrences(of: "特别行政区", with: "")
     }
 
     private func stringValue(_ value: Any?) -> String {

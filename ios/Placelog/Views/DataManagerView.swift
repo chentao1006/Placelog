@@ -229,10 +229,12 @@ struct DataManagerView: View {
                 // Fetch, DTO mapping, encoding and the file write all run on a
                 // detached background context.
                 let tempURL = try await BackupService.shared.writeBackupFile(container: container)
+                Aptabase.shared.trackEvent("data_export_prepared")
                 self.exportURL = tempURL
                 self.isExporting = false
                 self.showingShareSheet = true
             } catch {
+                Aptabase.shared.trackEvent("data_export_failed")
                 self.isExporting = false
                 self.alertTitle = String(localized: "导出失败")
                 self.alertMessage = error.localizedDescription
@@ -265,6 +267,7 @@ struct DataManagerView: View {
                 // File read, decode and per-record lookups run on a background
                 // context; the data-changed notification is posted on main.
                 let report = try await BackupService.shared.restoreBackup(contentsOf: url, container: container)
+                Aptabase.shared.trackEvent("data_import_completed")
                 if report.newFootprints == 0 && report.newPlacesUser == 0 && report.newPlacesSystem == 0 && report.newTransports == 0 {
                     self.alertTitle = String(localized: "导入结果")
                     self.alertMessage = String(localized: "文件中未发现任何新数据（已跳过重复项）。")
@@ -281,6 +284,7 @@ struct DataManagerView: View {
                 }
                 self.showAlert = true
             } catch {
+                Aptabase.shared.trackEvent("data_import_failed")
                 self.alertTitle = String(localized: "导入失败")
                 self.alertMessage = error.localizedDescription
                 self.showAlert = true
@@ -299,6 +303,7 @@ struct DataManagerView: View {
                 TimelineBuilder.timelineCache.removeAll()
                 NotificationCenter.default.post(name: NSNotification.Name("FootprintDataChanged"), object: nil)
             }
+            Aptabase.shared.trackEvent("data_deduplication_completed")
             presentDeduplicationResult(report)
         }
     }
@@ -322,12 +327,13 @@ struct DataManagerView: View {
 
     
     private func deleteAllData() {
-        Aptabase.shared.trackEvent("data_cleared")
+        Aptabase.shared.trackEvent("data_clear_requested")
 
         let activeContainerUsesCloudKit = UserDefaults.standard.object(forKey: "activeModelContainerUsesCloudKit") as? Bool
             ?? (UserDefaults.standard.object(forKey: "isICloudSyncEnabled") as? Bool ?? true)
 
         guard !activeContainerUsesCloudKit else {
+            Aptabase.shared.trackEvent("data_clear_blocked")
             UserDefaults.standard.set(false, forKey: "isICloudSyncEnabled")
             CloudSettingsManager.shared.startSyncing()
 
@@ -349,6 +355,7 @@ struct DataManagerView: View {
             try modelContext.delete(model: FutureTrip.self)
 
             try modelContext.save()
+            Aptabase.shared.trackEvent("data_cleared")
             
             locationManager.allTodayPoints = []
             locationManager.clearOngoingStayState()
@@ -357,6 +364,7 @@ struct DataManagerView: View {
             self.alertMessage = String(localized: "当前数据库未连接 iCloud，已仅清空此设备上的本地数据，不会向其他设备同步删除。")
             self.showAlert = true
         } catch {
+            Aptabase.shared.trackEvent("data_clear_failed")
             self.alertTitle = String(localized: "操作失败")
             self.alertMessage = error.localizedDescription
             self.showAlert = true

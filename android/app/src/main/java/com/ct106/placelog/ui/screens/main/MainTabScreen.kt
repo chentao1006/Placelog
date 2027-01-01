@@ -1,5 +1,6 @@
 package com.ct106.placelog.ui.screens.main
 
+import com.aptabase.Aptabase
 import com.ct106.placelog.tr
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
@@ -58,7 +59,17 @@ fun MainTabScreen(
                 MainTab.entries.forEach { tab ->
                     NavigationBarItem(
                         selected = selectedTab == tab,
-                        onClick = { selectedTab = tab },
+                        onClick = {
+                            if (selectedTab != tab) {
+                                when (tab) {
+                                    MainTab.RECORDS -> Aptabase.instance.trackEvent("records_tab_opened")
+                                    MainTab.TRIP -> Aptabase.instance.trackEvent("trip_tab_opened")
+                                    MainTab.REVIEW -> Aptabase.instance.trackEvent("review_tab_opened")
+                                    MainTab.SETTINGS -> Aptabase.instance.trackEvent("settings_tab_opened")
+                                }
+                                selectedTab = tab
+                            }
+                        },
                         icon = { Icon(tab.icon, contentDescription = null) },
                         label = { Text(tr(tab.label)) }
                     )
@@ -80,7 +91,10 @@ fun MainTabScreen(
                 isActive = selectedTab == MainTab.RECORDS,
                 onNavigateToRawPoints = onNavigateToRawPoints,
                 onNavigateToPlaces = onNavigateToAddPlace,
-                onOpenDashboard = { showingDashboard = true }
+                onOpenDashboard = {
+                    Aptabase.instance.trackEvent("dashboard_opened")
+                    showingDashboard = true
+                }
             )
             when (selectedTab) {
                 MainTab.RECORDS -> Unit

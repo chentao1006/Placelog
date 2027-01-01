@@ -249,7 +249,7 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
            response.actionIdentifier == UNNotificationDefaultActionIdentifier {
             // A repeating request has no fixed day. Use delivery, not tap time.
             LocationManager.shared.pendingTimelineLink = .init(
-                date: notification.date, shareTitle: request.content.body
+                date: notification.date, allowEmpty: true
             )
         } else if let type = userInfo["type"] as? String,
                   type == "highlight_footprint" || type == "new_footprint_activity",
@@ -815,7 +815,7 @@ struct OnboardingView: View {
                 .padding(.top, 10)
                 .foregroundColor(.secondary)
                 
-                Text("隐私受保护：AI 分析仅针对坐标和时长进行。我们将通过匿名处理进行概括，不涉及个人身份。")
+                Text("开启后，地点、日期时间、活动、交通、备注和聊天内容可能发送至所选 AI 服务；公共服务使用设备标识鉴权。可随时关闭。")
                     .font(.caption2)
                     .foregroundColor(.secondary)
                     .multilineTextAlignment(.center)

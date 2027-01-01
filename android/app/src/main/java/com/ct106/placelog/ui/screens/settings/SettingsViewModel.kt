@@ -1,5 +1,6 @@
 package com.ct106.placelog.ui.screens.settings
 
+import com.aptabase.Aptabase
 import android.app.Application
 import com.ct106.placelog.tr
 import android.content.Context
@@ -70,6 +71,11 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
     fun setTrackingEnabled(enabled: Boolean) {
+        if (enabled) {
+            Aptabase.instance.trackEvent("tracking_enable_requested")
+        } else {
+            Aptabase.instance.trackEvent("tracking_disable_requested")
+        }
         viewModelScope.launch {
             prefs.setTrackingEnabled(enabled)
             if (enabled) {
@@ -81,6 +87,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun setLocationAccuracyMode(mode: String) {
+        Aptabase.instance.trackEvent("location_accuracy_setting_changed")
         viewModelScope.launch {
             prefs.setLocationAccuracyMode(mode)
             if (prefs.isTrackingEnabled.first()) {
@@ -90,6 +97,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun setAiEnabled(enabled: Boolean) {
+        Aptabase.instance.trackEvent("ai_setting_changed")
         viewModelScope.launch {
             prefs.setAiEnabled(enabled)
         }

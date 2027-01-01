@@ -2,6 +2,7 @@
 
 package com.ct106.placelog.ui.screens.main
 
+import com.aptabase.Aptabase
 import com.ct106.placelog.ui.screens.map.clearPlacelogOverlays
 import com.ct106.placelog.ui.screens.map.createPlacelogMapView
 import android.content.Context
@@ -167,8 +168,10 @@ fun TripScreen() {
     val scope = rememberCoroutineScope()
 
     fun selectOrOpen(trip: TripEntity) {
-        if (!isSelecting) selectedTrip = trip
-        else selectedTripIDs = if (trip.id in selectedTripIDs) selectedTripIDs - trip.id else selectedTripIDs + trip.id
+        if (!isSelecting) {
+            Aptabase.instance.trackEvent("trip_detail_opened")
+            selectedTrip = trip
+        } else selectedTripIDs = if (trip.id in selectedTripIDs) selectedTripIDs - trip.id else selectedTripIDs + trip.id
     }
 
     fun endSelection() {
@@ -459,6 +462,7 @@ fun TripScreen() {
             onDismiss = { splittingTrip = null },
             onSplit = { day ->
                 splittingTrip = null
+                Aptabase.instance.trackEvent("trip_split_requested")
                 scope.launch {
                     suppressAutomaticRanges(preferences, listOf(trip))
                     dao.splitTrip(trip.id, day)
@@ -474,6 +478,7 @@ fun TripScreen() {
             confirmButton = {
                 TextButton(onClick = {
                     deletingTrip = null
+                    Aptabase.instance.trackEvent("trip_delete_requested")
                     scope.launch {
                         suppressAutomaticRanges(preferences, listOf(trip))
                         dao.deleteTrips(setOf(trip.id))
@@ -492,6 +497,7 @@ fun TripScreen() {
             confirmButton = {
                 TextButton(onClick = {
                     confirmingDelete = false
+                    Aptabase.instance.trackEvent("trip_delete_requested")
                     scope.launch {
                         suppressAutomaticRanges(preferences, trips.filter { it.id in selectedTripIDs })
                         dao.deleteTrips(selectedTripIDs)
@@ -511,6 +517,7 @@ fun TripScreen() {
             confirmButton = {
                 TextButton(onClick = {
                     confirmingMerge = false
+                    Aptabase.instance.trackEvent("trip_merge_requested")
                     scope.launch {
                         val ids = selectedTripIDs
                         dao.mergeTrips(ids)
@@ -4422,8 +4429,12 @@ private fun PlanTripDialog(
                                                 }
                                         }
                                         runCatching { dao.createPlan(trip, dayEntities, cityEntities) }
-                                            .onSuccess { onCreated(trip) }
+                                            .onSuccess {
+                                                Aptabase.instance.trackEvent("trip_plan_created")
+                                                onCreated(trip)
+                                            }
                                             .onFailure {
+                                                Aptabase.instance.trackEvent("trip_plan_create_failed")
                                                 saving = false
                                                 saveError = tr("计划还没有创建，请稍后再试。")
                                             }

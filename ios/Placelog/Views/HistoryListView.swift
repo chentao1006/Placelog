@@ -1506,7 +1506,12 @@ struct PhotoImportFlowModifier: ViewModifier {
                         }
 
                         // 尝试在后台进行保存（SwiftData 支持在异步上下文中调用 save）
-                        try? destinationContext.save()
+                        do {
+                            try destinationContext.save()
+                            Aptabase.shared.trackEvent("photo_import_completed")
+                        } catch {
+                            Aptabase.shared.trackEvent("photo_import_failed")
+                        }
 
                         await MainActor.run {
                             scannedResults = []
@@ -1548,6 +1553,7 @@ struct PhotoImportFlowModifier: ViewModifier {
     }
 
     private func startScanning(start: Date, end: Date) {
+        Aptabase.shared.trackEvent("photo_import_scan_started")
         self.scanProgress = 0
         self.scanTotal = 0
         photoService.isScanCancelled = false
@@ -1579,6 +1585,7 @@ struct PhotoImportFlowModifier: ViewModifier {
             }) { results in
                 self.isScanning = false
                 if !results.isEmpty {
+                    if !photoService.isScanCancelled { Aptabase.shared.trackEvent("photo_import_candidates_found") }
                     // The review edits drafts against main-context places and activities.
                     let payloadContext = modelContainer.map(ModelContext.init) ?? modelContext
                     let allPlaces = (try? payloadContext.fetch(FetchDescriptor<Place>(sortBy: [SortDescriptor(\.name)]))) ?? []
@@ -1590,6 +1597,7 @@ struct PhotoImportFlowModifier: ViewModifier {
                         activityTypes: allActivityTypes
                     )
                 } else {
+                    if !photoService.isScanCancelled { Aptabase.shared.trackEvent("photo_import_no_candidates") }
                     self.showingNoResultsAlert = true
                 }
             }
@@ -1597,6 +1605,7 @@ struct PhotoImportFlowModifier: ViewModifier {
     }
 
     private func stopScanning() {
+        Aptabase.shared.trackEvent("photo_import_scan_cancelled")
         photoService.isScanCancelled = true
         isScanning = false
     }

@@ -1,5 +1,6 @@
 package com.ct106.placelog.ui.screens.settings
 
+import com.aptabase.Aptabase
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -18,6 +19,11 @@ class ActivityTypeViewModel(application: Application) : AndroidViewModel(applica
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     fun saveActivity(id: String?, name: String, icon: String, colorHex: String) {
+        if (id == null) {
+            Aptabase.instance.trackEvent("activity_type_create_requested")
+        } else {
+            Aptabase.instance.trackEvent("activity_type_edit_requested")
+        }
         viewModelScope.launch {
             val entity = ActivityTypeEntity(
                 id = id ?: UUID.randomUUID().toString(),
@@ -35,12 +41,14 @@ class ActivityTypeViewModel(application: Application) : AndroidViewModel(applica
     }
 
     fun deleteActivity(activity: ActivityTypeEntity) {
+        Aptabase.instance.trackEvent("activity_type_delete_requested")
         viewModelScope.launch {
             db.activityTypeDao().delete(activity)
         }
     }
     
     fun updateOrder(list: List<ActivityTypeEntity>) {
+        Aptabase.instance.trackEvent("activity_type_reorder_requested")
         viewModelScope.launch {
             list.forEachIndexed { index, activity ->
                 db.activityTypeDao().update(activity.copy(sortOrder = index))

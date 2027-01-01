@@ -2,6 +2,7 @@
 
 package com.ct106.placelog.ui.screens.detail
 
+import com.aptabase.Aptabase
 import com.ct106.placelog.ui.shared.matchedPlaceByAddress
 import com.ct106.placelog.ui.screens.map.clearPlacelogOverlays
 import com.ct106.placelog.ui.components.photoZoomSource
@@ -158,7 +159,10 @@ fun FootprintDetailContent(
     var shareRequest by remember { mutableStateOf<ShareCardRequest?>(null) }
     var showFullMap by remember { mutableStateOf(false) }
 
-    LaunchedEffect(footprintId) { viewModel.loadFootprint(footprintId) }
+    LaunchedEffect(footprintId) {
+        Aptabase.instance.trackEvent("footprint_detail_opened")
+        viewModel.loadFootprint(footprintId)
+    }
     LaunchedEffect(isGone) { if (isGone && footprint != null) onDismiss() }
 
     // ── Photo pickers ──
@@ -521,19 +525,22 @@ fun FootprintDetailContent(
 }
 
 /** iOS timeRangeString with 昨日/次日 prefixes for cross-midnight stays (C8). */
-internal fun footprintTimeRangeText(fp: FootprintEntity): String {
-    val day = TimelineEditActions.startOfDay(fp.date)
-    val startSame = TimelineEditActions.startOfDay(fp.startTime) == day
-    val endSame = TimelineEditActions.startOfDay(fp.endTime) == day
-    val s = hmText(fp.startTime)
-    val e = hmText(fp.endTime)
+internal fun footprintTimeRangeText(fp: FootprintEntity): String =
+    timelineTimeRangeText(fp.startTime, fp.endTime, fp.date)
+
+internal fun timelineTimeRangeText(start: Date, end: Date, referenceDate: Date): String {
+    val day = TimelineEditActions.startOfDay(referenceDate)
+    val startSame = TimelineEditActions.startOfDay(start) == day
+    val endSame = TimelineEditActions.startOfDay(end) == day
+    val s = hmText(start)
+    val e = hmText(end)
     return when {
         startSame && endSame -> "$s-$e"
         !startSame && endSame -> tr("昨日%@-%@", s, e)
         startSame && !endSame -> tr("%@-次日%@", s, e)
         else -> {
             val f = AppLanguage.dateFormat("MMMdHHmm")
-            "${f.format(fp.startTime)}-${f.format(fp.endTime)}"
+            "${f.format(start)}-${f.format(end)}"
         }
     }
 }

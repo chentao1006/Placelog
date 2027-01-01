@@ -5,6 +5,29 @@ import Photos
 import PhotosUI
 import Aptabase
 
+nonisolated func timelineTimeRangeText(start: Date, end: Date, referenceDate: Date) -> String {
+    let formatter = DateFormatter()
+    formatter.dateFormat = "HH:mm"
+    let startStr = formatter.string(from: start)
+    let endStr = formatter.string(from: end)
+
+    let calendar = Calendar.current
+    let isStartSameDay = calendar.isDate(start, inSameDayAs: referenceDate)
+    let isEndSameDay = calendar.isDate(end, inSameDayAs: referenceDate)
+
+    if isStartSameDay && isEndSameDay {
+        return "\(startStr)-\(endStr)"
+    } else if !isStartSameDay && isEndSameDay {
+        return String(localized: "昨日\(String(describing: startStr))-\(String(describing: endStr))")
+    } else if isStartSameDay && !isEndSameDay {
+        return String(localized: "\(String(describing: startStr))-次日\(String(describing: endStr))")
+    } else {
+        let monthDayFormatter = DateFormatter()
+        monthDayFormatter.setLocalizedDateFormatFromTemplate("MMMdjm")
+        return "\(monthDayFormatter.string(from: start))-\(monthDayFormatter.string(from: end))"
+    }
+}
+
 // MARK: - FootprintModalView
 // Replaces old FootprintDetailView content to ensure scope visibility
 
@@ -21,6 +44,7 @@ struct FootprintModalView: View {
     /// own layout before the dismissal), instead of this view calling dismiss().
     var onRequestClose: (() -> Void)? = nil
     
+    @State private var didTrackDetailOpen = false
     @State private var loadedPlaces: [Place] = []
     @State private var loadedActivities: [ActivityType] = []
     
@@ -251,6 +275,10 @@ struct FootprintModalView: View {
                 }
             }
             .onAppear {
+                if !isDraft && !didTrackDetailOpen {
+                    didTrackDetailOpen = true
+                    Aptabase.shared.trackEvent("footprint_detail_opened")
+                }
                 loadReferenceDataIfNeeded()
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { withAnimation(.easeOut(duration: 0.3)) { showAI = true } }
                 
@@ -1005,28 +1033,9 @@ extension FootprintModalView {
 
     
     private var timeRangeString: String {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "HH:mm"
-        let startStr = formatter.string(from: footprint.startTime)
-        let endStr = formatter.string(from: footprint.endTime)
-        
-        let calendar = Calendar.current
-        let isStartSameDay = calendar.isDate(footprint.startTime, inSameDayAs: footprint.date)
-        let isEndSameDay = calendar.isDate(footprint.endTime, inSameDayAs: footprint.date)
-        
-        if isStartSameDay && isEndSameDay {
-            return "\(startStr)-\(endStr)"
-        } else if !isStartSameDay && isEndSameDay {
-            return String(localized: "昨日\(String(describing: startStr))-\(String(describing: endStr))")
-        } else if isStartSameDay && !isEndSameDay {
-            return String(localized: "\(String(describing: startStr))-次日\(String(describing: endStr))")
-        } else {
-            let monthDayFormatter = DateFormatter()
-            monthDayFormatter.setLocalizedDateFormatFromTemplate("MMMdjm")
-            return "\(monthDayFormatter.string(from: footprint.startTime))-\(monthDayFormatter.string(from: footprint.endTime))"
-        }
+        timelineTimeRangeText(start: footprint.startTime, end: footprint.endTime, referenceDate: footprint.date)
     }
-    
+
     private var durationString: String {
         let totalMinutes = Int(footprint.duration / 60)
         if totalMinutes >= 60 {

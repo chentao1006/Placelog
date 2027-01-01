@@ -59,6 +59,7 @@ class DataManagerViewModel(application: Application) : AndroidViewModel(applicat
                     } ?: ""
                 }
                 val report = backupService.restoreBackup(json)
+                Aptabase.instance.trackEvent("data_import_completed")
                 _importResult.value = tr("导入完成") + "\n" +
                     tr("• 足迹: 新增 %@, 跳过 %@", report.newFootprints, report.skippedFootprints) +
                     tr("\n• 交通: 新增 %@, 跳过 %@", report.newTransports, report.skippedTransports) +
@@ -66,6 +67,7 @@ class DataManagerViewModel(application: Application) : AndroidViewModel(applicat
                     tr("\n• 其他地点: 新增 %@, 跳过 %@", report.newPlacesSystem, report.skippedPlacesSystem) +
                     tr("\n• 活动类型: 新增 %@", report.newActivityTypes)
             } catch (e: Exception) {
+                if (e !is kotlinx.coroutines.CancellationException) { Aptabase.instance.trackEvent("data_import_failed") }
                 _importResult.value = tr("导入失败：%@", e.message.orEmpty())
             } finally {
                 _isProcessing.value = false
@@ -74,6 +76,7 @@ class DataManagerViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     fun exportData(uri: android.net.Uri) {
+        Aptabase.instance.trackEvent("data_export_started")
         viewModelScope.launch {
             _isProcessing.value = true
             try {
@@ -82,8 +85,10 @@ class DataManagerViewModel(application: Application) : AndroidViewModel(applicat
                     getApplication<Application>().contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(backup) }
                         ?: error(tr("无法打开导出文件"))
                 }
+                Aptabase.instance.trackEvent("data_export_prepared")
                 _importResult.value = tr("备份已导出。")
             } catch (e: Exception) {
+                if (e !is kotlinx.coroutines.CancellationException) { Aptabase.instance.trackEvent("data_export_failed") }
                 _importResult.value = tr("导出失败：%@", e.message.orEmpty())
             } finally {
                 _isProcessing.value = false
@@ -92,6 +97,7 @@ class DataManagerViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     fun exportRawLogs(uri: android.net.Uri) {
+        Aptabase.instance.trackEvent("raw_logs_export_started")
         viewModelScope.launch {
             _isProcessing.value = true
             try {
@@ -100,8 +106,10 @@ class DataManagerViewModel(application: Application) : AndroidViewModel(applicat
                     getApplication<Application>().contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(csv) }
                         ?: error(tr("无法打开导出文件"))
                 }
+                Aptabase.instance.trackEvent("raw_logs_export_prepared")
                 _importResult.value = tr("原始轨迹日志已导出。")
             } catch (e: Exception) {
+                if (e !is kotlinx.coroutines.CancellationException) { Aptabase.instance.trackEvent("raw_logs_export_failed") }
                 _importResult.value = tr("导出失败：%@", e.message.orEmpty())
             } finally {
                 _isProcessing.value = false
@@ -169,7 +177,7 @@ class DataManagerViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     fun clearAllData() {
-        Aptabase.instance.trackEvent("data_cleared")
+        Aptabase.instance.trackEvent("data_clear_requested")
         viewModelScope.launch {
             _isProcessing.value = true
             withContext(Dispatchers.IO) {
@@ -182,6 +190,7 @@ class DataManagerViewModel(application: Application) : AndroidViewModel(applicat
                 db.activityTypeDao().deleteAll()
                 rawStore.clearAll()
             }
+            Aptabase.instance.trackEvent("data_cleared")
             _isProcessing.value = false
         }
     }

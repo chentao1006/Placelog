@@ -1,3 +1,4 @@
+import Aptabase
 import SwiftUI
 import SwiftData
 import StoreKit
@@ -44,8 +45,10 @@ struct SettingsView: View {
                 }
                     .onChange(of: isTrackingEnabled) { oldValue, newValue in
                         if newValue {
+                            Aptabase.shared.trackEvent("tracking_enable_requested")
                             locationManager.startTracking()
                         } else {
+                            Aptabase.shared.trackEvent("tracking_disable_requested")
                             locationManager.stopTracking()
 #if canImport(ActivityKit)
                             if #available(iOS 16.1, *) {
@@ -60,6 +63,9 @@ struct SettingsView: View {
                         Form {
                             ForEach(LocationAccuracyMode.allCases) { mode in
                                 Button {
+                                    if selectedLocationAccuracyMode != mode {
+                                        Aptabase.shared.trackEvent("location_accuracy_setting_changed")
+                                    }
                                     locationAccuracyModeBinding.wrappedValue = mode
                                 } label: {
                                     HStack {
@@ -206,12 +212,13 @@ struct SettingsView: View {
                 }
             }
             
-            Section(header: Text("系统配置"), footer: Text("智能分析服务将根据您的地点历史自动建议标题。")) {
+            Section(header: Text("系统配置"), footer: Text("开启后，地点、日期时间、活动、交通、备注和聊天内容可能发送至所选 AI 服务；公共服务使用设备标识鉴权。可随时关闭。")) {
                 Toggle(isOn: $isAiAssistantEnabled) {
                     Label("AI 智能辅助", systemImage: "sparkles")
                         .labelStyle(SettingsIconLabelStyle(color: .purple))
                 }
                     .onChange(of: isAiAssistantEnabled) { _, _ in
+                        Aptabase.shared.trackEvent("ai_setting_changed")
                         NotificationManager.shared.refreshSettings()
                         locationManager.triggerNotificationSummaryRefresh()
                     }

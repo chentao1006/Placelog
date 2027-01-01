@@ -2,6 +2,7 @@
 
 package com.ct106.placelog.ui.screens.detail
 
+import com.aptabase.Aptabase
 import com.ct106.placelog.ui.screens.map.clearPlacelogOverlays
 import com.ct106.placelog.ui.screens.map.createPlacelogMapView
 import android.util.Log
@@ -80,7 +81,10 @@ internal fun TransportDetailContent(
     var showDeleteAlert by remember { mutableStateOf(false) }
     var endpointPicker by remember { mutableStateOf<Boolean?>(null) } // true = start, false = end
 
-    LaunchedEffect(transportId) { viewModel.loadTransport(transportId) }
+    LaunchedEffect(transportId) {
+        Aptabase.instance.trackEvent("transport_detail_opened")
+        viewModel.loadTransport(transportId)
+    }
     LaunchedEffect(isGone) { if (isGone) onDismiss() }
 
     val t = transport

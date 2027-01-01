@@ -1,3 +1,4 @@
+import Aptabase
 import SwiftUI
 import CoreLocation
 import CloudKit
@@ -415,6 +416,7 @@ struct RawLogsManagerView: View {
     private func exportAllFiles() {
         guard !files.isEmpty else { return }
 
+        Aptabase.shared.trackEvent("raw_logs_export_started")
         isExportingAll = true
         let fileURLs = files.map(\.url)
 
@@ -425,12 +427,14 @@ struct RawLogsManagerView: View {
                     try Self.makeZipArchive(from: fileURLs)
                 }.value
                 await MainActor.run {
+                    Aptabase.shared.trackEvent("raw_logs_export_prepared")
                     exportAllURL = archiveURL
                     showingExportAllShareSheet = true
                     isExportingAll = false
                 }
             } catch {
                 await MainActor.run {
+                    Aptabase.shared.trackEvent("raw_logs_export_failed")
                     exportAllError = error.localizedDescription
                     isExportingAll = false
                 }

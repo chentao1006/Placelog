@@ -1607,6 +1607,7 @@ struct TransportModalView: View {
     @State private var showingSearchSheet: LocationType? = nil
     @State private var localStartOverride: String? = nil
     @State private var localEndOverride: String? = nil
+    @State private var didTrackDetailOpen = false
     @State private var interactiveMapReady = false
     @State private var showingTimeAdjustment = false
     @State private var localStartTime: Date? = nil
@@ -2394,6 +2395,10 @@ struct TransportModalView: View {
                 inferredRoutesRevision = TransportRouteCompletion.revision
             }
             .onAppear {
+                if !didTrackDetailOpen {
+                    didTrackDetailOpen = true
+                    Aptabase.shared.trackEvent("transport_detail_opened")
+                }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
                     interactiveMapReady = true
                 }

@@ -314,7 +314,7 @@ fun SettingsScreen(
                     )
                 }
             }
-            item { SettingsFooter(tr("智能分析服务将根据您的地点历史自动建议标题。")) }
+            item { SettingsFooter(tr("开启后，地点、日期时间、活动、交通、备注和聊天内容可能发送至所选 AI 服务；公共服务使用设备标识鉴权。可随时关闭。")) }
             item {
                 SettingsNavigationItem(
                     title = tr("检查更新"),

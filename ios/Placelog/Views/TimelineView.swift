@@ -130,6 +130,7 @@ private struct TimelineEventPreviewItem: Identifiable, Sendable {
 
 private struct TimelineEventRow: Sendable {
     let event: LifeEventReport.Event
+    let timeRange: String
     let allMemberIDs: Set<String>
     let isFirst: Bool
     let previewItems: [TimelineEventPreviewItem]
@@ -190,6 +191,7 @@ struct TimelineActivityDetail: Identifiable {
     let date: Date
     let title: String
     let summary: String
+    let timeRange: String
     fileprivate let playback: TimelineActivityPlayback
     fileprivate let editDraft: TimelineLifeEventEditDraft
     fileprivate let inferredTypeID: UUID?
@@ -395,7 +397,6 @@ struct TimelineScene<Content: View>: View {
     @State private var loadedDates: [Date] = []
     @State private var timelinesByDate: [Date: TimelineDayContent] = [:]
     @State private var isLoadingEarlierDates = false
-    @State private var pendingDayShare: TimelineDestination?
     @State private var todayScrollRequest = 0
     @State private var targetScrollDate: Date? = nil
     @State private var layoutViewportState = ContinuousTimelineLayoutViewportState()
@@ -730,6 +731,9 @@ struct TimelineScene<Content: View>: View {
 
     private func startDayPlayback(for date: Date, preservingPlaybackSession: Bool = false) {
         let replacesActivePlayback = preservingPlaybackSession && dayPlaybackDate != nil
+        if !preservingPlaybackSession {
+            Aptabase.shared.trackEvent("day_playback_requested")
+        }
         dayPlaybackPreparationTask?.cancel()
         dayPlaybackPreparationTask = nil
         dayPlaybackRoutePreparationTask?.cancel()
@@ -1364,7 +1368,6 @@ struct TimelineScene<Content: View>: View {
             isReloadingTimelineExternally: isReloadingTimelineExternally,
             locationManager: locationManager,
             activeTimelineDate: $activeTimelineDate,
-            pendingDayShare: $pendingDayShare,
             todayScrollRequest: $todayScrollRequest,
             returnToNowRequest: returnToNowRequest,
             targetScrollDate: $targetScrollDate,
@@ -1767,6 +1770,7 @@ struct TimelineScene<Content: View>: View {
                     .accessibilityLabel("编辑出行")
                     .disabled(isSavingActivityDetailType)
                 }
+                Text(detail.timeRange).font(.subheadline.monospacedDigit())
                 Text(detail.summary).font(.subheadline).foregroundStyle(.secondary)
             }
         }
@@ -2347,12 +2351,7 @@ struct TimelineScene<Content: View>: View {
             activeTimelineDate = dayStart
             updateVisibleTimelineDates([dayStart])
             _ = await refreshAvailableTimelineDateCache()
-            _ = await loadTimelineDate(dayStart, allowEmpty: request.shareTitle != nil)
-            if request.shareTitle != nil {
-                selectedFootprint = nil
-                selectedTransport = nil
-                pendingDayShare = request
-            }
+            _ = await loadTimelineDate(dayStart, allowEmpty: request.allowEmpty)
             targetScrollDate = dayStart
             todayScrollRequest += 1
 
@@ -2847,8 +2846,11 @@ struct TimelineScene<Content: View>: View {
             // Recognition already orders the members chronologically. Keep
             // one prepared strip per event rather than collecting it in SwiftUI.
             let preview = event.memberIDs.compactMap { previewByID[$0] }
+            let start = Date(timeIntervalSince1970: event.start)
+            let timeRange = timelineTimeRangeText(start: start, end: Date(timeIntervalSince1970: event.end),
+                                                  referenceDate: start)
             for (index, id) in event.memberIDs.enumerated() {
-                result[id] = TimelineEventRow(event: event, allMemberIDs: ids, isFirst: index == 0,
+                result[id] = TimelineEventRow(event: event, timeRange: timeRange, allMemberIDs: ids, isFirst: index == 0,
                                               previewItems: index == 0 ? preview : [])
             }
         }
@@ -3861,7 +3863,6 @@ private struct TimelineView: View {
     let isReloadingTimelineExternally: Bool
     let locationManager: LocationManager
     @Binding var activeTimelineDate: Date
-    @Binding var pendingDayShare: TimelineDestination?
     @Binding var todayScrollRequest: Int
     let returnToNowRequest: Int
     @Binding var targetScrollDate: Date?
@@ -4010,11 +4011,6 @@ private struct TimelineView: View {
         let _ = { rawDateFrames.dates = dates }()
         ScrollViewReader { proxy in
             recordsPage(proxy: proxy)
-                .onChange(of: pendingDayShare?.id, initial: true) { _, _ in
-                    guard let request = pendingDayShare else { return }
-                    pendingDayShare = nil
-                    prepareTimelineShare(for: request.date, notificationTitle: request.shareTitle)
-                }
                 .onChange(of: todayScrollRequest) { _, _ in
                     requestScrollToToday(using: proxy)
                 }
@@ -4845,7 +4841,7 @@ private struct TimelineView: View {
         scrollToDate(date, using: proxy, alignToTop: true, prefersImmediateLoadedTarget: true)
     }
 
-    private func prepareTimelineShare(for day: Date? = nil, notificationTitle: String? = nil) {
+    private func prepareTimelineShare(for day: Date? = nil) {
         let date = Calendar.current.startOfDay(for: day ?? activeTimelineDate)
         let items = timelinesByDate[date]?.items ?? []
         let photoAssetIDs = items.flatMap { item -> [String] in
@@ -4878,7 +4874,6 @@ private struct TimelineView: View {
                 start: date,
                 selectedEnd: date,
                 rangeText: DFKShareCardFactory.dateText(date),
-                notificationTitle: notificationTitle,
                 photoAssetIDs: photoAssetIDs,
                 footprints: footprints,
                 transports: prepared.encodedTransports.map { Self.shareTransportRecord(from: $0) },
@@ -4932,7 +4927,6 @@ private struct TimelineView: View {
         start: Date,
         selectedEnd: Date,
         rangeText: String,
-        notificationTitle: String? = nil,
         photoAssetIDs: [String],
         footprints: [Footprint],
         transports: [TransportRecord],
@@ -4969,10 +4963,6 @@ private struct TimelineView: View {
                     lightMapImage: media.lightMapImage,
                     darkMapImage: media.darkMapImage
                 )
-                if let notificationTitle {
-                    payload.title = notificationTitle
-                    payload.usesNotificationTitle = true
-                }
                 payload.heroImageAssetIDs = media.imageAssetIDs
                 payload.templateTallMapImage = media.templateTallMapImage
                 payload.templateWideMapImage = media.templateWideMapImage
@@ -5651,6 +5641,7 @@ private struct TimelineView: View {
                     let playback = timelinesByDate[date]?.activityPlayback[event.id]
                     selectedActivity = TimelineActivityDetail(
                         id: event.id, date: date, title: title, summary: summary,
+                        timeRange: row.timeRange,
                         playback: playback ?? TimelineActivityPlayback(items: [], plan: .init()),
                         editDraft: lifeEventEditSnapshot(event, on: date),
                         inferredTypeID: event.inferredActivityTypeID,

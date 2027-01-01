@@ -429,9 +429,9 @@ actor OpenStreetMapGeocoder {
         }
     }
 
-    /// Country/city statistics need a globally reachable hierarchy service,
-    /// not a POI search result. Try BigDataCloud first, then retain Nominatim
-    /// as a fallback for networks where it is available.
+    /// Resolve arbitrary recorded or planned coordinates only with providers
+    /// whose existing lookup path supports them. Apple's reverse geocoder is
+    /// primary; the shared cached Nominatim lookup remains the fallback.
     func lookupInternationalHierarchy(coordinate: CLLocationCoordinate2D, language: String = AppLanguage.locale.language.languageCode?.identifier ?? AppLanguage.identifier) async -> Result? {
         guard coordinate.latitude.isFinite, coordinate.longitude.isFinite,
               CLLocationCoordinate2DIsValid(coordinate) else {
@@ -442,44 +442,24 @@ actor OpenStreetMapGeocoder {
             return cached
         }
 
-        var components = URLComponents(string: "https://api.bigdatacloud.net/data/reverse-geocode-client")!
-        components.queryItems = [
-            URLQueryItem(name: "latitude", value: String(coordinate.latitude)),
-            URLQueryItem(name: "longitude", value: String(coordinate.longitude)),
-            URLQueryItem(name: "localityLanguage", value: language)
-        ]
-        let nominatimLanguage = language == "zh" && AppLanguage.identifier.hasPrefix("zh") ? AppLanguage.identifier : language
-        guard let url = components.url else { return await lookup(coordinate: coordinate, language: nominatimLanguage) }
-        var request = URLRequest(url: url)
-        request.timeoutInterval = 12
-        request.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
-
-        do {
-            let (data, response) = try await URLSession.shared.data(for: request)
-            guard let httpResponse = response as? HTTPURLResponse else {
-                return await lookup(coordinate: coordinate, language: nominatimLanguage)
-            }
-            guard httpResponse.statusCode == 200 else {
-                return await lookup(coordinate: coordinate, language: nominatimLanguage)
-            }
-            let payload = try JSONDecoder().decode(BigDataCloudReverseResponse.self, from: data)
-            guard let rawCode = payload.countryCode?.trimmingCharacters(in: .whitespacesAndNewlines),
-                  !rawCode.isEmpty,
-                  let rawCity = (payload.city ?? payload.locality ?? payload.principalSubdivision)?.trimmingCharacters(in: .whitespacesAndNewlines),
-                  !rawCity.isEmpty else {
-                return await lookup(coordinate: coordinate, language: nominatimLanguage)
-            }
-            let countryCode = rawCode.uppercased()
-            let countryLocale = Locale(identifier: nominatimLanguage)
-            let countryName = countryLocale.localizedString(forRegionCode: countryCode)
-                ?? payload.countryName?.split(separator: ";", maxSplits: 1).first.map(String.init)
-                ?? countryCode
-            let result = Result(placeName: rawCity, address: "\(countryName) \(rawCity)", countryCode: countryCode, countryName: countryName, cityName: rawCity)
+        let resolvedLanguage = language == "zh" && AppLanguage.identifier.hasPrefix("zh") ? AppLanguage.identifier : language
+        let locale = Locale(identifier: resolvedLanguage)
+        let location = CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
+        let geocoder = CLGeocoder()
+        if let placemark = try? await geocoder.reverseGeocodeLocation(location, preferredLocale: locale).first,
+           let code = placemark.isoCountryCode?.uppercased(), !code.isEmpty,
+           let city = [placemark.locality, placemark.subAdministrativeArea, placemark.administrativeArea]
+               .compactMap({ $0?.trimmingCharacters(in: .whitespacesAndNewlines) })
+               .first(where: { !$0.isEmpty }) {
+            let country = locale.localizedString(forRegionCode: code) ?? placemark.country ?? code
+            let result = Result(placeName: city, address: "\(country) \(city)", countryCode: code, countryName: country, cityName: city)
             internationalHierarchyCache[key] = result
             return result
-        } catch {
-            return await lookup(coordinate: coordinate, language: nominatimLanguage)
         }
+        guard !Task.isCancelled else { return nil }
+        let result = await lookup(coordinate: coordinate, language: resolvedLanguage)
+        if let result { internationalHierarchyCache[key] = result }
+        return result
     }
 
     func search(query: String, countryCode: String = "", near coordinate: CLLocationCoordinate2D? = nil, radius: Double? = nil, bounded: Bool = true) async -> [SearchResult] {
@@ -700,14 +680,6 @@ private struct NominatimReverseResponse: Decodable {
     let address: [String: String]
     let name: String?
     let category: String?
-}
-
-private struct BigDataCloudReverseResponse: Decodable {
-    let countryName: String?
-    let countryCode: String?
-    let principalSubdivision: String?
-    let city: String?
-    let locality: String?
 }
 
 /// Historical footprints may already have a localized reverse-geocoded address

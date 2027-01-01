@@ -1,3 +1,4 @@
+import Aptabase
 import SwiftUI
 import SwiftData
 import UIKit
@@ -121,7 +122,10 @@ struct MainTabView: View {
                 timelineDetent: $presentationDetent,
                 selectedTransport: $selectedTransport,
                 returnToNowRequest: returnToNowRequest,
-                openDashboard: { showingDashboard = true },
+                openDashboard: {
+                    Aptabase.shared.trackEvent("dashboard_opened")
+                    showingDashboard = true
+                },
                 onRequestRecords: { selectedTab = .records },
                 onPlaybackStateChanged: { isRecordPlaybackActive = $0 }
             ) { map, records in
@@ -350,7 +354,14 @@ struct MainTabView: View {
         TabView(selection: Binding(
             get: { selectedTab },
             set: { newTab in
-                if newTab == .records && selectedTab == .records {
+                if newTab != selectedTab {
+                    switch newTab {
+                    case .records: Aptabase.shared.trackEvent("records_tab_opened")
+                    case .trip: Aptabase.shared.trackEvent("trip_tab_opened")
+                    case .review: Aptabase.shared.trackEvent("review_tab_opened")
+                    case .settings: Aptabase.shared.trackEvent("settings_tab_opened")
+                    }
+                } else if newTab == .records {
                     returnToNowRequest &+= 1
                 }
                 selectedTab = newTab

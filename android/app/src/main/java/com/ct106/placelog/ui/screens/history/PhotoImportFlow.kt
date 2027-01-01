@@ -1,5 +1,6 @@
 package com.ct106.placelog.ui.screens.history
 
+import com.aptabase.Aptabase
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -51,6 +52,7 @@ fun rememberPhotoImportFlow(viewModel: HistoryViewModel = viewModel()): () -> Un
                     )
                 }
             }
+            Aptabase.instance.trackEvent("photo_import_scan_started")
             viewModel.scanPhotos(uris)
         }
     }
@@ -64,8 +66,13 @@ fun rememberPhotoImportFlow(viewModel: HistoryViewModel = viewModel()): () -> Un
 
     LaunchedEffect(isScanningPhotos) {
         if (wasScanningPhotos && !isScanningPhotos) {
-            if (photoCandidates.isNotEmpty()) showPhotoResults = true
-            else showNoPhotoResults = true
+            if (photoCandidates.isNotEmpty()) {
+                Aptabase.instance.trackEvent("photo_import_candidates_found")
+                showPhotoResults = true
+            } else {
+                Aptabase.instance.trackEvent("photo_import_no_candidates")
+                showNoPhotoResults = true
+            }
         }
         wasScanningPhotos = isScanningPhotos
     }

@@ -11,6 +11,9 @@ import com.ct106.placelog.service.timeline.RouteCodec
 import com.ct106.placelog.service.timeline.RouteCoordinate
 import com.ct106.placelog.viewmodel.MainViewModel
 import com.ct106.placelog.tr
+import com.ct106.placelog.ui.screens.detail.timelineTimeRangeText
+import java.util.Date
+import kotlin.math.roundToLong
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -19,6 +22,7 @@ internal data class ActivityGroup(
     val title: String,
     val type: ActivityTypeEntity?,
     val summary: String,
+    val timeRange: String,
     val photos: List<String>,
     val previewTypes: Map<String, ActivityTypeEntity>,
     val savedName: String = "",
@@ -139,11 +143,15 @@ private fun groupOf(rows: List<Segment>, manual: JSONObject?, types: Map<String,
         mode == TransportType.BICYCLE.raw -> outing(tr("骑行"))
         else -> tr("出行")
     }
-    val duration = formattedTimelineDuration((rows.maxOf { it.end } - rows.first().start).toLong())
+    val start = rows.first().start
+    val end = rows.maxOf { it.end }
+    val startDate = Date((start * 1000).roundToLong())
+    val duration = formattedTimelineDuration((end - start).toLong())
     val distance = legs.takeIf { it.isNotEmpty() && it.all { leg -> leg.distance.isFinite() && leg.distance > 0 } }
         ?.sumOf { it.distance }?.let(::formattedTimelineDistance)
     return ActivityGroup(rows.map { it.item }, title, editedType ?: ranks.firstOrNull()?.first()?.type,
         listOfNotNull(duration, distance).joinToString(" · "),
+        timelineTimeRangeText(startDate, Date((end * 1000).roundToLong()), startDate),
         rows.flatMap { it.stop?.let(::footprintPhotos).orEmpty() }.distinct(),
         rows.mapNotNull { row -> row.type?.let { row.item.id to it } }.toMap(), savedName, savedType)
 }

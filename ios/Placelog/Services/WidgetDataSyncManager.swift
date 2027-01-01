@@ -928,7 +928,7 @@ final class WidgetDataSyncManager {
                 activitiesByID: activitiesByID,
                 activitiesByName: activitiesByName
             )
-            return (inputs, Self.shareSnapshotRegion(for: cameraCoordinates))
+            return (inputs, Self.shareSnapshotRegion(for: cameraCoordinates, size: size, markerScale: markerScale))
         }
         guard let prepared else { return (nil, nil) }
 
@@ -953,7 +953,9 @@ final class WidgetDataSyncManager {
         return await (light, dark)
     }
 
-    nonisolated private static func shareSnapshotRegion(for coordinates: [CLLocationCoordinate2D]) -> MKCoordinateRegion {
+    nonisolated private static func shareSnapshotRegion(
+        for coordinates: [CLLocationCoordinate2D], size: CGSize, markerScale: CGFloat
+    ) -> MKCoordinateRegion {
         var minLat = coordinates[0].latitude
         var maxLat = coordinates[0].latitude
         var minLon = coordinates[0].longitude
@@ -965,13 +967,19 @@ final class WidgetDataSyncManager {
             maxLon = max(maxLon, point.longitude)
         }
 
-        let spanLat = max(0.005, (maxLat - minLat) * 2.0)
-        let spanLon = max(0.005, (maxLon - minLon) * 2.8)
+        // Reserve the pin above its anchor in addition to the map's edge fades.
+        let edge = 0.10
+        let pinFraction = Double(2.4 * sharePinRadius(markerScale) / size.height)
+        let spanLat = max(0.005, (maxLat - minLat) / max(0.1, 1 - 2 * edge - pinFraction))
+        let spanLon = max(0.005, (maxLon - minLon) / (1 - 2 * edge))
         return MKCoordinateRegion(
-            center: CLLocationCoordinate2D(latitude: (minLat + maxLat) / 2 + spanLat * 0.17, longitude: (minLon + maxLon) / 2),
+            center: CLLocationCoordinate2D(latitude: (minLat + maxLat + spanLat * pinFraction) / 2,
+                                           longitude: (minLon + maxLon) / 2),
             span: MKCoordinateSpan(latitudeDelta: spanLat, longitudeDelta: spanLon)
         )
     }
+
+    nonisolated private static func sharePinRadius(_ scale: CGFloat) -> CGFloat { 9 * scale }
 
     private func makeWidgetMapSnapshot(
         region: MKCoordinateRegion,
@@ -1108,7 +1116,7 @@ final class WidgetDataSyncManager {
             let sortedFootprints = aggregatedFootprints.sorted { $0.coordinate.latitude > $1.coordinate.latitude }
             for aggregated in sortedFootprints {
                 let point = snapshot.point(for: aggregated.coordinate)
-                let radius: CGFloat = 9 * markerScale
+                let radius = Self.sharePinRadius(markerScale)
                 let center = CGPoint(x: point.x, y: point.y - radius * 1.4)
 
                 let activity = aggregated.activityTypeValue.flatMap { activitiesByID[$0] ?? activitiesByName[$0] }
@@ -1224,7 +1232,7 @@ final class WidgetDataSyncManager {
     ) {
         let accent = UIColor(named: "AccentColor") ?? .systemTeal
         let outline = Self.mapMarkerOutlineColor(for: style)
-        let radius = 9 * markerScale
+        let radius = Self.sharePinRadius(markerScale)
 
         for cluster in clusters {
             let point = snapshot.point(for: cluster.coordinate)
