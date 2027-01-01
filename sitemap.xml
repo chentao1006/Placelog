@@ -37,6 +37,26 @@
   <url><loc>https://placelog.ct106.com/zh-hant/guides/</loc></url>
   <url><loc>https://placelog.ct106.com/zh-hant/location-timeline/</loc></url>
   <url><loc>https://placelog.ct106.com/zh-hant/find-places-from-photos/</loc></url>
+  <!-- localized blog -->
+  <url><loc>https://placelog.ct106.com/blog/zh/</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://placelog.ct106.com/blog/zh-hant/</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://placelog.ct106.com/blog/en/</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://placelog.ct106.com/blog/ja/</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://placelog.ct106.com/blog/ko/</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://placelog.ct106.com/blog/de/</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://placelog.ct106.com/blog/fr/</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://placelog.ct106.com/blog/es/</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://placelog.ct106.com/blog/pt/</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://placelog.ct106.com/blog/zh/remember-stops-not-just-routes/</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://placelog.ct106.com/blog/zh-hant/remember-stops-not-just-routes/</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://placelog.ct106.com/blog/en/remember-stops-not-just-routes/</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://placelog.ct106.com/blog/ja/remember-stops-not-just-routes/</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://placelog.ct106.com/blog/ko/remember-stops-not-just-routes/</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://placelog.ct106.com/blog/de/remember-stops-not-just-routes/</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://placelog.ct106.com/blog/fr/remember-stops-not-just-routes/</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://placelog.ct106.com/blog/es/remember-stops-not-just-routes/</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://placelog.ct106.com/blog/pt/remember-stops-not-just-routes/</loc><lastmod>2027-01-01</lastmod></url>
+  <!-- end localized blog -->
   <!-- localized homepages -->
   <url><loc>https://placelog.ct106.com/zh-hant/</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://placelog.ct106.com/en/</loc><lastmod>2026-12-24</lastmod></url>

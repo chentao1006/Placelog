@@ -42,6 +42,7 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--check", action="store_true", help="check that generated files are current")
 args = parser.parse_args()
 template = (ROOT / "_site-source/homepage.html").read_text(encoding="utf-8")
+blog_locales = json.loads((ROOT / "_site-source/blog.json").read_text(encoding="utf-8"))["locales"]
 translations = (ROOT / "assets/js/placelog-locales.js").read_text(encoding="utf-8")
 locales = json.loads(translations.split("const placelogLocales = ", 1)[1].split("\n};", 1)[0] + "\n}")
 assert set(locales) == set(ROUTES)
@@ -181,7 +182,7 @@ def render(code, path):
         shareTitle=esc(SHARE_COPY[code][0]), shareDescription=esc(SHARE_COPY[code][1]),
         ogLocale=og_locale, ogAlternates="\n".join(og_alternates),
         structured=json.dumps(structured, ensure_ascii=False, indent=2).replace("<", "\\u003c"),
-        home=path, guidePath=f"/{slug}/guides/", guideLabel=esc(guide), localeMenu=menu,
+        home=path, guidePath=f"/{slug}/guides/", guideLabel=esc(guide), blogPath=f"/blog/{slug}/", blogLabel=esc(blog_locales[slug]["blog"]), localeMenu=menu,
         shot01=shot("01"), shot04=shot("05"), feature0Title=esc(t["f"][0][0]),
         feature2Title=esc(t["f"][2][0]), featureCards="\n".join(cards),
         guideCards="\n".join(guide_cards), badges=badges, languageScript=bridge,

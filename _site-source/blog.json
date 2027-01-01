@@ -1,0 +1,282 @@
+{
+  "locales": {
+    "zh": {
+      "lang": "zh-Hans",
+      "og": "zh_CN",
+      "brand": "地方客",
+      "blog": "博客",
+      "guides": "使用指南",
+      "home": "首页",
+      "download": "下载",
+      "language": "简体中文",
+      "description": "关于日常足迹、旅行记忆和记录习惯的实用文章。",
+      "related": "查看使用指南"
+    },
+    "zh-hant": {
+      "lang": "zh-Hant",
+      "og": "zh_TW",
+      "brand": "地方客",
+      "blog": "部落格",
+      "guides": "使用指南",
+      "home": "首頁",
+      "download": "下載",
+      "language": "繁體中文",
+      "description": "關於日常足跡、旅行記憶與記錄習慣的實用文章。",
+      "related": "查看使用指南"
+    },
+    "en": {
+      "lang": "en",
+      "og": "en_US",
+      "brand": "Placelog",
+      "blog": "Blog",
+      "guides": "Guides",
+      "home": "Home",
+      "download": "Download",
+      "language": "English",
+      "description": "Practical articles on everyday footprints, travel memories and keeping a location journal.",
+      "related": "Read the guides"
+    },
+    "ja": {
+      "lang": "ja",
+      "og": "ja_JP",
+      "brand": "Placelog",
+      "blog": "ブログ",
+      "guides": "使い方",
+      "home": "ホーム",
+      "download": "ダウンロード",
+      "language": "日本語",
+      "description": "日々の足あと、旅の思い出、記録の習慣に役立つ記事。",
+      "related": "使い方を見る"
+    },
+    "ko": {
+      "lang": "ko",
+      "og": "ko_KR",
+      "brand": "Placelog",
+      "blog": "블로그",
+      "guides": "가이드",
+      "home": "홈",
+      "download": "다운로드",
+      "language": "한국어",
+      "description": "일상의 발자취, 여행의 기억, 기록 습관에 관한 실용적인 글입니다.",
+      "related": "가이드 보기"
+    },
+    "de": {
+      "lang": "de",
+      "og": "de_DE",
+      "brand": "Placelog",
+      "blog": "Blog",
+      "guides": "Anleitungen",
+      "home": "Startseite",
+      "download": "Download",
+      "language": "Deutsch",
+      "description": "Praktische Artikel über Alltagswege, Reiseerinnerungen und das Führen eines Standorttagebuchs.",
+      "related": "Anleitungen lesen"
+    },
+    "fr": {
+      "lang": "fr",
+      "og": "fr_FR",
+      "brand": "Placelog",
+      "blog": "Blog",
+      "guides": "Guides",
+      "home": "Accueil",
+      "download": "Télécharger",
+      "language": "Français",
+      "description": "Des articles pratiques sur les traces du quotidien, les souvenirs de voyage et les habitudes de journalisation.",
+      "related": "Lire les guides"
+    },
+    "es": {
+      "lang": "es",
+      "og": "es_ES",
+      "brand": "Placelog",
+      "blog": "Blog",
+      "guides": "Guías",
+      "home": "Inicio",
+      "download": "Descargar",
+      "language": "Español",
+      "description": "Artículos prácticos sobre las huellas cotidianas, los recuerdos de viaje y el hábito de llevar un diario de ubicación.",
+      "related": "Leer las guías"
+    },
+    "pt": {
+      "lang": "pt",
+      "og": "pt_BR",
+      "brand": "Placelog",
+      "blog": "Blog",
+      "guides": "Guias",
+      "home": "Início",
+      "download": "Baixar",
+      "language": "Português",
+      "description": "Artigos práticos sobre passos do dia a dia, lembranças de viagens e o hábito de manter um diário de localização.",
+      "related": "Ler os guias"
+    }
+  },
+  "articles": [
+    {
+      "slug": "remember-stops-not-just-routes",
+      "date": "2027-01-01",
+      "locales": {
+        "zh": {
+          "title": "路线不等于回忆：留住一天真正停留的地方",
+          "summary": "比起一条完整的路线，在哪儿停留、停了多久，往往更能帮助你回想起那一天。",
+          "sections": [
+            {
+              "heading": "一条路线告诉你怎么走",
+              "body": "例如周六去了一家咖啡馆，随后逛展，再回到家。地图上的线能告诉你怎么走，却不一定能告诉你为什么停留。那些停留的地方才是回忆的线索。"
+            },
+            {
+              "heading": "从某一天开始回顾",
+              "body": "地方客把已经记录的停留和移动放在地图与时间线上。先在足迹里选择日期，再查看每次停留的位置和时长，以及中间的移动记录。这样比从一长串轨迹猜测一天的安排更直接。"
+            },
+            {
+              "heading": "不要把缺失的轨迹凭空补齐",
+              "body": "如果某一天还没有开启定位记录，就不会自动得到那一天的完整路线。带位置的旧照片可以帮助补记到访地点，但不代表能还原整段行程。保留这些真实的线索，就足够开始回忆。"
+            }
+          ]
+        },
+        "zh-hant": {
+          "title": "路線不等於回憶：留住一天真正停留的地方",
+          "summary": "比起一條完整的路線，在哪裡停留、停了多久，往往更能幫助你回想起那一天。",
+          "sections": [
+            {
+              "heading": "一條路線告訴你怎麼走",
+              "body": "例如週六去了一間咖啡館，接著逛展，再回到家。地圖上的線能告訴你怎麼走，卻不一定能告訴你為什麼停留。那些停留的地方才是回憶的線索。"
+            },
+            {
+              "heading": "從某一天開始回顧",
+              "body": "地方客把已記錄的停留與移動放在地圖和時間軸上。先在足跡裡選擇日期，再查看每次停留的位置和時間，以及中間的移動記錄。這比從一長串軌跡猜測一天的安排更直接。"
+            },
+            {
+              "heading": "不要憑空補齊缺失的軌跡",
+              "body": "若某一天尚未開啟定位記錄，就不會自動取得當天的完整路線。帶有位置資訊的舊照片能幫助補記到訪地點，但不代表能還原整段行程。保留這些真實的線索，就足以開始回憶。"
+            }
+          ]
+        },
+        "en": {
+          "title": "Remember the stops, not just the route",
+          "summary": "Where you stopped, and how long you stayed, can tell you more about a day than a continuous line on a map.",
+          "sections": [
+            {
+              "heading": "A route tells you how you got there",
+              "body": "Imagine a Saturday at a café, an exhibition, and then back home. A line on a map can show how you travelled, but it does not necessarily show why you stopped. The places where you spent time become useful clues to the day."
+            },
+            {
+              "heading": "Start by revisiting a day",
+              "body": "Placelog puts recorded stops and movement on a map and a daily timeline. Select a date in Footprints, then open a stop to see its location and duration alongside the movement between stops. It is more useful than trying to reconstruct your plans from a long trail of coordinates."
+            },
+            {
+              "heading": "Leave missing routes missing",
+              "body": "If location recording was not enabled that day, there is no complete route to recover automatically. Older geotagged photos can help you add visits, but they cannot reconstruct the entire journey. Keeping the pieces of evidence you actually have is a good starting point."
+            }
+          ]
+        },
+        "ja": {
+          "title": "移動ルートだけでなく、立ち寄った場所を残そう",
+          "summary": "地図上の一本の線よりも、どこにどれだけ滞在したかが、その一日を思い出す手がかりになります。",
+          "sections": [
+            {
+              "heading": "ルートが示すのは移動の経路",
+              "body": "ある土曜日、カフェに寄り、展覧会を見て、家に帰ったとします。地図上の線は移動の経路を示してくれますが、なぜ立ち寄ったかまでは分かりません。時間を過ごした場所が思い出の手がかりです。"
+            },
+            {
+              "heading": "日付を選んで振り返る",
+              "body": "Placelog は記録された滞在と移動を地図と一日のタイムラインに表示します。足あとで日付を選び、各滞在の場所や時間、滞在間の移動を確認できます。長い位置情報の軌跡から予定を推測するよりも直接的です。"
+            },
+            {
+              "heading": "記録のない経路を無理に補わない",
+              "body": "その日に位置情報の記録を有効にしていなければ、完全なルートは自動では復元できません。位置情報付きの古い写真から訪問場所を追加できますが、移動経路全体を復元できるわけではありません。実際に残っている手がかりから振り返りましょう。"
+            }
+          ]
+        },
+        "ko": {
+          "title": "이동 경로뿐 아니라 머문 장소를 기억하세요",
+          "summary": "지도에 그어진 선보다 어디에서 얼마나 머물렀는지가 하루를 떠올리는 데 더 도움이 될 수 있습니다.",
+          "sections": [
+            {
+              "heading": "경로는 어떻게 이동했는지 알려 줍니다",
+              "body": "토요일에 카페에 들르고 전시를 관람한 뒤 집으로 돌아왔다고 가정해 보세요. 지도 위의 선은 이동한 길을 보여 주지만 왜 그곳에 멈췄는지까지 알려 주지는 않습니다. 시간을 보낸 장소가 그날을 기억하는 단서가 됩니다."
+            },
+            {
+              "heading": "날짜를 선택해 하루를 돌아보세요",
+              "body": "Placelog는 기록된 방문과 이동을 지도와 하루의 타임라인에 표시합니다. 발자취에서 날짜를 선택한 후 각각의 방문 장소와 체류 시간, 장소 사이의 이동을 확인할 수 있습니다. 긴 위치 기록으로 일정을 추측하는 것보다 간편합니다."
+            },
+            {
+              "heading": "없는 경로를 억지로 복원하지 마세요",
+              "body": "그날 위치 기록을 켜지 않았다면 전체 경로를 자동으로 복원할 수 없습니다. 위치 정보가 포함된 오래된 사진으로 방문 장소를 추가할 수 있지만 이동 경로 전체가 복원되는 것은 아닙니다. 실제로 남아 있는 단서부터 살펴보세요."
+            }
+          ]
+        },
+        "de": {
+          "title": "Erinnere dich an die Aufenthalte, nicht nur an die Wege",
+          "summary": "Wo und wie lange du dich aufgehalten hast, erzählt oft mehr über einen Tag als eine durchgehende Linie auf der Karte.",
+          "sections": [
+            {
+              "heading": "Ein Weg zeigt, wie du unterwegs warst",
+              "body": "Stell dir einen Samstag im Café, in einer Ausstellung und anschließend zu Hause vor. Eine Linie auf der Karte zeigt den Weg, aber nicht unbedingt den Grund für einen Aufenthalt. Orte, an denen du Zeit verbracht hast, sind wertvolle Anhaltspunkte."
+            },
+            {
+              "heading": "Rufe einen bestimmten Tag auf",
+              "body": "Placelog zeigt aufgezeichnete Aufenthalte und Bewegungen auf einer Karte und einer Tageszeitleiste. Wähle in den Fußspuren ein Datum und öffne einen Aufenthalt, um Standort und Dauer sowie die Bewegungen dazwischen nachzusehen. Das ist direkter, als einen Tagesablauf aus langen Koordinatenspuren abzuleiten."
+            },
+            {
+              "heading": "Fehlende Wege müssen nicht ergänzt werden",
+              "body": "War die Standortaufzeichnung an dem Tag nicht aktiv, lässt sich kein vollständiger Weg automatisch herstellen. Ältere Fotos mit Standortdaten können helfen, Besuche hinzuzufügen, aber nicht die gesamte Reise rekonstruieren. Die wirklich vorhandenen Anhaltspunkte reichen für den Einstieg."
+            }
+          ]
+        },
+        "fr": {
+          "title": "Souvenez-vous des étapes, pas seulement du trajet",
+          "summary": "Les endroits où vous vous êtes arrêté et la durée de vos visites peuvent raconter davantage votre journée qu’une ligne continue sur une carte.",
+          "sections": [
+            {
+              "heading": "Un trajet montre comment vous êtes arrivé",
+              "body": "Imaginez un samedi passé dans un café, à une exposition, puis de retour à la maison. Une ligne sur la carte montre le chemin parcouru, mais pas nécessairement la raison d’un arrêt. Les lieux où vous avez passé du temps deviennent des repères précieux."
+            },
+            {
+              "heading": "Commencez par retrouver une journée",
+              "body": "Placelog présente les arrêts et les déplacements enregistrés sur une carte et une chronologie quotidienne. Choisissez une date dans les traces, puis consultez le lieu et la durée de chaque arrêt ainsi que les déplacements entre eux. C’est plus direct que de deviner son programme à partir d’une longue série de coordonnées."
+            },
+            {
+              "heading": "Ne reconstituez pas artificiellement les trajets manquants",
+              "body": "Si l’enregistrement de la localisation n’était pas activé ce jour-là, le trajet complet ne peut pas être recréé automatiquement. Des photos anciennes géolocalisées peuvent aider à ajouter des visites, mais ne permettent pas de reconstituer tout le parcours. Les indices réellement disponibles suffisent pour commencer."
+            }
+          ]
+        },
+        "es": {
+          "title": "Recuerda las paradas, no solo el recorrido",
+          "summary": "Dónde te detuviste y cuánto tiempo estuviste allí puede contar más sobre un día que una línea continua en el mapa.",
+          "sections": [
+            {
+              "heading": "Un recorrido muestra cómo llegaste",
+              "body": "Imagina un sábado en una cafetería, una exposición y después de vuelta a casa. Una línea en el mapa muestra el camino, pero no necesariamente por qué te detuviste. Los lugares en los que pasaste tiempo se convierten en pistas útiles."
+            },
+            {
+              "heading": "Empieza por revisar un día",
+              "body": "Placelog muestra las paradas y los desplazamientos registrados en un mapa y una cronología diaria. Elige una fecha en las huellas y consulta el lugar y la duración de cada parada, junto con los desplazamientos entre ellas. Es más directo que deducir tus planes de una larga secuencia de coordenadas."
+            },
+            {
+              "heading": "No inventes recorridos ausentes",
+              "body": "Si ese día no estaba activado el registro de ubicación, no puedes recuperar automáticamente el recorrido completo. Las fotos antiguas geolocalizadas pueden ayudarte a añadir visitas, pero no reconstruyen todo el viaje. Las pistas que realmente conservas son un buen punto de partida."
+            }
+          ]
+        },
+        "pt": {
+          "title": "Lembre-se das paradas, não apenas do trajeto",
+          "summary": "Onde você parou e quanto tempo ficou pode contar mais sobre um dia do que uma linha contínua no mapa.",
+          "sections": [
+            {
+              "heading": "Um trajeto mostra como você chegou",
+              "body": "Imagine um sábado em um café, em uma exposição e depois de volta para casa. Uma linha no mapa mostra o caminho percorrido, mas não necessariamente por que você parou. Os lugares onde você passou algum tempo se tornam pistas valiosas."
+            },
+            {
+              "heading": "Comece revendo um dia",
+              "body": "O Placelog mostra as paradas e os deslocamentos registrados no mapa e em uma linha do tempo diária. Escolha uma data nas pegadas e consulte a localização e duração de cada parada, além dos deslocamentos entre elas. É mais direto do que deduzir seus planos a partir de uma longa sequência de coordenadas."
+            },
+            {
+              "heading": "Não invente trajetos ausentes",
+              "body": "Se o registro de localização não estava ativado naquele dia, você não pode recuperar o trajeto completo automaticamente. Fotos antigas com geolocalização podem ajudar a adicionar visitas, mas não reconstituem toda a viagem. As pistas que você realmente tem são um bom ponto de partida."
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,117 @@
+#!/usr/bin/env python3
+"""Generate the localized Placelog blog, article pages and sitemap entries."""
+import argparse
+from html import escape
+import json
+from pathlib import Path
+import re
+
+ROOT = Path(__file__).resolve().parents[1]
+ORIGIN = "https://placelog.ct106.com"
+data = json.loads((ROOT / "_site-source/blog.json").read_text(encoding="utf-8"))
+locales = data["locales"]
+articles = sorted(data["articles"], key=lambda a: (a["date"], a["slug"]), reverse=True)
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--check", action="store_true")
+args = parser.parse_args()
+stale = []
+
+def write(path, content):
+    target = ROOT / path
+    if target.exists() and target.read_text(encoding="utf-8") == content:
+        return
+    if args.check:
+        stale.append(str(path))
+    else:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content, encoding="utf-8")
+
+def link(slug, article=None):
+    return f"/blog/{slug}/" + (article["slug"] + "/" if article else "")
+
+def render(slug, article=None):
+    loc = locales[slug]
+    current = article["locales"][slug] if article else None
+    translated = article["locales"] if article else locales
+    path = link(slug, article)
+    home = "/" if slug == "zh" else f"/{slug}/"
+    title = (current["title"] if current else loc["blog"]) + " | " + loc["brand"]
+    desc = current["summary"] if current else loc["description"]
+    alternates = "\n".join(f'<link rel="alternate" hreflang="{locales[s]["lang"]}" href="{ORIGIN}{link(s,article)}">' for s in translated)
+    fallback = "zh" if "zh" in translated else next(iter(translated))
+    alternates += f'\n<link rel="alternate" hreflang="x-default" href="{ORIGIN}{link(fallback,article)}">'
+    language_links = " ".join(f'<a href="{link(s,article)}" hreflang="{locales[s]["lang"]}" lang="{locales[s]["lang"]}"' + (' aria-current="page"' if s == slug else '') + f'>{escape(locales[s]["language"])}</a>' for s in translated)
+    guide_path = f"/{slug}/guides/"
+    date = f'<time datetime="{article["date"]}">{article["date"]}</time>' if article else ""
+    if article:
+        body = '<article class="blog-article">' + "".join(f'<section><h2>{escape(section["heading"])}</h2><p>{escape(section["body"])}</p></section>' for section in current["sections"]) + "</article>"
+        body += f'<p class="guide-related"><a href="{guide_path}">{escape(loc["related"])} →</a> · <a href="{link(slug)}">{escape(loc["blog"])}</a></p>'
+        schema = {"@context":"https://schema.org","@type":"BlogPosting","headline":current["title"],"description":desc,"datePublished":article["date"],"inLanguage":loc["lang"],"mainEntityOfPage":ORIGIN+path,"author":{"@type":"Organization","name":loc["brand"]},"image":ORIGIN+"/assets/brand/placelog-share-icon.jpg"}
+    else:
+        body = '<div class="blog-list">' + "".join(f'<article><time datetime="{a["date"]}">{a["date"]}</time><h2><a href="{link(slug,a)}">{escape(a["locales"][slug]["title"])}</a></h2><p>{escape(a["locales"][slug]["summary"])}</p></article>' for a in articles if slug in a["locales"]) + "</div>"
+        schema = {"@context":"https://schema.org","@type":"Blog","name":title,"description":desc,"url":ORIGIN+path,"inLanguage":loc["lang"]}
+    structured = json.dumps(schema, ensure_ascii=False).replace("<","\\u003c")
+    return f"""<!doctype html>
+<html lang="{loc["lang"]}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{escape(title)}</title>
+<meta name="description" content="{escape(desc)}">
+<link rel="canonical" href="{ORIGIN}{path}">
+{alternates}
+<meta property="og:type" content="{'article' if article else 'website'}">
+<meta property="og:title" content="{escape(title)}">
+<meta property="og:description" content="{escape(desc)}">
+<meta property="og:url" content="{ORIGIN}{path}">
+<meta property="og:locale" content="{loc["og"]}">
+<meta property="og:image" content="{ORIGIN}/assets/brand/placelog-share-icon.jpg">
+<meta property="og:image:width" content="512">
+<meta property="og:image:height" content="512">
+<meta property="og:image:alt" content="{escape(loc["brand"])}">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="{escape(title)}">
+<meta name="twitter:description" content="{escape(desc)}">
+<meta name="twitter:image" content="{ORIGIN}/assets/brand/placelog-share-icon.jpg">
+<link rel="icon" href="/favicon.ico">
+<link rel="stylesheet" href="/guides.css">
+<link rel="stylesheet" href="/blog/blog.css">
+<script type="application/ld+json">{structured}</script>
+</head>
+<body>
+<header class="guide-top"><div class="guide-shell">
+<a class="guide-brand" href="{home}"><img src="/assets/brand/placelog-icon.png" width="40" height="40" alt=""><span>{escape(loc["brand"])}</span></a>
+<nav class="guide-nav"><a href="{home}">{escape(loc["home"])}</a><a href="{guide_path}">{escape(loc["guides"])}</a><a href="{link(slug)}" aria-current="{'page' if not article else 'location'}">{escape(loc["blog"])}</a><a class="guide-action" href="{home}#download">{escape(loc["download"])}</a></nav></div></header>
+<main>
+<div class="guide-hero"><div class="guide-inner"><p class="guide-kicker">{escape(loc["blog"])}{(' · '+date) if date else ''}</p><h1>{escape(current["title"] if current else loc["blog"])}</h1><p class="guide-lead">{escape(desc)}</p><nav class="guide-languages">{language_links}</nav></div></div>
+<div class="guide-inner guide-body">{body}</div>
+</main><footer class="guide-footer"><div class="guide-shell"><a href="{home}">{escape(loc["brand"])}</a><small>© 2027 Placelog</small></div></footer>
+</body></html>
+"""
+
+for slug, loc in locales.items():
+    write(f"blog/{slug}/index.html", render(slug))
+    for article in articles:
+        if slug in article["locales"]:
+            write(f"blog/{slug}/{article['slug']}/index.html", render(slug, article))
+    # Guide and documentation pages are independent, hand-authored sources.
+    for p in (ROOT / slug).glob("*/index.html"):
+        if p.parent.name not in ("guides", "location-timeline", "find-places-from-photos"):
+            continue
+        old = p.read_text(encoding="utf-8")
+        blog = f'<a href="{link(slug)}">{escape(loc["blog"])}</a>'
+        updated = re.sub(r'<a href="/blog/[^"]+/">.*?</a>', '', old)
+        updated = re.sub(r'(<nav class="guide-nav"[^>]*>.*?)(<a class="guide-store-badge")', lambda m: m[1] + blog + m[2], updated, count=1, flags=re.S)
+        if blog not in updated:
+            raise ValueError(f"Could not add blog navigation to {p}")
+        write(p.relative_to(ROOT), updated)
+write("blog/index.html", '<!doctype html>\n<html lang="zh-Hans"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>地方客博客</title><meta name="robots" content="noindex"><link rel="canonical" href="https://placelog.ct106.com/blog/zh/"><meta http-equiv="refresh" content="0; url=/blog/zh/"></head><body><a href="/blog/zh/">地方客博客</a></body></html>\n')
+p = ROOT / "sitemap.xml"
+sitemap = re.sub(r"(?s)  <!-- localized blog -->.*?  <!-- end localized blog -->\n", "", p.read_text(encoding="utf-8"))
+entries = "".join(f'  <url><loc>{ORIGIN}{link(slug)}</loc><lastmod>{max(a["date"] for a in articles if slug in a["locales"])}</lastmod></url>\n' for slug in locales)
+entries += "".join(f'  <url><loc>{ORIGIN}{link(slug,a)}</loc><lastmod>{a["date"]}</lastmod></url>\n' for a in articles for slug in a["locales"])
+marker = "  <!-- localized homepages -->"
+assert marker in sitemap
+write("sitemap.xml", sitemap.replace(marker, "  <!-- localized blog -->\n" + entries + "  <!-- end localized blog -->\n" + marker))
+if stale:
+    parser.exit(1, "Regenerate: " + ", ".join(stale) + "\n")
