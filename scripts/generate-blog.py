@@ -76,8 +76,17 @@ def download_cta(slug, loc):
     if not matches or len(set(matches)) != 1:
         raise ValueError(f"Missing or ambiguous homepage badges/APK for {slug}")
     badges, apk = matches[0]
-    return (f'<aside class="blog-download"><h2>{escape(loc["downloadHeading"])}</h2>'
-            f'<p>{escape(loc["downloadDescription"])}</p>{badges}{apk}</aside>')
+    # Set actual display dimensions in HTML as well as CSS. Store source assets
+    # are hundreds of pixels across and must never render at intrinsic size.
+    def size_badge(match):
+        width, height = map(int, match.groups())
+        return f'width="{round(width * 40 / height)}" height="40" style="display:block;height:40px;width:auto;max-width:100%"'
+    badges = re.sub(r'width="(\d+)" height="(\d+)"', size_badge, badges)
+    badges = badges.replace('<div class="badges">', '<div class="badges" style="display:flex;flex-wrap:wrap;align-items:center;gap:12px">')
+    apk = apk.replace('<a class="apk"', '<a class="apk" style="display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 12px;border:1px solid #14766a;border-radius:7px;color:#14766a;font-size:14px;font-weight:650;text-decoration:none"')
+    badges = badges[:-6] + apk + '</div>'
+    return (f'<aside class="blog-download" style="box-sizing:border-box;width:100%;border:1px solid #cedfd9;border-radius:16px;background:#e5f2ee"><h2>{escape(loc["downloadHeading"])}</h2>'
+            f'<p>{escape(loc["downloadDescription"])}</p>{badges}</aside>')
 
 
 def validate_excerpt(slug, item):
