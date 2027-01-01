@@ -29,6 +29,33 @@ def write(path, content):
 def link(slug, article=None):
     return f"/blog/{slug}/" + (article["slug"] + "/" if article else "")
 
+def download_cta(slug, loc):
+    # Reuse the actual homepage's official localized store badges and versioned direct APK link.
+    # This avoids a separate translation/asset/version table drifting out of sync.
+    home = ROOT / ("index.html" if slug == "zh" else f"{slug}/index.html")
+    html = home.read_text(encoding="utf-8")
+    matches = re.findall(r'(<div class="badges">.*?</div>)\s*(<a class="apk"[^>]*>.*?</a>)', html, re.S)
+    if not matches or len(set(matches)) != 1:
+        raise ValueError(f"Missing or ambiguous homepage badges/APK for {slug}")
+    badges, apk = matches[0]
+    return (f'<aside class="blog-download"><h2>{escape(loc["downloadHeading"])}</h2>'
+            f'<p>{escape(loc["downloadDescription"])}</p>{badges}{apk}</aside>')
+
+
+def validate_excerpt(slug, item):
+    excerpt = item["excerpt"]
+    if slug in ("zh", "zh-hant"):
+        length = len(re.findall(r"[\u3400-\u9fff]", excerpt))
+    elif slug in ("ja", "ko"):
+        length = len(re.sub(r"[\s\W]", "", excerpt))
+    else:
+        length = len(re.findall(r"\b\w+(?:[’'-]\w+)*\b", excerpt))
+    minimum = 200 if slug in ("zh", "zh-hant", "ja", "ko") else 150
+    if length < minimum:
+        raise ValueError(f"Blog excerpt for {slug} has {length}, expected at least {minimum}")
+    return excerpt
+
+
 def render(slug, article=None):
     loc = locales[slug]
     current = article["locales"][slug] if article else None
@@ -46,9 +73,10 @@ def render(slug, article=None):
     if article:
         body = '<article class="blog-article">' + "".join(f'<section><h2>{escape(section["heading"])}</h2><p>{escape(section["body"])}</p></section>' for section in current["sections"]) + "</article>"
         body += f'<p class="guide-related"><a href="{guide_path}">{escape(loc["related"])} →</a> · <a href="{link(slug)}">{escape(loc["blog"])}</a></p>'
+        body += download_cta(slug, loc)
         schema = {"@context":"https://schema.org","@type":"BlogPosting","headline":current["title"],"description":desc,"datePublished":article["date"],"inLanguage":loc["lang"],"mainEntityOfPage":ORIGIN+path,"author":{"@type":"Organization","name":loc["brand"]},"image":ORIGIN+"/assets/brand/placelog-share-icon.jpg"}
     else:
-        body = '<div class="blog-list">' + "".join(f'<article><time datetime="{a["date"]}">{a["date"]}</time><h2><a href="{link(slug,a)}">{escape(a["locales"][slug]["title"])}</a></h2><p>{escape(a["locales"][slug]["summary"])}</p></article>' for a in articles if slug in a["locales"]) + "</div>"
+        body = '<div class="blog-list">' + "".join(f'<article><time datetime="{a["date"]}">{a["date"]}</time><h2><a href="{link(slug,a)}">{escape(a["locales"][slug]["title"])}</a></h2><p>{escape(validate_excerpt(slug,a["locales"][slug]))}</p></article>' for a in articles if slug in a["locales"]) + "</div>"
         schema = {"@context":"https://schema.org","@type":"Blog","name":title,"description":desc,"url":ORIGIN+path,"inLanguage":loc["lang"]}
     structured = json.dumps(schema, ensure_ascii=False).replace("<","\\u003c")
     return f"""<!doctype html>
