@@ -313,6 +313,66 @@
           "excerpt": "Um histórico de localização pode mostrar as ruas que você percorreu, mas não necessariamente explica o que tornou determinado dia memorável. Imagine passar a manhã de sábado em um café, visitar uma exposição à tarde e retornar para casa à noite. Os detalhes que mais ajudam a recordar esse dia costumam ser os lugares onde você passou algum tempo, a ordem das visitas e a duração de cada parada. Este artigo apresenta uma forma prática de rever um dia assim com o Placelog. Escolha uma data nas pegadas, consulte no mapa cada parada registrada e diferencie o tempo que passou no local dos deslocamentos entre os lugares. O texto também considera o caso de um dia cuja localização não foi registrada. Fotos antigas que ainda conservam a data e as informações do local da captura podem ajudar a acrescentar visitas reais, mas não reconstituem o percurso que ficou sem registro. Em vez de buscar um trajeto perfeitamente contínuo, use as pistas que você realmente possui para recuperar suas lembranças."
         }
       }
+    },
+    {
+      "slug": "back-up-footprints-before-changing-phones",
+      "date": "2027-01-02",
+      "locales": {
+        "zh": {
+          "title": "换 Android 手机前，先为自己的足迹留一份备份",
+          "summary": "地方客 Android 版可以导出 JSON 足迹备份。换手机、重装应用前，先弄清备份包含什么，再在新设备上核对记录。",
+          "excerpt": "换手机时，照片往往会主动同步到新设备，可是自己积累的足迹、停留时间和自定义地点未必会随之迁移。地方客 Android 版提供独立的本地备份与导入功能，适合在恢复出厂设置、准备更换设备或者重装应用之前，把已有记录导出为一份可以自行保管的文件。这份备份包括足迹、地点、交通记录与活动类型，但它不是整台手机的完整备份，也不能替代照片图库和原始定位记录的独立保存。本文用换机这一常见情境说明如何选择文件保存位置、为什么不要立即删除旧手机中的数据，以及怎样根据导入报告和时间线检查迁移的结果。足迹文件中可能包含敏感的坐标与时间信息，妥善保管它，是保留个人回忆的一部分，也是保护隐私的一部分。",
+          "sections": [
+            {
+              "heading": "当旧手机里的日常不能重来",
+              "body": "地方客是一款用地图和时间线记录个人出行与停留的应用。假设过去一年你每天都用它记录上下班、周末活动和旅行，换手机时最重要的未必是新设备能否立刻开始记录，而是旧的生活轨迹是否安全保留下来。与其在旧手机清空之后猜测数据在哪里，不如先主动导出一份文件。"
+            },
+            {
+              "heading": "先导出，再换机",
+              "body": "以官网下载的 Android 1.0.6 为例，在设置的「数据管理」区域打开「数据备份与清理」，进入「备份与恢复」，选择「导出备份」。系统会让你为 JSON 文件选择保存位置。建议存放在自己能够在换机后访问的位置，而不是只留在即将清空的旧设备里。文件名包含导出日期和时间，便于区分不同账期的备份。"
+            },
+            {
+              "heading": "这份备份能保存什么",
+              "body": "导出的 JSON 包含已有的足迹、地点、自定义活动类型和交通记录。足迹保存了坐标、日期和停留时间等字段，因而很适合保留已形成的时间线。它不是完整手机镜像：照片字段是图片引用而非照片原件，原始定位点另有 CSV 导出入口，不能指望一份 JSON 同时替代图库完整备份和逐点定位记录。"
+            },
+            {
+              "heading": "新设备上的最后一道检查",
+              "body": "在新设备安装地方客后，进入同一数据操作页面选择「导入数据」，选择之前保存的 JSON 文件。导入处理会区分新增和跳过的记录，完成后报告相应的数量。先检查几个有代表性的日期、常去地点与交通记录；如果有未关联的照片或时间线与你期望不同，回到旧设备寻找原始资料。检查结束之前不要删除那份备份或清空旧设备。"
+            },
+            {
+              "heading": "把隐私也纳入备份习惯",
+              "body": "这类文件可能暴露你去过的地方、停留时间和日常活动。建议只存放在可信的私人位置，必要时使用加密存储，不随意上传到公开空间或将文件发送给他人。定期留一份可用的备份，比换机那天才想起数据更加从容。"
+            }
+          ]
+        },
+        "en": {
+          "title": "Back up your footprints before switching Android phones",
+          "summary": "Placelog for Android can export a JSON backup of your footprint journal. Know what the file contains, keep it somewhere safe, and check the restored timeline before erasing your old phone.",
+          "excerpt": "When you switch phones, your pictures may follow you automatically, but a location journal deserves its own migration plan. Placelog for Android offers a file-based export and import process so you can keep a copy of your existing footprints, saved places, activity types, and transport records before resetting or replacing a device. The resulting JSON file is useful for restoring the journal, but it is not an image of your entire phone: references to photos are not copies of the original images, and raw location logs have a separate export option. This article takes the practical example of a phone replacement and explains how to choose a sensible storage location, why you should keep the old device untouched until the import is complete, and how to use the restoration report and a few familiar dates to check the result. It also explains why location backups should be treated as private documents rather than ordinary files you can send anywhere.",
+          "sections": [
+            {
+              "heading": "The old journal is not something you can recreate",
+              "body": "Placelog is a personal location journal that brings journeys and stops together on a map and timeline. Imagine recording your commutes, weekend outings and trips for a year. On replacement day, the most valuable question is not whether the new phone starts recording immediately, but whether your previous records survive. Save an explicit copy before resetting the old device rather than trying to find the data after it is gone."
+            },
+            {
+              "heading": "Export before you move",
+              "body": "In the Android 1.0.6 version available from the official website, open Settings and look for the data management area with the backup and cleanup option. Within its backup and restore section, choose the export backup action. Android opens a file destination picker for the JSON file. Save it somewhere that remains accessible after the move, not solely on the phone you plan to erase. Its filename includes the export date and time so that different snapshots are easier to distinguish."
+            },
+            {
+              "heading": "Understand what the backup contains",
+              "body": "The exported JSON includes footprints, places, custom activity types and transport records. A footprint holds details such as coordinates, dates and stop times, making it useful for preserving your assembled timeline. This is not a full device image. Photo fields hold image references rather than original photo files, and raw location logs have their own CSV export action. Keep your photo library and any raw logs you need separately."
+            },
+            {
+              "heading": "Check the result before erasing anything",
+              "body": "Install Placelog on the new device, open the same data management screen and choose the import action. Select your saved JSON file. When processing finishes, the import report shows counts for added and skipped records. Check a few memorable dates, familiar places and transport entries. If photos are missing or the timeline differs from what you expected, consult the original device and source material before erasing it. Keep the backup until you have verified the result."
+            },
+            {
+              "heading": "A location backup is a private document",
+              "body": "The file may reveal coordinates, visit times and everyday activities. Store it somewhere you trust, use encrypted storage where appropriate, and avoid posting or forwarding it casually. Having a usable backup on hand makes the next phone replacement a much less stressful occasion."
+            }
+          ]
+        }
+      }
     }
   ]
 }
